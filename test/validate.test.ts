@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { DECIMAL_FACTORS } from '../src/core/decimals';
 import { FRACTION_DENOMINATORS } from '../src/core/fractions';
 import { MEASUREMENT_UNITS } from '../src/core/measurement';
 import {
   validateClockConfig,
   validateConfig,
+  validateDecimalConfig,
   validateEquationConfig,
   validateFractionConfig,
   validateGeometryConfig,
@@ -12,6 +14,7 @@ import {
 } from '../src/core/validate';
 import type {
   ClockGeneratorConfig,
+  DecimalGeneratorConfig,
   EquationGeneratorConfig,
   FractionGeneratorConfig,
   GeometryGeneratorConfig,
@@ -487,5 +490,81 @@ describe('validateMeasurementConfig', () => {
     );
     expect(warnings.some((w) => w.includes('massa'))).toBe(true);
     expect(warnings.some((w) => w.includes('tid'))).toBe(true);
+  });
+});
+
+describe('validateDecimalConfig', () => {
+  function baseDecimalConfig(
+    overrides: Partial<DecimalGeneratorConfig> = {},
+  ): DecimalGeneratorConfig {
+    return {
+      operations: { mul: true, div: true },
+      factors: DECIMAL_FACTORS.map((f) => f.value),
+      wholeRange: { min: 1, max: 12 },
+      count: 12,
+      avoidDuplicates: true,
+      seed: 1,
+      ...overrides,
+    };
+  }
+
+  it('rätar ut ett negativt antal uppgifter och varnar', () => {
+    const { config, warnings } = validateDecimalConfig(baseDecimalConfig({ count: -3 }));
+    expect(config.count).toBe(0);
+    expect(warnings.some((w) => w.includes('Antalet uppgifter'))).toBe(true);
+  });
+
+  it('höjer talområdet under 1 till 1 och varnar', () => {
+    const { config, warnings } = validateDecimalConfig(
+      baseDecimalConfig({ wholeRange: { min: -4, max: 0 } }),
+    );
+    expect(config.wholeRange.min).toBeGreaterThanOrEqual(1);
+    expect(config.wholeRange.max).toBeGreaterThanOrEqual(1);
+    expect(warnings.some((w) => w.includes('Talområdet'))).toBe(true);
+  });
+
+  it('faller tillbaka till multiplikation och varnar när inget räknesätt är valt', () => {
+    const { config, warnings } = validateDecimalConfig(
+      baseDecimalConfig({ operations: { mul: false, div: false } }),
+    );
+    expect(config.operations).toEqual({ mul: true, div: false });
+    expect(warnings.some((w) => w.includes('räknesätt'))).toBe(true);
+  });
+
+  it('behåller ett giltigt, begränsat faktorval oförändrat', () => {
+    const { config, warnings } = validateDecimalConfig(baseDecimalConfig({ factors: [0.25, 0.5] }));
+    expect(config.factors).toEqual([0.25, 0.5]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('faller tillbaka till alla faktorer och varnar när ingen giltig faktor är ikryssad', () => {
+    const { config, warnings } = validateDecimalConfig(baseDecimalConfig({ factors: [] }));
+    expect(config.factors).toEqual(DECIMAL_FACTORS.map((f) => f.value));
+    expect(warnings.some((w) => w.includes('decimalfaktor'))).toBe(true);
+  });
+
+  it('filtrerar bort ogiltiga faktorvärden ur ett sparat/delat val', () => {
+    const { config, warnings } = validateDecimalConfig(
+      baseDecimalConfig({ factors: [0.25, 0.3, 0.5] }),
+    );
+    expect(config.factors).toEqual([0.25, 0.5]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('varnar när fler unika uppgifter begärs än inställningarna rymmer', () => {
+    const { warnings } = validateDecimalConfig(
+      baseDecimalConfig({
+        operations: { mul: true, div: false },
+        factors: [0.5],
+        wholeRange: { min: 1, max: 2 },
+        count: 40,
+      }),
+    );
+    expect(warnings.some((w) => w.includes('unika uppgifter'))).toBe(true);
+  });
+
+  it('varnar inte för en rimlig konfiguration', () => {
+    const { warnings } = validateDecimalConfig(baseDecimalConfig());
+    expect(warnings).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import './style.css';
 import type { jsPDF } from 'jspdf';
 import { generateClockProblems } from './core/clock';
+import { generateDecimalProblems } from './core/decimals';
 import { generateEquationProblems } from './core/equations';
 import { generateFractionProblems } from './core/fractions';
 import { generateProblems } from './core/generate';
@@ -10,6 +11,7 @@ import { generatePatternProblems } from './core/patterns';
 import {
   validateClockConfig,
   validateConfig,
+  validateDecimalConfig,
   validateEquationConfig,
   validateFractionConfig,
   validateGeometryConfig,
@@ -158,6 +160,15 @@ async function regenerate(state: AppState): Promise<void> {
     return;
   }
 
+  if (state.sheetType === 'decimal') {
+    const { config, warnings } = validateDecimalConfig(state.decimal);
+    renderWarnings(warnings);
+    preview.update(() =>
+      render.renderDecimalSheetToPdf(generateDecimalProblems(config), toDocumentConfig(state)),
+    );
+    return;
+  }
+
   const { config, warnings } = validateConfig(state.generator);
   renderWarnings(warnings);
   preview.update(() =>
@@ -226,6 +237,10 @@ async function buildCurrentPdf(): Promise<jsPDF> {
       generateMeasurementProblems(config),
       toDocumentConfig(state),
     );
+  }
+  if (state.sheetType === 'decimal') {
+    const { config } = validateDecimalConfig(state.decimal);
+    return render.renderDecimalSheetToPdf(generateDecimalProblems(config), toDocumentConfig(state));
   }
   const { config } = validateConfig(state.generator);
   return render.renderProblemsToPdf(generateProblems(config), toDocumentConfig(state));

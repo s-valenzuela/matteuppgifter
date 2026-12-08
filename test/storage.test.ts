@@ -117,6 +117,17 @@ describe('saveState / loadState', () => {
     expect(loaded?.measurement.quantity).toBe(createDefaultState().measurement.quantity);
   });
 
+  it('fyller på decimal för ett tillstånd sparat innan decimaltalsbladet fanns', () => {
+    const legacyState = createDefaultState();
+    // @ts-expect-error simulerar JSON sparat innan decimal fanns
+    delete legacyState.decimal;
+    localStorage.setItem('matteuppgifter:state:v1', JSON.stringify(legacyState));
+
+    const loaded = loadState();
+    expect(loaded?.decimal).toBeDefined();
+    expect(loaded?.decimal.factors).toEqual(createDefaultState().decimal.factors);
+  });
+
   it('fyller på measurement.units för ett tillstånd sparat innan enhetsvalet fanns', () => {
     const legacyState = createDefaultState();
     legacyState.measurement.quantity = 'mass';

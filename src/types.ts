@@ -104,9 +104,16 @@ export interface DocumentConfig {
 }
 
 /** Vilken typ av blad som ska genereras — styr vilken av
- * generator/clock/fraction/geometry/pattern/equation/measurement som används. */
+ * generator/clock/fraction/geometry/pattern/equation/measurement/decimal som används. */
 export type SheetType =
-  'arithmetic' | 'clock' | 'fraction' | 'geometry' | 'pattern' | 'equation' | 'measurement';
+  | 'arithmetic'
+  | 'clock'
+  | 'fraction'
+  | 'geometry'
+  | 'pattern'
+  | 'equation'
+  | 'measurement'
+  | 'decimal';
 
 /**
  * Ett kryssbart minutmärke för klockuppgifter — flera kan vara påslagna
@@ -360,6 +367,48 @@ export interface PatternGeneratorConfig {
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma start, steg och dolda index) så länge poolen räcker till. */
+  avoidDuplicates: boolean;
+  /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
+  seed: number;
+}
+
+/** Räknesätt som kan förekomma i Decimaltal-bladet — bara multiplikation och
+ * division (att multiplicera/dividera med ett "snyggt" decimaltal, t.ex.
+ * 0,25 eller 0,1) är det som faktiskt efterfrågas för åk 5-6. Addition/
+ * subtraktion med decimaltal hör hemma i Räknesätt (vanliga OperationConfig)
+ * i stället, om det någonsin byggs. */
+export type DecimalOperation = 'mul' | 'div';
+
+/**
+ * En decimaltalsuppgift, t.ex. "8 × 0,25 = 2" (multiplikation), eller —
+ * konstruerad så att svaret ALLTID blir ett rent heltal, se
+ * core/decimals.ts — "1,75 ÷ 0,25 = 7" (division). `b` är alltid den
+ * ikryssade decimalfaktorn; `a` är ett heltal vid multiplikation, men kan
+ * själv bli ett decimaltal vid division (täljaren räknas fram som
+ * svaret × faktorn) — det är fortfarande `b`, inte svaret, som är den
+ * "överraskande" decimalen.
+ */
+export interface DecimalProblem {
+  op: DecimalOperation;
+  a: number;
+  b: number;
+  answer: number;
+}
+
+export interface DecimalGeneratorConfig {
+  /** Vilka räknesätt som får förekomma — minst ett bör vara ikryssat, se
+   * validateDecimalConfig. */
+  operations: Record<DecimalOperation, boolean>;
+  /** Vilka decimalfaktorer (värden ur DECIMAL_FACTORS i core/decimals.ts,
+   * t.ex. 0.25) som får förekomma — minst en bör vara ikryssad. */
+  factors: number[];
+  /** Talområde för det hela talet (multiplikationens ena faktor, divisionens
+   * svar/kvot) — klampas till positiva heltal (minst 1), se
+   * validateDecimalConfig. */
+  wholeRange: Range;
+  /** Totalt antal uppgifter att generera. */
+  count: number;
+  /** Undvik dubbletter (samma räknesätt, tal och faktor) så länge poolen räcker till. */
   avoidDuplicates: boolean;
   /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
   seed: number;
