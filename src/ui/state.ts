@@ -1,8 +1,10 @@
+import { DECIMAL_FACTORS } from '../core/decimals';
 import { FRACTION_DENOMINATORS } from '../core/fractions';
 import { MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   ClockDirectionMode,
   ClockGeneratorConfig,
+  DecimalGeneratorConfig,
   DocumentConfig,
   EquationGeneratorConfig,
   FractionDirectionMode,
@@ -37,6 +39,7 @@ export interface AppState {
   pattern: PatternGeneratorConfig;
   equation: EquationGeneratorConfig;
   measurement: MeasurementGeneratorConfig;
+  decimal: DecimalGeneratorConfig;
   document: Omit<DocumentConfig, 'seed'>;
 }
 
@@ -54,7 +57,9 @@ export function toDocumentConfig(state: AppState): DocumentConfig {
               ? state.equation.seed
               : state.sheetType === 'measurement'
                 ? state.measurement.seed
-                : state.generator.seed;
+                : state.sheetType === 'decimal'
+                  ? state.decimal.seed
+                  : state.generator.seed;
   return { ...state.document, seed };
 }
 
@@ -88,6 +93,7 @@ export function createDefaultState(): AppState {
     pattern: createDefaultPatternConfig(),
     equation: createDefaultEquationConfig(),
     measurement: createDefaultMeasurementConfig(),
+    decimal: createDefaultDecimalConfig(),
     document: {
       header: { title: 'Matteuppgifter', showName: true, showDate: true, instructions: '' },
       fontSizePt: 14,
@@ -142,6 +148,11 @@ const EQUATION_INSTRUCTIONS = 'Lös ekvationerna. Skriv värdet på x.';
 /** Instruktionstext för enhetsbytesblad — se DocumentHeader.instructions. */
 const MEASUREMENT_INSTRUCTIONS = 'Räkna om till rätt enhet.';
 
+/** Instruktionstext för decimaltalsblad — se DocumentHeader.instructions.
+ * Lämnas tom precis som räknesättets vanliga läge: raden "8 × 0,25 = ____"
+ * är självförklarande utan en extra instruktionsrad. */
+const DECIMAL_INSTRUCTIONS = '';
+
 /**
  * Ett vettigt standardvärde för header.instructions, beräknat utifrån
  * bladtyp och (för klocka/bråk) vald riktning, eller (för räknesätt) om
@@ -165,6 +176,8 @@ export function computeDefaultInstructions(state: AppState): string {
       return EQUATION_INSTRUCTIONS;
     case 'measurement':
       return MEASUREMENT_INSTRUCTIONS;
+    case 'decimal':
+      return DECIMAL_INSTRUCTIONS;
   }
 }
 
@@ -242,6 +255,20 @@ function createDefaultMeasurementConfig(): MeasurementGeneratorConfig {
     },
     valueRange: { min: 1, max: 200 },
     count: 10,
+    avoidDuplicates: true,
+    seed: randomSeed(),
+  };
+}
+
+function createDefaultDecimalConfig(): DecimalGeneratorConfig {
+  return {
+    operations: { mul: true, div: true },
+    // Bara de "bråkbekanta" decimaltalen (0,2/0,25/0,5/0,75) är ikryssade som
+    // standard — tiondelar/hundradelar (0,1/0,01) finns med som valbara i
+    // formuläret men avstängda, se DECIMAL_FACTORS i core/decimals.ts.
+    factors: DECIMAL_FACTORS.filter((f) => f.group === 'fraction').map((f) => f.value),
+    wholeRange: { min: 1, max: 12 },
+    count: 12,
     avoidDuplicates: true,
     seed: randomSeed(),
   };

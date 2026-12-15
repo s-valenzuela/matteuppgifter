@@ -1,4 +1,5 @@
 import { clockPoolSize } from './clock';
+import { DECIMAL_FACTORS, decimalPoolSize } from './decimals';
 import { equationPoolSize } from './equations';
 import { fractionPoolSize, FRACTION_DENOMINATORS } from './fractions';
 import { geometryPoolSize } from './geometry';
@@ -7,6 +8,8 @@ import { patternPoolSize } from './patterns';
 import type {
   ClockGeneratorConfig,
   ClockStep,
+  DecimalGeneratorConfig,
+  DecimalOperation,
   EquationGeneratorConfig,
   FractionGeneratorConfig,
   GeneratorConfig,
@@ -51,6 +54,11 @@ export interface EquationValidationResult {
 
 export interface MeasurementValidationResult {
   config: MeasurementGeneratorConfig;
+  warnings: string[];
+}
+
+export interface DecimalValidationResult {
+  config: DecimalGeneratorConfig;
   warnings: string[];
 }
 
@@ -355,6 +363,50 @@ function quantityLabel(quantity: MeasurementQuantity): string {
     case 'time':
       return 'tid';
   }
+}
+
+/** Motsvarigheten till validateGeometryConfig för decimaltalsblad — se
+ * kommentaren där. wholeRange klampas till ≥ 1 av samma skäl som
+ * geometrins sideRange/mätningens valueRange. */
+export function validateDecimalConfig(input: DecimalGeneratorConfig): DecimalValidationResult {
+  const warnings: string[] = [];
+  const count = normalizeCount(input.count);
+  if (count !== input.count) {
+    warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
+  }
+
+  const enabledOps = (['mul', 'div'] as DecimalOperation[]).filter((op) => input.operations[op]);
+  const operations = enabledOps.length > 0 ? input.operations : { mul: true, div: false };
+  if (enabledOps.length === 0) {
+    warnings.push('Inget räknesätt är valt — multiplikation valdes automatiskt.');
+  }
+
+  const allowedFactorValues = DECIMAL_FACTORS.map((f) => f.value);
+  const selectedFactors = input.factors.filter((v) => allowedFactorValues.includes(v));
+  const factors = selectedFactors.length > 0 ? selectedFactors : [...allowedFactorValues];
+  if (selectedFactors.length === 0) {
+    warnings.push('Minst en decimalfaktor måste vara ikryssad — alla valdes automatiskt.');
+  }
+
+  const normalized = normalizeRange(input.wholeRange);
+  const wholeRange: Range = { min: Math.max(1, normalized.min), max: Math.max(1, normalized.max) };
+  if (wholeRange.min !== input.wholeRange.min || wholeRange.max !== input.wholeRange.max) {
+    warnings.push('Talområdet justerades till positiva heltal (minst 1).');
+  }
+
+  const config: DecimalGeneratorConfig = { ...input, operations, factors, wholeRange, count };
+
+  if (input.avoidDuplicates && count > 0) {
+    const poolSize = decimalPoolSize(config);
+    if (poolSize < count) {
+      warnings.push(
+        `De valda inställningarna rymmer bara ca ${poolSize} unika uppgifter, men ${count} ` +
+          'efterfrågas — uppgifter kommer att upprepas.',
+      );
+    }
+  }
+
+  return { config, warnings };
 }
 
 function normalizeOperationConfig(config: OperationConfig): OperationConfig {

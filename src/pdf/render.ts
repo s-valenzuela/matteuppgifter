@@ -4,6 +4,7 @@ import { equationAnswer } from '../core/equations';
 import type {
   ClockGeneratorConfig,
   ClockProblem,
+  DecimalProblem,
   DocumentConfig,
   EquationProblem,
   FractionGeneratorConfig,
@@ -1854,4 +1855,306 @@ function drawMeasurementProblem(
     maxWidthMm,
     basePt: config.fontSizePt,
   });
+}
+
+/**
+ * T.ex. "0,25" (decimaltal, svenskt decimalkomma) eller "8" (heltal, oförändrat)
+ * — `problem.a`/`problem.b`/`problem.answer` är alla plana JS-nummer, men
+ * konstruerade (se core/decimals.ts:s multiplyByFactor) så att de ALDRIG har
+ * flyttalsbrus: String() ger alltid exakt rätt antal decimaler.
+ */
+function formatDecimalOperand(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(n).replace('.', ',');
+}
+
+/**
+ * Delar upp en formaterad decimaltext i heltalsdel (utan komma) och
+ * decimaldel (kommat plus siffrorna efter, eller tom sträng för ett rent
+ * heltal) — används för att kunna linjera decimalkommat i uppställningsläget
+ * (se drawDecimalVerticalProblem). Höger- justering av HELA strängen (som
+ * grid-läget gör) skulle annars slå fel så fort bara ett av de två staplade
+ * talen har decimaler — "8" skulle hamna under "5" i "0,25" i stället för
+ * under dess ones-siffra "0".
+ */
+function splitDecimalText(text: string): { intPart: string; fracPart: string } {
+  const commaIndex = text.indexOf(',');
+  return commaIndex === -1
+    ? { intPart: text, fracPart: '' }
+    : { intPart: text.slice(0, commaIndex), fracPart: text.slice(commaIndex) };
+}
+
+interface DecimalProblemMetrics {
+  /** Grid-läge: hela strängens bredd per kolumn — bara vanlig
+   * högerjustering, ingen komma-linjering mellan A och B behövs när de ändå
+   * står på samma rad (se drawDecimalGridProblem). */
+  gridSlotAWidthMm: number;
+  gridSlotBWidthMm: number;
+  /** Uppställningsläge: A, B och svaret delar en och samma kolumn och ska
+   * komma-linjeras, så heltalsdel/decimaldel mäts separat (se
+   * drawDecimalVerticalProblem). */
+  verticalIntWidthMm: number;
+  verticalFracWidthMm: number;
+  operatorSlotWidthMm: number;
+}
+
+function computeDecimalProblemMetrics(
+  doc: jsPDF,
+  problems: DecimalProblem[],
+  fontSizePt: number,
+): DecimalProblemMetrics {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+
+  let gridSlotAWidthMm = 0;
+  let gridSlotBWidthMm = 0;
+  let verticalIntWidthMm = 0;
+  let verticalFracWidthMm = 0;
+
+  const measureVertical = (text: string): void => {
+    const { intPart, fracPart } = splitDecimalText(text);
+    verticalIntWidthMm = Math.max(verticalIntWidthMm, doc.getTextWidth(intPart));
+    verticalFracWidthMm = Math.max(verticalFracWidthMm, doc.getTextWidth(fracPart));
+  };
+
+  for (const problem of problems) {
+    const aText = formatDecimalOperand(problem.a);
+    const bText = formatDecimalOperand(problem.b);
+    gridSlotAWidthMm = Math.max(gridSlotAWidthMm, doc.getTextWidth(aText));
+    gridSlotBWidthMm = Math.max(gridSlotBWidthMm, doc.getTextWidth(bText));
+    measureVertical(aText);
+    measureVertical(bText);
+    measureVertical(formatDecimalOperand(problem.answer));
+  }
+
+  const operatorSlotWidthMm = Math.max(
+    doc.getTextWidth(OPERATION_SYMBOLS.mul),
+    doc.getTextWidth(OPERATION_SYMBOLS.div),
+  );
+
+  return {
+    gridSlotAWidthMm,
+    gridSlotBWidthMm,
+    verticalIntWidthMm,
+    verticalFracWidthMm,
+    operatorSlotWidthMm,
+  };
+}
+
+/**
+ * Decimaltalsblad delar sidhuvud/sidfot och sidbrytningslogik med
+ * renderProblemsToPdf, och precis som räknesättsbladet stödjer det BÅDA
+ * uppställningslägena (config.layout) — till skillnad från
+ * ekvationens/mätningens enda centrerade rad. Egna metrics/rita-funktioner
+ * i stället för att återanvända computeProblemMetrics/drawGridProblem m.fl.
+ * eftersom decimaltal behöver svenskt decimalkomma och (i uppställningsläget)
+ * komma-linjering, som den delade Problem-vägen inte känner till — se
+ * formatDecimalOperand/splitDecimalText.
+ */
+export function renderDecimalSheetToPdf(problems: DecimalProblem[], config: DocumentConfig): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const layout = computeGridLayout({
+    problemCount: problems.length,
+    fontSizePt: config.fontSizePt,
+    columns: config.columns,
+    layout: config.layout,
+    metrics: layoutMetricsFor(config, problems.length),
+  });
+
+  if (layout.pageCount === 0) {
+    drawHeader(doc, config, null, false);
+    drawFooter(doc, 0, 1, config);
+    return doc;
+  }
+
+  const metrics = computeDecimalProblemMetrics(doc, problems, config.fontSizePt);
+
+  renderDecimalSection(doc, problems, layout, config, metrics, {
+    showAnswers: false,
+    sectionLabel: null,
+  });
+
+  if (config.includeAnswerKey) {
+    doc.addPage();
+    renderDecimalSection(doc, problems, layout, config, metrics, {
+      showAnswers: true,
+      sectionLabel: 'Facit',
+    });
+  }
+
+  return doc;
+}
+
+function renderDecimalSection(
+  doc: jsPDF,
+  problems: DecimalProblem[],
+  layout: GridLayout,
+  config: DocumentConfig,
+  metrics: DecimalProblemMetrics,
+  options: SectionOptions,
+): void {
+  for (let page = 0; page < layout.pageCount; page++) {
+    if (page > 0) {
+      doc.addPage();
+    }
+    const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
+    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    for (const position of layout.positions) {
+      if (position.page === page) {
+        const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
+        drawDecimalProblem(doc, problems[position.index], position, config, showAnswers, metrics);
+      }
+    }
+    drawFooter(doc, page, layout.pageCount, config);
+  }
+}
+
+function drawDecimalProblem(
+  doc: jsPDF,
+  problem: DecimalProblem,
+  position: CellPosition,
+  config: DocumentConfig,
+  showAnswers: boolean,
+  metrics: DecimalProblemMetrics,
+): void {
+  if (config.layout === 'vertical') {
+    drawDecimalVerticalProblem(doc, problem, position, config, showAnswers, metrics);
+  } else {
+    drawDecimalGridProblem(doc, problem, position, config, showAnswers, metrics);
+  }
+}
+
+/**
+ * Vågrätt: "8 × 0,25 = ____" — samma uppbyggnad som drawGridProblem, men
+ * utan "Saknat tal" (decimaltalsbladet har inget sådant läge: svaret är
+ * alltid den enda tomma platsen) och med formatDecimalOperand i stället för
+ * en rå String().
+ */
+function drawDecimalGridProblem(
+  doc: jsPDF,
+  problem: DecimalProblem,
+  position: CellPosition,
+  config: DocumentConfig,
+  showAnswers: boolean,
+  metrics: DecimalProblemMetrics,
+): void {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(config.fontSizePt);
+
+  const aX = position.xMm + metrics.gridSlotAWidthMm;
+  doc.text(formatDecimalOperand(problem.a), aX, position.yMm, { align: 'right' });
+
+  const symbol = OPERATION_SYMBOLS[problem.op];
+  const symbolSlotStartX = aX + SYMBOL_GAP_MM;
+  const symbolWidth = doc.getTextWidth(symbol);
+  doc.text(
+    symbol,
+    symbolSlotStartX + (metrics.operatorSlotWidthMm - symbolWidth) / 2,
+    position.yMm,
+  );
+
+  const bX =
+    symbolSlotStartX + metrics.operatorSlotWidthMm + SYMBOL_GAP_MM + metrics.gridSlotBWidthMm;
+  doc.text(formatDecimalOperand(problem.b), bX, position.yMm, { align: 'right' });
+
+  const equalsX = bX + SYMBOL_GAP_MM;
+  doc.text('=', equalsX, position.yMm);
+
+  const answerX = equalsX + doc.getTextWidth('=') + GAP_AFTER_PROMPT_MM;
+
+  if (showAnswers) {
+    doc.text(formatDecimalOperand(problem.answer), answerX, position.yMm);
+    return;
+  }
+
+  switch (config.answerStyle) {
+    case 'blank':
+      doc.text(BLANK_PLACEHOLDER, answerX, position.yMm);
+      break;
+    case 'line':
+      doc.line(answerX, position.yMm + 1, answerX + LINE_LENGTH_MM, position.yMm + 1);
+      break;
+    case 'box':
+      doc.rect(answerX, position.yMm - BOX_SIZE_MM + 2, BOX_SIZE_MM, BOX_SIZE_MM);
+      break;
+  }
+}
+
+/**
+ * Skriver ut en decimaltext med decimalkommat linjerat mot `decimalPointX`
+ * i stället för hela strängens högerkant — heltalsdelen högerjusteras mot
+ * den gemensamma punkten, decimaldelen (kommat + siffrorna efter) fortsätter
+ * sedan åt höger DÄRIFRÅN. Ett rent heltal (tom fracPart) hamnar därför
+ * ändå rätt: det får bara sin heltalsdel ritad, med samma högerkant som
+ * grannradens heltalsdel, se splitDecimalText.
+ */
+function drawAlignedDecimal(doc: jsPDF, text: string, decimalPointX: number, yMm: number): void {
+  const { intPart, fracPart } = splitDecimalText(text);
+  doc.text(intPart, decimalPointX, yMm, { align: 'right' });
+  if (fracPart) {
+    doc.text(fracPart, decimalPointX, yMm);
+  }
+}
+
+/**
+ * Uppställning: talen staplade med decimalkommat linjerat (inte bara
+ * högerjusterade som i det vanliga heltalsläget, se drawAlignedDecimal),
+ * operatorn i en egen fast kolumn till vänster och ett streck ovanför
+ * svaret — samma allmänna uppbyggnad som drawVerticalProblem:
+ *
+ *      8,00
+ *   ×  0,25
+ *   ------
+ *      2,00
+ *
+ * (fast decimaltal skrivs bara ut med så många decimaler som de faktiskt
+ * har, se formatDecimalOperand — exemplet ovan visar bara var kommat hamnar).
+ */
+function drawDecimalVerticalProblem(
+  doc: jsPDF,
+  problem: DecimalProblem,
+  position: CellPosition,
+  config: DocumentConfig,
+  showAnswers: boolean,
+  metrics: DecimalProblemMetrics,
+): void {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(config.fontSizePt);
+
+  const fontSizeMm = config.fontSizePt * MM_PER_PT;
+  const lineStepMm = fontSizeMm * VERTICAL_LINE_STEP_FACTOR;
+  const decimalPointX =
+    position.xMm + metrics.operatorSlotWidthMm + SYMBOL_GAP_MM + metrics.verticalIntWidthMm;
+  const rightEdgeX = decimalPointX + metrics.verticalFracWidthMm;
+
+  const answerY = position.yMm;
+  const operand2Y = answerY - lineStepMm;
+  const operand1Y = operand2Y - lineStepMm;
+
+  drawAlignedDecimal(doc, formatDecimalOperand(problem.a), decimalPointX, operand1Y);
+
+  const symbol = OPERATION_SYMBOLS[problem.op];
+  const symbolWidth = doc.getTextWidth(symbol);
+  doc.text(symbol, position.xMm + (metrics.operatorSlotWidthMm - symbolWidth) / 2, operand2Y);
+
+  drawAlignedDecimal(doc, formatDecimalOperand(problem.b), decimalPointX, operand2Y);
+
+  const ruleY = operand2Y + fontSizeMm * VERTICAL_RULE_GAP_FACTOR;
+  doc.line(position.xMm, ruleY, rightEdgeX, ruleY);
+
+  if (showAnswers) {
+    drawAlignedDecimal(doc, formatDecimalOperand(problem.answer), decimalPointX, answerY);
+    return;
+  }
+
+  // 'blank' och 'line' ritar inget extra — strecket ovanför är redan den
+  // sedvanliga platsen att skriva svaret för hand, precis som
+  // drawVerticalProblem. 'box' ritar en ruta för svaret ändå.
+  if (config.answerStyle === 'box') {
+    doc.rect(
+      position.xMm,
+      ruleY + fontSizeMm * VERTICAL_BOX_GAP_FACTOR,
+      rightEdgeX - position.xMm,
+      fontSizeMm * VERTICAL_BOX_HEIGHT_FACTOR,
+    );
+  }
 }

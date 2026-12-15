@@ -1,9 +1,11 @@
+import { DECIMAL_FACTORS } from '../core/decimals';
 import { FRACTION_DENOMINATORS } from '../core/fractions';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   AnswerStyle,
   ClockDirectionMode,
   ClockStep,
+  DecimalOperation,
   DocumentLayout,
   FractionDirectionMode,
   FractionShapeMode,
@@ -94,6 +96,23 @@ const MEASUREMENT_QUANTITY_SHORT_LABELS: Record<MeasurementQuantity, string> = {
   time: 'Tid',
 };
 
+const DECIMAL_OPERATION_KEYS: readonly DecimalOperation[] = ['mul', 'div'];
+
+/** Rubrik per kryssrutegrupp för decimalfaktorerna, se DECIMAL_FACTORS i
+ * core/decimals.ts. */
+const DECIMAL_FACTOR_GROUP_LABELS: Record<'tenths' | 'fraction', string> = {
+  tenths: 'Tiondelar och hundradelar',
+  fraction: 'Bråkbekanta decimaltal',
+};
+
+/** Ett decimalfaktorvärde (t.ex. 0.25) duger inte rakt av i ett CSS-id — en
+ * punkt inleder en klasselektor och gör `#decimal-factor-0.25` till en
+ * ogiltig selektor för querySelector. "_" ersätter punkten här (bara i
+ * ID:t, aldrig i det lagrade/visade värdet). */
+function factorId(value: number): string {
+  return String(value).replace('.', '_');
+}
+
 // Feather-ikon (MIT), inbäddad som inline-SVG istället för en extern ikonfil
 // eftersom appen inte har några andra tillgångar att ladda in.
 const EDIT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>`;
@@ -131,6 +150,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const patternSection = q<HTMLElement>(container, '#pattern-section');
   const equationSection = q<HTMLElement>(container, '#equation-section');
   const measurementSection = q<HTMLElement>(container, '#measurement-section');
+  const decimalSection = q<HTMLElement>(container, '#decimal-section');
 
   const operationEls = new Map(
     OPERATION_KEYS.map((key) => [
@@ -213,6 +233,21 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     ]),
   );
 
+  const decimalOperationEls = new Map(
+    DECIMAL_OPERATION_KEYS.map((key) => [
+      key,
+      q<HTMLInputElement>(container, `#decimal-op-${key}`),
+    ]),
+  );
+  const decimalFactorEls = new Map(
+    DECIMAL_FACTORS.map((factor) => [
+      factor.value,
+      q<HTMLInputElement>(container, `#decimal-factor-${factorId(factor.value)}`),
+    ]),
+  );
+  const decimalMinEl = q<HTMLInputElement>(container, '#decimal-min');
+  const decimalMaxEl = q<HTMLInputElement>(container, '#decimal-max');
+
   const countEl = q<HTMLInputElement>(container, '#count');
   const avoidDuplicatesEl = q<HTMLInputElement>(container, '#avoidDuplicates');
   const shuffleEl = q<HTMLInputElement>(container, '#shuffle');
@@ -264,6 +299,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     return state.sheetType === 'measurement';
   }
 
+  function isDecimal(): boolean {
+    return state.sheetType === 'decimal';
+  }
+
   function isArithmetic(): boolean {
     return state.sheetType === 'arithmetic';
   }
@@ -280,6 +319,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     if (isPattern()) return state.pattern;
     if (isEquation()) return state.equation;
     if (isMeasurement()) return state.measurement;
+    if (isDecimal()) return state.decimal;
     return state.generator;
   }
 
@@ -288,7 +328,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       radio.checked = radio.value === state.sheetType;
     }
     operationsSection.hidden = !isArithmetic();
-    layoutField.hidden = !isArithmetic();
+    layoutField.hidden = !isArithmetic() && !isDecimal();
     // Mönsterblad tvingar alltid en enda kolumn (se resolveColumns i
     // pdf/layout.ts) — kolumnväljaren döljs så att den inte antyder ett val
     // som ändå ignoreras.
@@ -301,6 +341,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     patternSection.hidden = !isPattern();
     equationSection.hidden = !isEquation();
     measurementSection.hidden = !isMeasurement();
+    decimalSection.hidden = !isDecimal();
 
     for (const key of OPERATION_KEYS) {
       const cfg = state.generator.operations[key];
@@ -377,6 +418,15 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       }
     }
 
+    for (const [key, el] of decimalOperationEls) {
+      el.checked = state.decimal.operations[key];
+    }
+    for (const [value, el] of decimalFactorEls) {
+      el.checked = state.decimal.factors.includes(value);
+    }
+    decimalMinEl.value = String(state.decimal.wholeRange.min);
+    decimalMaxEl.value = String(state.decimal.wholeRange.max);
+
     const countable = activeCountable();
     countEl.value = String(countable.count);
     avoidDuplicatesEl.checked = countable.avoidDuplicates;
@@ -447,6 +497,12 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
           // Enhetsbytessvar kan vara flersiffriga decimaler ("~1,7"), samma
           // "sätts bara vid en faktisk växling"-princip som ovan.
           if (state.sheetType === 'measurement' && previousType !== 'measurement') {
+            state.document.answerStyle = 'line';
+          }
+          // Decimaltalssvar kan vara flersiffriga ("1,75"), vilket inte får
+          // plats i bråkens/räknesättens lilla ruta. Samma "sätts bara vid en
+          // faktisk växling"-princip som ovan.
+          if (state.sheetType === 'decimal' && previousType !== 'decimal') {
             state.document.answerStyle = 'line';
           }
         });
@@ -723,6 +779,35 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     }
   }
 
+  for (const [key, el] of decimalOperationEls) {
+    el.addEventListener('change', () => {
+      state.decimal.operations[key] = el.checked;
+      emitChange();
+    });
+  }
+  for (const [value, el] of decimalFactorEls) {
+    el.addEventListener('change', () => {
+      state.decimal.factors = el.checked
+        ? [...state.decimal.factors, value]
+        : state.decimal.factors.filter((existing) => existing !== value);
+      emitChange();
+    });
+  }
+  decimalMinEl.addEventListener('input', () => {
+    const value = Number(decimalMinEl.value);
+    if (Number.isFinite(value)) {
+      state.decimal.wholeRange.min = value;
+      emitChange();
+    }
+  });
+  decimalMaxEl.addEventListener('input', () => {
+    const value = Number(decimalMaxEl.value);
+    if (Number.isFinite(value)) {
+      state.decimal.wholeRange.max = value;
+      emitChange();
+    }
+  });
+
   // "Antal uppgifter"/"Undvik dubbletter" är samma synliga fält för alla tre
   // bladtyper (se activeCountable ovan).
   countEl.addEventListener('input', () => {
@@ -847,6 +932,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       state.pattern.seed = seed;
       state.equation.seed = seed;
       state.measurement.seed = seed;
+      state.decimal.seed = seed;
       refreshFromState();
       emitChange();
     },
@@ -954,6 +1040,30 @@ function renderTemplate(): string {
     `;
   }).join('');
 
+  const decimalOperationCheckboxes = DECIMAL_OPERATION_KEYS.map(
+    (key) =>
+      `<label><input type="checkbox" id="decimal-op-${key}" /> ${OPERATION_LABELS[key]}</label>`,
+  ).join('');
+
+  const decimalFactorGroupsHtml = (['tenths', 'fraction'] as const)
+    .map((group) => {
+      const checkboxes = DECIMAL_FACTORS.filter((f) => f.group === group)
+        .map(
+          (factor) =>
+            `<label><input type="checkbox" id="decimal-factor-${factorId(factor.value)}" /> ${String(
+              factor.value,
+            ).replace('.', ',')}</label>`,
+        )
+        .join('');
+      return `
+        <div class="field-grid" id="decimal-factors-${group}">
+          <span class="level-chips-label">${DECIMAL_FACTOR_GROUP_LABELS[group]}:</span>
+          ${checkboxes}
+        </div>
+      `;
+    })
+    .join('');
+
   return `
     <section aria-labelledby="sheettype-heading">
       <h2 id="sheettype-heading">Typ av blad</h2>
@@ -965,6 +1075,7 @@ function renderTemplate(): string {
         <label><input type="radio" name="sheetType" value="pattern" /> Talmönster <span class="beta-tag">(beta)</span></label>
         <label><input type="radio" name="sheetType" value="equation" /> Ekvationer <span class="beta-tag">(beta)</span></label>
         <label><input type="radio" name="sheetType" value="measurement" /> Mätning <span class="beta-tag">(beta)</span></label>
+        <label><input type="radio" name="sheetType" value="decimal" /> Decimaltal <span class="beta-tag">(beta)</span></label>
       </div>
     </section>
 
@@ -1091,6 +1202,19 @@ function renderTemplate(): string {
       <div class="op-range">
         <label>Tal från <input type="number" id="measurement-min" min="1" step="1" /></label>
         <label>Till <input type="number" id="measurement-max" min="1" step="1" /></label>
+      </div>
+    </section>
+
+    <section aria-labelledby="decimal-heading" id="decimal-section">
+      <h2 id="decimal-heading">Decimaltal <span class="beta-tag">(beta)</span></h2>
+      <div class="field-grid" id="decimal-operations">
+        <span class="level-chips-label">Räknesätt:</span>
+        ${decimalOperationCheckboxes}
+      </div>
+      ${decimalFactorGroupsHtml}
+      <div class="op-range">
+        <label>Hela talet från <input type="number" id="decimal-min" min="1" step="1" /></label>
+        <label>Till <input type="number" id="decimal-max" min="1" step="1" /></label>
       </div>
     </section>
 

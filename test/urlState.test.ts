@@ -38,6 +38,7 @@ describe('encodeState / decodeState', () => {
       pattern: createDefaultState().pattern,
       equation: createDefaultState().equation,
       measurement: createDefaultState().measurement,
+      decimal: createDefaultState().decimal,
       document: {
         header: { title: 'Läxa vecka 3', showName: false, showDate: true, instructions: '' },
         fontSizePt: 20,
@@ -80,6 +81,7 @@ describe('encodeState / decodeState', () => {
       pattern: createDefaultState().pattern,
       equation: createDefaultState().equation,
       measurement: createDefaultState().measurement,
+      decimal: createDefaultState().decimal,
       document: {
         header: { title: 'Läxa vecka 3', showName: false, showDate: true, instructions: '' },
         fontSizePt: 20,
@@ -484,6 +486,48 @@ describe('encodeState / decodeState', () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
       state.measurement.seed = 111;
+      state.generator.seed = 222;
+      expect(toDocumentConfig(state).seed).toBe(111);
+    });
+  });
+
+  describe('decimaltalsblad', () => {
+    it('en avkodad standardkonfiguration för decimaltalsblad återskapar exakt samma AppState', () => {
+      const state = createDefaultState();
+      state.sheetType = 'decimal';
+      const decoded = decodeState(`?${encodeState(state).toString()}`);
+      expect(decoded).toEqual(state);
+    });
+
+    it('kodar och avkodar alla decimaltalsinställningar genom en tur-och-retur', () => {
+      const state = createDefaultState();
+      state.sheetType = 'decimal';
+      state.decimal = {
+        operations: { mul: true, div: false },
+        factors: [0.25, 0.5],
+        wholeRange: { min: 3, max: 15 },
+        count: 24,
+        avoidDuplicates: false,
+        seed: 555,
+      };
+
+      const decoded = decodeState(`?${encodeState(state).toString()}`);
+      expect(decoded?.decimal).toEqual(state.decimal);
+      expect(decoded?.sheetType).toBe('decimal');
+    });
+
+    it('faller tillbaka till standardvärden för skräpvärden i decimaltalsfälten', () => {
+      const fallback = createDefaultState();
+      const decoded = decodeState('?add=0:10&dcops=xyz&dcfactors=0.3,0.9&dcmin=abc');
+      expect(decoded?.decimal.operations).toEqual(fallback.decimal.operations);
+      expect(decoded?.decimal.factors).toEqual(fallback.decimal.factors);
+      expect(decoded?.decimal.wholeRange.min).toBe(fallback.decimal.wholeRange.min);
+    });
+
+    it('sätter footer-seeden från decimal.seed när sheetType är "decimal"', () => {
+      const state = createDefaultState();
+      state.sheetType = 'decimal';
+      state.decimal.seed = 111;
       state.generator.seed = 222;
       expect(toDocumentConfig(state).seed).toBe(111);
     });

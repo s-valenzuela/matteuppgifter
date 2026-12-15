@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateClockProblems } from '../src/core/clock';
+import { DECIMAL_FACTORS, generateDecimalProblems } from '../src/core/decimals';
 import { FRACTION_DENOMINATORS, generateFractionProblems } from '../src/core/fractions';
 import { generateProblems } from '../src/core/generate';
 import { generateEquationProblems } from '../src/core/equations';
@@ -9,6 +10,7 @@ import { generatePatternProblems } from '../src/core/patterns';
 import { A4_METRICS, computeGridLayout, computeHeaderHeightMm } from '../src/pdf/layout';
 import {
   renderClockSheetToPdf,
+  renderDecimalSheetToPdf,
   renderEquationSheetToPdf,
   renderFractionSheetToPdf,
   renderGeometrySheetToPdf,
@@ -22,6 +24,7 @@ import {
 } from '../src/pdf/render';
 import type {
   ClockGeneratorConfig,
+  DecimalGeneratorConfig,
   DocumentConfig,
   EquationGeneratorConfig,
   FractionGeneratorConfig,
@@ -1122,6 +1125,122 @@ describe('renderMeasurementSheetToPdf', () => {
       },
     });
     const doc = renderMeasurementSheetToPdf(problems, config);
+    expect(doc.getNumberOfPages()).toBe(2);
+    expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe('renderDecimalSheetToPdf', () => {
+  function baseDecimalConfig(
+    overrides: Partial<DecimalGeneratorConfig> = {},
+  ): DecimalGeneratorConfig {
+    return {
+      operations: { mul: true, div: true },
+      factors: DECIMAL_FACTORS.map((f) => f.value),
+      wholeRange: { min: 1, max: 12 },
+      count: 9,
+      avoidDuplicates: true,
+      seed: 1,
+      ...overrides,
+    };
+  }
+
+  it('genererar en icke-tom PDF för ett litet decimaltalsblad', () => {
+    const problems = generateDecimalProblems(baseDecimalConfig());
+    const doc = renderDecimalSheetToPdf(problems, baseDocumentConfig());
+    expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it('lämnar en enda tom sida med bara rubriken när inga uppgifter finns', () => {
+    const doc = renderDecimalSheetToPdf([], baseDocumentConfig());
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it('matchar sidantalet från layout-beräkningen, i både vågrätt och uppställningsläge', () => {
+    const problems = generateDecimalProblems(
+      baseDecimalConfig({ count: 60, avoidDuplicates: false }),
+    );
+    for (const layoutMode of ['grid', 'vertical'] as const) {
+      const config = baseDocumentConfig({ columns: 3, fontSizePt: 14, layout: layoutMode });
+      const layout = computeGridLayout({
+        problemCount: problems.length,
+        fontSizePt: config.fontSizePt,
+        columns: config.columns,
+        layout: layoutMode,
+      });
+
+      const doc = renderDecimalSheetToPdf(problems, config);
+      expect(doc.getNumberOfPages()).toBe(layout.pageCount);
+    }
+  });
+
+  it('lägger till facit-sidor sist när includeAnswerKey är satt', () => {
+    const problems = generateDecimalProblems(
+      baseDecimalConfig({ count: 60, avoidDuplicates: false }),
+    );
+    const config = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
+    const layout = computeGridLayout({
+      problemCount: problems.length,
+      fontSizePt: config.fontSizePt,
+      columns: config.columns,
+      layout: 'grid',
+    });
+
+    const withoutKey = renderDecimalSheetToPdf(problems, config);
+    const withKey = renderDecimalSheetToPdf(problems, { ...config, includeAnswerKey: true });
+
+    expect(withoutKey.getNumberOfPages()).toBe(layout.pageCount);
+    expect(withKey.getNumberOfPages()).toBe(layout.pageCount * 2);
+  });
+
+  it('fungerar för båda räknesätten, båda uppställningslägena och alla svarsstilar, med facit, utan att kasta fel', () => {
+    for (const operations of [
+      { mul: true, div: false },
+      { mul: false, div: true },
+      { mul: true, div: true },
+    ]) {
+      for (const layoutMode of ['grid', 'vertical'] as const) {
+        for (const answerStyle of ['blank', 'line', 'box'] as const) {
+          const problems = generateDecimalProblems(baseDecimalConfig({ operations, count: 12 }));
+          const doc = renderDecimalSheetToPdf(
+            problems,
+            baseDocumentConfig({ answerStyle, includeAnswerKey: true, layout: layoutMode }),
+          );
+          expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('fungerar för smala kolumner och extrema teckenstorlekar utan att kasta fel', () => {
+    const problems = generateDecimalProblems(baseDecimalConfig({ count: 12 }));
+    for (const layoutMode of ['grid', 'vertical'] as const) {
+      for (const columns of [1, 2, 4, 6] as const) {
+        for (const fontSizePt of [10, 14, 24, 32]) {
+          const doc = renderDecimalSheetToPdf(
+            problems,
+            baseDocumentConfig({ columns, fontSizePt, layout: layoutMode }),
+          );
+          expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('respekterar instruktionsrad och löst exempel, precis som de andra bladtyperna', () => {
+    const problems = generateDecimalProblems(baseDecimalConfig({ count: 9 }));
+    const config = baseDocumentConfig({
+      exampleFirst: true,
+      includeAnswerKey: true,
+      header: {
+        title: 'Matteuppgifter',
+        showName: true,
+        showDate: true,
+        instructions: '',
+      },
+    });
+    const doc = renderDecimalSheetToPdf(problems, config);
     expect(doc.getNumberOfPages()).toBe(2);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
   });

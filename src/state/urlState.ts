@@ -1,9 +1,11 @@
+import { DECIMAL_FACTORS } from '../core/decimals';
 import { FRACTION_DENOMINATORS } from '../core/fractions';
 import { MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   AnswerStyle,
   ClockDirectionMode,
   ClockStep,
+  DecimalOperation,
   DocumentLayout,
   FractionDirectionMode,
   FractionShapeMode,
@@ -29,6 +31,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'pattern',
   'equation',
   'measurement',
+  'decimal',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
 const CLOCK_DIRECTIONS: readonly ClockDirectionMode[] = [
@@ -156,6 +159,17 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('mn', String(state.measurement.count));
   params.set('mdup', boolStr(state.measurement.avoidDuplicates));
   params.set('mseed', String(state.measurement.seed));
+
+  const enabledDecimalOps = (['mul', 'div'] as DecimalOperation[]).filter(
+    (op) => state.decimal.operations[op],
+  );
+  params.set('dcops', enabledDecimalOps.join(','));
+  params.set('dcfactors', state.decimal.factors.join(','));
+  params.set('dcmin', String(state.decimal.wholeRange.min));
+  params.set('dcmax', String(state.decimal.wholeRange.max));
+  params.set('dcn', String(state.decimal.count));
+  params.set('dcdup', boolStr(state.decimal.avoidDuplicates));
+  params.set('dcseed', String(state.decimal.seed));
 
   return params;
 }
@@ -290,6 +304,19 @@ export function decodeState(search: string): AppState | null {
   );
   state.measurement.seed = intOr(params.get('mseed'), fallback.measurement.seed);
 
+  state.decimal.operations = decodeDecimalOperations(
+    params.get('dcops'),
+    fallback.decimal.operations,
+  );
+  state.decimal.factors = decodeDecimalFactors(params.get('dcfactors'), fallback.decimal.factors);
+  state.decimal.wholeRange = {
+    min: intOr(params.get('dcmin'), fallback.decimal.wholeRange.min),
+    max: intOr(params.get('dcmax'), fallback.decimal.wholeRange.max),
+  };
+  state.decimal.count = intOr(params.get('dcn'), fallback.decimal.count);
+  state.decimal.avoidDuplicates = boolOr(params.get('dcdup'), fallback.decimal.avoidDuplicates);
+  state.decimal.seed = intOr(params.get('dcseed'), fallback.decimal.seed);
+
   return state;
 }
 
@@ -397,6 +424,32 @@ function decodeMeasurementUnits(
   const allowed = MEASUREMENT_UNITS[quantity];
   const units = raw.split(',').filter((symbol) => allowed.includes(symbol));
   return units.length >= 2 ? units : fallback;
+}
+
+/** Kommaseparerad lista av ikryssade räknesätt för decimaltalsblad ("mul,div"),
+ * samma princip som decodeEquationOperations. */
+function decodeDecimalOperations(
+  raw: string | null,
+  fallback: Record<DecimalOperation, boolean>,
+): Record<DecimalOperation, boolean> {
+  if (raw === null) return fallback;
+  const enabled = new Set(
+    raw.split(',').filter((part): part is DecimalOperation => part === 'mul' || part === 'div'),
+  );
+  if (enabled.size === 0) return fallback;
+  return { mul: enabled.has('mul'), div: enabled.has('div') };
+}
+
+/** Kommaseparerad lista av ikryssade decimalfaktorer (t.ex. "0.25,0.5"),
+ * samma princip som decodeFractionDenominators. */
+function decodeDecimalFactors(raw: string | null, fallback: number[]): number[] {
+  if (raw === null) return fallback;
+  const allowed = DECIMAL_FACTORS.map((f) => f.value);
+  const factors = raw
+    .split(',')
+    .map((part) => Number(part))
+    .filter((n) => allowed.includes(n));
+  return factors.length > 0 ? factors : fallback;
 }
 
 /** Kommaseparerad lista av ikryssade steg, samma princip som

@@ -14,6 +14,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'pattern',
   'equation',
   'measurement',
+  'decimal',
 ];
 
 /**
@@ -69,6 +70,7 @@ function normalizeState(state: AppState): AppState {
           units: state.measurement.units ?? fallback.measurement.units,
         }
       : fallback.measurement,
+    decimal: state.decimal ?? fallback.decimal,
     document: {
       ...fallback.document,
       ...state.document,
