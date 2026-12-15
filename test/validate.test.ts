@@ -343,6 +343,7 @@ describe('validateEquationConfig', () => {
       operations: { add: true, sub: true, mul: false, div: false },
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
+      direction: 'symbolic',
       count: 12,
       avoidDuplicates: true,
       seed: 1,
@@ -394,6 +395,21 @@ describe('validateEquationConfig', () => {
   it('varnar inte för en rimlig konfiguration', () => {
     const { warnings } = validateEquationConfig(baseEquationConfig());
     expect(warnings).toEqual([]);
+  });
+
+  it('stänger av negativa tal och varnar för textuppgifter', () => {
+    const { config, warnings } = validateEquationConfig(
+      baseEquationConfig({ direction: 'word', allowNegative: true }),
+    );
+    expect(config.allowNegative).toBe(false);
+    expect(warnings.some((w) => w.includes('Negativa tal'))).toBe(true);
+  });
+
+  it('varnar inte för negativa tal när textuppgifter redan har dem avstängda', () => {
+    const { warnings } = validateEquationConfig(
+      baseEquationConfig({ direction: 'word', allowNegative: false }),
+    );
+    expect(warnings.some((w) => w.includes('Negativa tal'))).toBe(false);
   });
 });
 

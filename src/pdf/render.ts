@@ -6,6 +6,7 @@ import type {
   ClockProblem,
   DecimalProblem,
   DocumentConfig,
+  EquationGeneratorConfig,
   EquationProblem,
   FractionGeneratorConfig,
   FractionProblem,
@@ -31,6 +32,7 @@ import {
   CLOCK_FACE_LABEL_GAP_MM,
   computeGridLayout,
   computeHeaderHeightMm,
+  EQUATION_WORD_QUESTION_MAX_LINES,
   FRACTION_BLANK_STACK_GAP_MM,
   fractionStackReachAboveMm,
   FRACTION_SHAPE_LABEL_GAP_MM,
@@ -1635,22 +1637,27 @@ function formatEquationLeftSide(problem: EquationProblem): string {
 
 /**
  * Ekvationsblad delar sidhuvud/sidfot och sidbrytningslogik med de andra
- * renderXToPdf-funktionerna, men har ett eget uppgiftsformat: en centrerad
- * rad "x + 5 = 12   x = ____", se drawEquationProblem. Till skillnad från
- * klockan/bråket/geometrin behöver INGEN del av EquationGeneratorConfig
- * finnas kvar vid ritningen (bara vid genereringen), så det finns ingen
- * EquationDocumentOptions-typ — signaturen tar bara problems och config.
+ * renderXToPdf-funktionerna. Uppgiftsformatet beror på direction:
+ * 'symbolic' — en centrerad rad "x + 5 = 12   x = ____", se
+ * drawEquationSymbolicProblem. 'word' — en radbruten textuppgift plus en
+ * egen "Svar: ..."-rad, se drawEquationWordProblem. Det är den enda delen av
+ * EquationGeneratorConfig som behöver finnas kvar vid ritningen (resten
+ * påverkar bara genereringen), därav EquationDocumentOptions — samma mönster
+ * som ClockDocumentOptions/PatternDocumentOptions.
  */
+export type EquationDocumentOptions = Pick<EquationGeneratorConfig, 'direction'>;
+
 export function renderEquationSheetToPdf(
   problems: EquationProblem[],
   config: DocumentConfig,
+  equationOptions: EquationDocumentOptions,
 ): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const layout = computeGridLayout({
     problemCount: problems.length,
     fontSizePt: config.fontSizePt,
     columns: config.columns,
-    layout: 'equation',
+    layout: equationOptions.direction === 'word' ? 'equationWord' : 'equation',
     metrics: layoutMetricsFor(config, problems.length),
   });
 
@@ -1660,14 +1667,14 @@ export function renderEquationSheetToPdf(
     return doc;
   }
 
-  renderEquationSection(doc, problems, layout, config, {
+  renderEquationSection(doc, problems, layout, config, equationOptions, {
     showAnswers: false,
     sectionLabel: null,
   });
 
   if (config.includeAnswerKey) {
     doc.addPage();
-    renderEquationSection(doc, problems, layout, config, {
+    renderEquationSection(doc, problems, layout, config, equationOptions, {
       showAnswers: true,
       sectionLabel: 'Facit',
     });
@@ -1681,6 +1688,7 @@ function renderEquationSection(
   problems: EquationProblem[],
   layout: GridLayout,
   config: DocumentConfig,
+  equationOptions: EquationDocumentOptions,
   options: SectionOptions,
 ): void {
   for (let page = 0; page < layout.pageCount; page++) {
@@ -1692,7 +1700,25 @@ function renderEquationSection(
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
-        drawEquationProblem(doc, problems[position.index], position, layout, config, showAnswers);
+        if (equationOptions.direction === 'word') {
+          drawEquationWordProblem(
+            doc,
+            problems[position.index],
+            position,
+            layout,
+            config,
+            showAnswers,
+          );
+        } else {
+          drawEquationSymbolicProblem(
+            doc,
+            problems[position.index],
+            position,
+            layout,
+            config,
+            showAnswers,
+          );
+        }
       }
     }
     drawFooter(doc, page, layout.pageCount, config);
@@ -1705,7 +1731,7 @@ function renderEquationSection(
  * skriver ut hela raden med x:s värde inifogat i stället för att gå via
  * drawCenteredPromptWithBlank, samma teknik som drawGeometryProblem.
  */
-function drawEquationProblem(
+function drawEquationSymbolicProblem(
   doc: jsPDF,
   problem: EquationProblem,
   position: CellPosition,
@@ -1736,6 +1762,95 @@ function drawEquationProblem(
     answerStyle: config.answerStyle,
     maxWidthMm,
     basePt: config.fontSizePt,
+  });
+}
+
+/**
+ * Radbryter `text` (via jsPDF:s egen splitTextToSize, som känner till det
+ * redan uppsatta typsnittet/storleken) till högst
+ * EQUATION_WORD_QUESTION_MAX_LINES rader — krymper teckenstorleken stegvis
+ * (aldrig under MIN_CLOCK_LABEL_FONT_PT, samma säkerhetsgolv som
+ * drawFittedCenteredClockLabel) om texten annars skulle bli för många rader
+ * vid den begärda storleken. Layout.ts:s computeGridLayout har reserverat
+ * radhöjd för exakt lika många rader (+1 för svarsraden), se
+ * EQUATION_WORD_QUESTION_MAX_LINES.
+ */
+function fitEquationWordLines(
+  doc: jsPDF,
+  text: string,
+  maxWidthMm: number,
+  basePt: number,
+): { lines: string[]; fontSizePt: number } {
+  let fontSizePt = basePt;
+  for (;;) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(fontSizePt);
+    const lines = doc.splitTextToSize(text, maxWidthMm) as string[];
+    if (lines.length <= EQUATION_WORD_QUESTION_MAX_LINES || fontSizePt <= MIN_CLOCK_LABEL_FONT_PT) {
+      return { lines, fontSizePt };
+    }
+    fontSizePt = Math.max(fontSizePt * 0.92, MIN_CLOCK_LABEL_FONT_PT);
+  }
+}
+
+/**
+ * En textuppgift ("Anna hade några kulor...") radbruten och centrerad rad
+ * för rad, med en egen "Svar: ____"-rad (eller, i facit, den färdiga
+ * "Svar: 7 kulor"-raden från problem.word.answerLine) under frågan.
+ * position.yMm är — precis som i drawVerticalProblem — den SISTA radens
+ * (svarsradens) baslinje; frågans rader byggs uppåt därifrån, alltid
+ * "hopklumpade" mot svarsraden oavsett hur många rader frågan själv blev
+ * (se EQUATION_WORD_QUESTION_MAX_LINES i layout.ts för det reserverade
+ * utrymmet ovanför).
+ */
+function drawEquationWordProblem(
+  doc: jsPDF,
+  problem: EquationProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const maxWidthMm = layout.columnWidthMm - EQUATION_LABEL_MAX_WIDTH_MARGIN_MM;
+
+  const { lines, fontSizePt } = fitEquationWordLines(
+    doc,
+    problem.word.question,
+    maxWidthMm,
+    config.fontSizePt,
+  );
+
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  const lineStepMm = fontSizeMm * VERTICAL_LINE_STEP_FACTOR;
+  const svarY = position.yMm;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+  for (let i = 0; i < lines.length; i++) {
+    const y = svarY - (lines.length - i) * lineStepMm;
+    doc.text(lines[i], centerX, y, { align: 'center' });
+  }
+
+  if (showAnswers) {
+    drawFittedCenteredClockLabel(
+      doc,
+      problem.word.answerLine,
+      centerX,
+      svarY,
+      maxWidthMm,
+      fontSizePt,
+    );
+    return;
+  }
+
+  drawCenteredPromptWithBlank(doc, {
+    centerX,
+    baselineY: svarY,
+    prompt: 'Svar: ',
+    answerStyle: config.answerStyle,
+    maxWidthMm,
+    basePt: fontSizePt,
   });
 }
 
@@ -1820,7 +1935,7 @@ function renderMeasurementSection(
  * "3,5 m = ____ cm" (eller med svaret ifyllt i facit) — centrerad som en
  * helhet i kolumnen, precis som ekvationens "x + 5 = 12   x = ____". Facit
  * skriver ut hela raden med svaret inifogat, samma teknik som
- * drawEquationProblem.
+ * drawEquationSymbolicProblem.
  */
 function drawMeasurementProblem(
   doc: jsPDF,

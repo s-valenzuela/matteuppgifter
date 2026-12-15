@@ -6,6 +6,7 @@ import type {
   ClockGeneratorConfig,
   DecimalGeneratorConfig,
   DocumentConfig,
+  EquationDirection,
   EquationGeneratorConfig,
   FractionDirectionMode,
   FractionGeneratorConfig,
@@ -142,8 +143,13 @@ const FRACTION_INSTRUCTIONS: Record<FractionDirectionMode, string> = {
  * inte har någon "riktning" som varierar. */
 const PATTERN_INSTRUCTIONS = 'Fyll i de tal som saknas i talföljden.';
 
-/** Instruktionstext för ekvationsblad — se DocumentHeader.instructions. */
-const EQUATION_INSTRUCTIONS = 'Lös ekvationerna. Skriv värdet på x.';
+/** Instruktionstext per ekvationsriktning — se DocumentHeader.instructions.
+ * 'word' behöver ingen hänvisning till "x" eftersom textuppgiften frågar
+ * rakt ut i vanlig svenska. */
+const EQUATION_INSTRUCTIONS: Record<EquationDirection, string> = {
+  symbolic: 'Lös ekvationerna. Skriv värdet på x.',
+  word: 'Läs uppgifterna och skriv svaret.',
+};
 
 /** Instruktionstext för enhetsbytesblad — se DocumentHeader.instructions. */
 const MEASUREMENT_INSTRUCTIONS = 'Räkna om till rätt enhet.';
@@ -173,7 +179,7 @@ export function computeDefaultInstructions(state: AppState): string {
     case 'pattern':
       return PATTERN_INSTRUCTIONS;
     case 'equation':
-      return EQUATION_INSTRUCTIONS;
+      return EQUATION_INSTRUCTIONS[state.equation.direction];
     case 'measurement':
       return MEASUREMENT_INSTRUCTIONS;
     case 'decimal':
@@ -238,6 +244,7 @@ function createDefaultEquationConfig(): EquationGeneratorConfig {
     operations: { add: true, sub: true, mul: false, div: false },
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
+    direction: 'symbolic',
     count: 12,
     avoidDuplicates: true,
     seed: randomSeed(),

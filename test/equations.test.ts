@@ -7,6 +7,7 @@ function baseConfig(overrides: Partial<EquationGeneratorConfig> = {}): EquationG
     operations: { add: true, sub: true, mul: true, div: true },
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
+    direction: 'symbolic',
     count: 12,
     avoidDuplicates: true,
     seed: 1,
@@ -151,6 +152,68 @@ describe('generateEquationProblems', () => {
       }),
     );
     expect(problems).toHaveLength(30);
+  });
+});
+
+describe('textuppgifter (problem.word)', () => {
+  it('finns alltid, oavsett konfigurerad direction', () => {
+    for (const direction of ['symbolic', 'word'] as const) {
+      const problems = generateEquationProblems(baseConfig({ direction, count: 20 }));
+      for (const p of problems) {
+        expect(p.word.question.length).toBeGreaterThan(0);
+        expect(p.word.answerLine.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('frågan nämner aldrig det obekanta talet som en siffra', () => {
+    const problems = generateEquationProblems(baseConfig({ count: 200, avoidDuplicates: false }));
+    for (const p of problems) {
+      const unknownValue = equationAnswer(p);
+      const knownValues = p.unknownSlot === 'a' ? [p.b, p.result] : [p.a, p.result];
+      // Hoppa över de (sällsynta) fall där ett KÄNT tal råkar sammanfalla med
+      // det obekanta talets värde — då dyker siffran ändå upp i texten, men
+      // det är inte ett läckage av svaret.
+      if (knownValues.includes(unknownValue)) continue;
+      const digitsOnlyBoundary = new RegExp(`(?<!\\d)${unknownValue}(?!\\d)`);
+      expect(p.word.question).not.toMatch(digitsOnlyBoundary);
+    }
+  });
+
+  it('svarsraden motsvarar equationAnswer, korrekt böjd', () => {
+    const problems = generateEquationProblems(baseConfig({ count: 200, avoidDuplicates: false }));
+    for (const p of problems) {
+      expect(p.word.answerLine).toContain('Svar:');
+      expect(p.word.answerLine).toContain(String(equationAnswer(p)));
+    }
+  });
+
+  it('samma seed ger exakt samma textuppgifter (deterministiskt)', () => {
+    const a = generateEquationProblems(baseConfig({ seed: 7, count: 10 }));
+    const b = generateEquationProblems(baseConfig({ seed: 7, count: 10 }));
+    expect(a.map((p) => p.word)).toEqual(b.map((p) => p.word));
+  });
+
+  it('alla sju op:unknownSlot-kombinationer går att nå', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ count: 500, avoidDuplicates: false, operandRange: { min: 1, max: 20 } }),
+    );
+    const seenKeys = new Set(problems.map((p) => `${p.op}:${p.unknownSlot}`));
+    for (const key of ['add:a', 'add:b', 'sub:a', 'sub:b', 'mul:a', 'mul:b', 'div:a']) {
+      expect(seenKeys.has(key)).toBe(true);
+    }
+  });
+
+  it('dubblettkontroll bryr sig bara om op/a/b/unknownSlot, inte textformuleringen', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        operations: { add: true, sub: false, mul: false, div: false },
+        operandRange: { min: 1, max: 20 },
+        count: 15,
+      }),
+    );
+    const keys = problems.map((p) => `${p.op}:${p.a}:${p.b}:${p.unknownSlot}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
 

@@ -281,7 +281,24 @@ export function validateEquationConfig(input: EquationGeneratorConfig): Equation
     warnings.push('Talområdet justerades till positiva heltal (minst 1).');
   }
 
-  const config: EquationGeneratorConfig = { ...input, operations, operandRange, count };
+  // Ett negativt antal kulor/äpplen/... är obegripligt i en textuppgift —
+  // till skillnad från det symboliska läget, där ett negativt mellanled bara
+  // är ett tal. Stängs därför av tyst-men-med-varning, samma "rätar ut och
+  // varnar"-princip som övriga fält här.
+  const allowNegative = input.direction === 'word' ? false : input.allowNegative;
+  if (input.direction === 'word' && input.allowNegative) {
+    warnings.push(
+      'Negativa tal stängdes av för textuppgifter — ett negativt antal går inte att skriva en begriplig textuppgift om.',
+    );
+  }
+
+  const config: EquationGeneratorConfig = {
+    ...input,
+    operations,
+    operandRange,
+    allowNegative,
+    count,
+  };
 
   if (input.avoidDuplicates && count > 0) {
     const poolSize = equationPoolSize(config);
