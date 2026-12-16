@@ -176,6 +176,17 @@ const ESTIMATED_CHARS_PER_PROBLEM_EQUATION = 28;
  * smalare kolumner för hand.
  */
 const ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD = 38;
+/**
+ * Samma uppskattning men för textuppgiftens medelsvåra nivå (tvåsteg) —
+ * längre frågetext än 'easy', se EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES.
+ */
+const ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_MEDIUM = 46;
+/**
+ * Samma uppskattning men för textuppgiftens svåra nivå (tre personer,
+ * bråkdel + fast belopp) — ännu längre frågetext, se
+ * EQUATION_WORD_HARD_QUESTION_MAX_LINES.
+ */
+const ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_HARD = 58;
 
 /**
  * Uppskattat antal tecken i den längsta rimliga enhetsbytesraden, t.ex.
@@ -231,6 +242,8 @@ export type DocumentLayoutMode =
   | 'pattern'
   | 'equation'
   | 'equationWord'
+  | 'equationWordMedium'
+  | 'equationWordHard'
   | 'measurement';
 
 /**
@@ -243,6 +256,18 @@ export type DocumentLayoutMode =
  * fractionStackReachAboveMm.
  */
 export const EQUATION_WORD_QUESTION_MAX_LINES = 3;
+/**
+ * Samma roll som EQUATION_WORD_QUESTION_MAX_LINES, men för den medelsvåra
+ * nivåns tvåstegsfråga (längre text — en startmängd, två förändringar och
+ * ett sluttal, se createMediumWordProblem i core/equations.ts).
+ */
+export const EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES = 5;
+/**
+ * Samma roll som EQUATION_WORD_QUESTION_MAX_LINES, men för den svåra
+ * nivåns fråga om tre personer som delar en summa (längst text av de tre
+ * nivåerna, se createHardWordProblem i core/equations.ts).
+ */
+export const EQUATION_WORD_HARD_QUESTION_MAX_LINES = 7;
 /** Extra luft under en textuppgifts block (fråga + svarsrad) innan nästa
  * rads block börjar — samma roll som CLOCK_ROW_EXTRA_GAP_MM m.fl. */
 const EQUATION_WORD_ROW_EXTRA_GAP_MM = 6;
@@ -393,7 +418,17 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                   // uppställningsläge staplar sina rader med.
                   (EQUATION_WORD_QUESTION_MAX_LINES + 1) * fontSizeMm * VERTICAL_LINE_STEP_FACTOR +
                   EQUATION_WORD_ROW_EXTRA_GAP_MM
-                : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
+                : layoutMode === 'equationWordMedium'
+                  ? (EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES + 1) *
+                      fontSizeMm *
+                      VERTICAL_LINE_STEP_FACTOR +
+                    EQUATION_WORD_ROW_EXTRA_GAP_MM
+                  : layoutMode === 'equationWordHard'
+                    ? (EQUATION_WORD_HARD_QUESTION_MAX_LINES + 1) *
+                        fontSizeMm *
+                        VERTICAL_LINE_STEP_FACTOR +
+                      EQUATION_WORD_ROW_EXTRA_GAP_MM
+                    : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
 
   const problemsPerPage = columns * rowsPerPage;
@@ -464,9 +499,13 @@ function resolveColumns(
             ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION
             : layoutMode === 'equationWord'
               ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD
-              : layoutMode === 'measurement'
-                ? ESTIMATED_CHARS_PER_PROBLEM_MEASUREMENT
-                : ESTIMATED_CHARS_PER_PROBLEM;
+              : layoutMode === 'equationWordMedium'
+                ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_MEDIUM
+                : layoutMode === 'equationWordHard'
+                  ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_HARD
+                  : layoutMode === 'measurement'
+                    ? ESTIMATED_CHARS_PER_PROBLEM_MEASUREMENT
+                    : ESTIMATED_CHARS_PER_PROBLEM;
     const estimatedCellWidthMm =
       fontSizeMm * AVG_CHAR_WIDTH_FACTOR * estimatedChars + COLUMN_GUTTER_MM;
     return Math.max(1, Math.floor(availableWidthMm / estimatedCellWidthMm));

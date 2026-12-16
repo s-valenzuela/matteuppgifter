@@ -917,6 +917,7 @@ describe('renderEquationSheetToPdf', () => {
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
       direction: 'symbolic',
+      wordDifficulty: 'easy',
       count: 9,
       avoidDuplicates: true,
       seed: 1,
@@ -926,13 +927,19 @@ describe('renderEquationSheetToPdf', () => {
 
   it('genererar en icke-tom PDF för ett litet ekvationsblad', () => {
     const problems = generateEquationProblems(baseEquationConfig());
-    const doc = renderEquationSheetToPdf(problems, baseDocumentConfig(), { direction: 'symbolic' });
+    const doc = renderEquationSheetToPdf(problems, baseDocumentConfig(), {
+      direction: 'symbolic',
+      wordDifficulty: 'easy',
+    });
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
     expect(doc.getNumberOfPages()).toBe(1);
   });
 
   it('lämnar en enda tom sida med bara rubriken när inga uppgifter finns', () => {
-    const doc = renderEquationSheetToPdf([], baseDocumentConfig(), { direction: 'symbolic' });
+    const doc = renderEquationSheetToPdf([], baseDocumentConfig(), {
+      direction: 'symbolic',
+      wordDifficulty: 'easy',
+    });
     expect(doc.getNumberOfPages()).toBe(1);
   });
 
@@ -948,7 +955,10 @@ describe('renderEquationSheetToPdf', () => {
       layout: 'equation',
     });
 
-    const doc = renderEquationSheetToPdf(problems, config, { direction: 'symbolic' });
+    const doc = renderEquationSheetToPdf(problems, config, {
+      direction: 'symbolic',
+      wordDifficulty: 'easy',
+    });
     expect(doc.getNumberOfPages()).toBe(layout.pageCount);
   });
 
@@ -964,11 +974,14 @@ describe('renderEquationSheetToPdf', () => {
       layout: 'equation',
     });
 
-    const withoutKey = renderEquationSheetToPdf(problems, config, { direction: 'symbolic' });
+    const withoutKey = renderEquationSheetToPdf(problems, config, {
+      direction: 'symbolic',
+      wordDifficulty: 'easy',
+    });
     const withKey = renderEquationSheetToPdf(
       problems,
       { ...config, includeAnswerKey: true },
-      { direction: 'symbolic' },
+      { direction: 'symbolic', wordDifficulty: 'easy' },
     );
 
     expect(withoutKey.getNumberOfPages()).toBe(layout.pageCount);
@@ -987,7 +1000,7 @@ describe('renderEquationSheetToPdf', () => {
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-            { direction: 'symbolic' },
+            { direction: 'symbolic', wordDifficulty: 'easy' },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -1002,7 +1015,7 @@ describe('renderEquationSheetToPdf', () => {
         const doc = renderEquationSheetToPdf(
           problems,
           baseDocumentConfig({ columns, fontSizePt }),
-          { direction: 'symbolic' },
+          { direction: 'symbolic', wordDifficulty: 'easy' },
         );
         expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
       }
@@ -1021,7 +1034,10 @@ describe('renderEquationSheetToPdf', () => {
         instructions: 'Lös ekvationerna. Skriv värdet på x.',
       },
     });
-    const doc = renderEquationSheetToPdf(problems, config, { direction: 'symbolic' });
+    const doc = renderEquationSheetToPdf(problems, config, {
+      direction: 'symbolic',
+      wordDifficulty: 'easy',
+    });
     expect(doc.getNumberOfPages()).toBe(2);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
   });
@@ -1038,7 +1054,7 @@ describe('renderEquationSheetToPdf', () => {
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-            { direction: 'word' },
+            { direction: 'word', wordDifficulty: 'easy' },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -1057,7 +1073,10 @@ describe('renderEquationSheetToPdf', () => {
         layout: 'equationWord',
       });
 
-      const doc = renderEquationSheetToPdf(problems, config, { direction: 'word' });
+      const doc = renderEquationSheetToPdf(problems, config, {
+        direction: 'word',
+        wordDifficulty: 'easy',
+      });
       expect(doc.getNumberOfPages()).toBe(layout.pageCount);
     });
 
@@ -1070,12 +1089,70 @@ describe('renderEquationSheetToPdf', () => {
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ columns, fontSizePt }),
-            { direction: 'word' },
+            { direction: 'word', wordDifficulty: 'easy' },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
       }
     });
+  });
+
+  describe('wordDifficulty: "medium"/"hard" (svårare textuppgifter)', () => {
+    for (const wordDifficulty of ['medium', 'hard'] as const) {
+      it(`genererar en icke-tom PDF för wordDifficulty "${wordDifficulty}", med facit, utan att kasta fel`, () => {
+        const problems = generateEquationProblems(
+          baseEquationConfig({ direction: 'word', wordDifficulty, count: 12 }),
+        );
+        for (const answerStyle of ['blank', 'line', 'box'] as const) {
+          const doc = renderEquationSheetToPdf(
+            problems,
+            baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
+            { direction: 'word', wordDifficulty },
+          );
+          expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+        }
+      });
+
+      it(`matchar sidantalet från layout-beräkningen för wordDifficulty "${wordDifficulty}"`, () => {
+        const problems = generateEquationProblems(
+          baseEquationConfig({
+            direction: 'word',
+            wordDifficulty,
+            count: 40,
+            avoidDuplicates: false,
+          }),
+        );
+        const config = baseDocumentConfig({ columns: 2, fontSizePt: 14 });
+        const layout = computeGridLayout({
+          problemCount: problems.length,
+          fontSizePt: config.fontSizePt,
+          columns: config.columns,
+          layout: wordDifficulty === 'hard' ? 'equationWordHard' : 'equationWordMedium',
+        });
+
+        const doc = renderEquationSheetToPdf(problems, config, {
+          direction: 'word',
+          wordDifficulty,
+        });
+        expect(doc.getNumberOfPages()).toBe(layout.pageCount);
+      });
+
+      it(`fungerar för smala kolumner och extrema teckenstorlekar för wordDifficulty "${wordDifficulty}" utan att kasta fel`, () => {
+        const problems = generateEquationProblems(
+          baseEquationConfig({ direction: 'word', wordDifficulty, count: 12 }),
+        );
+        for (const columns of [1, 2, 3, 6] as const) {
+          for (const fontSizePt of [10, 14, 24, 32]) {
+            const doc = renderEquationSheetToPdf(
+              problems,
+              baseDocumentConfig({ columns, fontSizePt }),
+              { direction: 'word', wordDifficulty },
+            );
+            expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+          }
+        }
+      });
+    }
   });
 });
 

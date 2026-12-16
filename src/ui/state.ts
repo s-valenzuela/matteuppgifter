@@ -245,6 +245,7 @@ function createDefaultEquationConfig(): EquationGeneratorConfig {
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
     direction: 'symbolic',
+    wordDifficulty: 'easy',
     count: 12,
     avoidDuplicates: true,
     seed: randomSeed(),

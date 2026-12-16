@@ -344,6 +344,7 @@ describe('validateEquationConfig', () => {
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
       direction: 'symbolic',
+      wordDifficulty: 'easy',
       count: 12,
       avoidDuplicates: true,
       seed: 1,
@@ -410,6 +411,35 @@ describe('validateEquationConfig', () => {
       baseEquationConfig({ direction: 'word', allowNegative: false }),
     );
     expect(warnings.some((w) => w.includes('Negativa tal'))).toBe(false);
+  });
+
+  it('tvingar visningsläget till textuppgift för svårighetsgraderna medel och svår, och varnar', () => {
+    for (const wordDifficulty of ['medium', 'hard'] as const) {
+      const { config, warnings } = validateEquationConfig(
+        baseEquationConfig({ direction: 'symbolic', wordDifficulty }),
+      );
+      expect(config.direction).toBe('word');
+      expect(warnings.some((w) => w.includes('Medel och Svår'))).toBe(true);
+    }
+  });
+
+  it('varnar inte om visningsläget redan var textuppgift för medel/svår', () => {
+    const { warnings } = validateEquationConfig(
+      baseEquationConfig({ direction: 'word', wordDifficulty: 'hard' }),
+    );
+    expect(warnings.some((w) => w.includes('Medel och Svår'))).toBe(false);
+  });
+
+  it('varnar inte om "unika ekvationer" för medel/svår, oavsett talområde', () => {
+    const { warnings } = validateEquationConfig(
+      baseEquationConfig({
+        direction: 'word',
+        wordDifficulty: 'hard',
+        operandRange: { min: 1, max: 2 },
+        count: 200,
+      }),
+    );
+    expect(warnings.some((w) => w.includes('unika ekvationer'))).toBe(false);
   });
 });
 

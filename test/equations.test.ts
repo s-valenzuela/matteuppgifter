@@ -8,6 +8,7 @@ function baseConfig(overrides: Partial<EquationGeneratorConfig> = {}): EquationG
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
     direction: 'symbolic',
+    wordDifficulty: 'easy',
     count: 12,
     avoidDuplicates: true,
     seed: 1,
@@ -214,6 +215,108 @@ describe('textuppgifter (problem.word)', () => {
     );
     const keys = problems.map((p) => `${p.op}:${p.a}:${p.b}:${p.unknownSlot}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+function gcdOf(a: number, b: number): number {
+  return b === 0 ? a : gcdOf(b, a % b);
+}
+
+describe('textuppgifter: wordDifficulty "medium" (tvåsteg)', () => {
+  it('genererar frågor med rätt form och en konsekvent svarsrad', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'medium', count: 100, avoidDuplicates: false }),
+    );
+    for (const p of problems) {
+      expect(p.word.question).toMatch(/hade ett antal/);
+      expect(p.word.question).toMatch(/Till slut hade/);
+      expect(p.word.question).toMatch(/Hur många/);
+      expect(p.word.answerLine).toMatch(/^Svar: \d+ /);
+    }
+  });
+
+  it('samma seed ger exakt samma tvåstegsuppgifter (deterministiskt)', () => {
+    const a = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'medium', seed: 9, count: 10 }),
+    );
+    const b = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'medium', seed: 9, count: 10 }),
+    );
+    expect(a).toEqual(b);
+  });
+
+  it('ignorerar räknesätt/talområde/allowNegative — genererar ändå uppgifter', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        wordDifficulty: 'medium',
+        operations: { add: false, sub: false, mul: false, div: false },
+        operandRange: { min: 1, max: 2 },
+        allowNegative: true,
+        count: 10,
+      }),
+    );
+    expect(problems).toHaveLength(10);
+  });
+
+  it('undviker dubbletter precis som den enkla nivån', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'medium', count: 20, avoidDuplicates: true }),
+    );
+    const keys = problems.map((p) => `${p.op}:${p.a}:${p.b}:${p.unknownSlot}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)', () => {
+  it('nämner tre olika namn och en bråkdel, och ger en korrekt, förkortad svarsrad', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'hard', count: 100, avoidDuplicates: false }),
+    );
+    for (const p of problems) {
+      const names = p.word.question.match(/^(\S+), (\S+) och (\S+) har/);
+      expect(names).not.toBeNull();
+      const [, nameA, nameB, nameC] = names!;
+      expect(new Set([nameA, nameB, nameC]).size).toBe(3);
+
+      expect(p.word.question).toMatch(/\d+\/\d+ av pengarna/);
+
+      const fractionMatch = p.word.answerLine.match(/\((\d+)\/(\d+) av pengarna\)/);
+      expect(fractionMatch).not.toBeNull();
+      const [, numeratorStr, denominatorStr] = fractionMatch!;
+      const numerator = Number(numeratorStr);
+      const denominator = Number(denominatorStr);
+
+      // Bråket ska redan vara förkortat till lägsta termer.
+      expect(gcdOf(numerator, denominator)).toBe(1);
+
+      // Bråket ska faktiskt motsvara svarets andel av totalen (p.a = totalen,
+      // p.result = den obekantas belopp, se createHardWordProblem).
+      expect(numerator * p.a).toBe(denominator * p.result);
+
+      expect(p.word.answerLine).toContain(`Svar: ${p.result}`);
+      expect(p.op).toBe('sub');
+      expect(p.a - p.b).toBe(p.result);
+      expect(p.result).toBeGreaterThan(0);
+    }
+  });
+
+  it('samma seed ger exakt samma svåra uppgifter (deterministiskt)', () => {
+    const a = generateEquationProblems(baseConfig({ wordDifficulty: 'hard', seed: 3, count: 10 }));
+    const b = generateEquationProblems(baseConfig({ wordDifficulty: 'hard', seed: 3, count: 10 }));
+    expect(a).toEqual(b);
+  });
+
+  it('ignorerar räknesätt/talområde/allowNegative — genererar ändå uppgifter', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        wordDifficulty: 'hard',
+        operations: { add: false, sub: false, mul: false, div: false },
+        operandRange: { min: 1, max: 2 },
+        allowNegative: true,
+        count: 10,
+      }),
+    );
+    expect(problems).toHaveLength(10);
   });
 });
 

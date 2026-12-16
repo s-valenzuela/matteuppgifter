@@ -8,6 +8,7 @@ import type {
   DocumentConfig,
   EquationGeneratorConfig,
   EquationProblem,
+  EquationWordDifficulty,
   FractionGeneratorConfig,
   FractionProblem,
   GeometryGeneratorConfig,
@@ -33,6 +34,8 @@ import {
   computeGridLayout,
   computeHeaderHeightMm,
   EQUATION_WORD_QUESTION_MAX_LINES,
+  EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES,
+  EQUATION_WORD_HARD_QUESTION_MAX_LINES,
   FRACTION_BLANK_STACK_GAP_MM,
   fractionStackReachAboveMm,
   FRACTION_SHAPE_LABEL_GAP_MM,
@@ -44,6 +47,7 @@ import {
   VERTICAL_LINE_STEP_FACTOR,
   VERTICAL_RULE_GAP_FACTOR,
   type CellPosition,
+  type DocumentLayoutMode,
   type GridLayout,
   type PageMetrics,
 } from './layout';
@@ -1645,7 +1649,28 @@ function formatEquationLeftSide(problem: EquationProblem): string {
  * påverkar bara genereringen), därav EquationDocumentOptions — samma mönster
  * som ClockDocumentOptions/PatternDocumentOptions.
  */
-export type EquationDocumentOptions = Pick<EquationGeneratorConfig, 'direction'>;
+export type EquationDocumentOptions = Pick<EquationGeneratorConfig, 'direction' | 'wordDifficulty'>;
+
+/** 'equationWord'/'equationWordMedium'/'equationWordHard' beroende på
+ * svårighetsgrad, se EQUATION_WORD_MAX_LINES_BY_DIFFICULTY nedan för samma
+ * uppdelning. Delad av renderEquationSheetToPdf (väljer layoutMode) och
+ * drawEquationWordProblem (väljer radantal att radbryta till). */
+function equationWordLayoutMode(wordDifficulty: EquationWordDifficulty): DocumentLayoutMode {
+  return wordDifficulty === 'hard'
+    ? 'equationWordHard'
+    : wordDifficulty === 'medium'
+      ? 'equationWordMedium'
+      : 'equationWord';
+}
+
+/** Hur många rader frågan radbryts till innan teckenstorleken krymps, per
+ * svårighetsgrad — layout.ts har reserverat exakt lika mycket radhöjd för
+ * respektive läge, se EQUATION_WORD_QUESTION_MAX_LINES m.fl. där. */
+const EQUATION_WORD_MAX_LINES_BY_DIFFICULTY: Record<EquationWordDifficulty, number> = {
+  easy: EQUATION_WORD_QUESTION_MAX_LINES,
+  medium: EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES,
+  hard: EQUATION_WORD_HARD_QUESTION_MAX_LINES,
+};
 
 export function renderEquationSheetToPdf(
   problems: EquationProblem[],
@@ -1657,7 +1682,10 @@ export function renderEquationSheetToPdf(
     problemCount: problems.length,
     fontSizePt: config.fontSizePt,
     columns: config.columns,
-    layout: equationOptions.direction === 'word' ? 'equationWord' : 'equation',
+    layout:
+      equationOptions.direction === 'word'
+        ? equationWordLayoutMode(equationOptions.wordDifficulty)
+        : 'equation',
     metrics: layoutMetricsFor(config, problems.length),
   });
 
@@ -1708,6 +1736,7 @@ function renderEquationSection(
             layout,
             config,
             showAnswers,
+            EQUATION_WORD_MAX_LINES_BY_DIFFICULTY[equationOptions.wordDifficulty],
           );
         } else {
           drawEquationSymbolicProblem(
@@ -1767,26 +1796,28 @@ function drawEquationSymbolicProblem(
 
 /**
  * Radbryter `text` (via jsPDF:s egen splitTextToSize, som känner till det
- * redan uppsatta typsnittet/storleken) till högst
- * EQUATION_WORD_QUESTION_MAX_LINES rader — krymper teckenstorleken stegvis
- * (aldrig under MIN_CLOCK_LABEL_FONT_PT, samma säkerhetsgolv som
- * drawFittedCenteredClockLabel) om texten annars skulle bli för många rader
- * vid den begärda storleken. Layout.ts:s computeGridLayout har reserverat
- * radhöjd för exakt lika många rader (+1 för svarsraden), se
- * EQUATION_WORD_QUESTION_MAX_LINES.
+ * redan uppsatta typsnittet/storleken) till högst `maxLines` rader —
+ * krymper teckenstorleken stegvis (aldrig under MIN_CLOCK_LABEL_FONT_PT,
+ * samma säkerhetsgolv som drawFittedCenteredClockLabel) om texten annars
+ * skulle bli för många rader vid den begärda storleken. `maxLines` är en av
+ * EQUATION_WORD_QUESTION_MAX_LINES/_MEDIUM_/_HARD_ (se
+ * EQUATION_WORD_MAX_LINES_BY_DIFFICULTY ovan) — layout.ts:s
+ * computeGridLayout har reserverat radhöjd för exakt lika många rader (+1
+ * för svarsraden).
  */
 function fitEquationWordLines(
   doc: jsPDF,
   text: string,
   maxWidthMm: number,
   basePt: number,
+  maxLines: number,
 ): { lines: string[]; fontSizePt: number } {
   let fontSizePt = basePt;
   for (;;) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(fontSizePt);
     const lines = doc.splitTextToSize(text, maxWidthMm) as string[];
-    if (lines.length <= EQUATION_WORD_QUESTION_MAX_LINES || fontSizePt <= MIN_CLOCK_LABEL_FONT_PT) {
+    if (lines.length <= maxLines || fontSizePt <= MIN_CLOCK_LABEL_FONT_PT) {
       return { lines, fontSizePt };
     }
     fontSizePt = Math.max(fontSizePt * 0.92, MIN_CLOCK_LABEL_FONT_PT);
@@ -1799,9 +1830,8 @@ function fitEquationWordLines(
  * "Svar: 7 kulor"-raden från problem.word.answerLine) under frågan.
  * position.yMm är — precis som i drawVerticalProblem — den SISTA radens
  * (svarsradens) baslinje; frågans rader byggs uppåt därifrån, alltid
- * "hopklumpade" mot svarsraden oavsett hur många rader frågan själv blev
- * (se EQUATION_WORD_QUESTION_MAX_LINES i layout.ts för det reserverade
- * utrymmet ovanför).
+ * "hopklumpade" mot svarsraden oavsett hur många rader frågan själv blev.
+ * `maxLines` beror på svårighetsgrad, se EQUATION_WORD_MAX_LINES_BY_DIFFICULTY.
  */
 function drawEquationWordProblem(
   doc: jsPDF,
@@ -1810,6 +1840,7 @@ function drawEquationWordProblem(
   layout: GridLayout,
   config: DocumentConfig,
   showAnswers: boolean,
+  maxLines: number,
 ): void {
   const centerX = position.xMm + layout.columnWidthMm / 2;
   const maxWidthMm = layout.columnWidthMm - EQUATION_LABEL_MAX_WIDTH_MARGIN_MM;
@@ -1819,6 +1850,7 @@ function drawEquationWordProblem(
     problem.word.question,
     maxWidthMm,
     config.fontSizePt,
+    maxLines,
   );
 
   const fontSizeMm = fontSizePt * MM_PER_PT;

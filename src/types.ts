@@ -310,6 +310,20 @@ export interface EquationProblem {
  */
 export type EquationDirection = 'symbolic' | 'word';
 
+/**
+ * Textuppgifternas svårighetsgrad, se core/equations.ts. 'easy' — ett steg,
+ * en dold operand (nuvarande mallar, t.ex. "Anna hade några kulor...").
+ * 'medium' — två steg: en startmängd som inte nämns, följd av två kända
+ * förändringar och ett känt sluttal; eleven räknar baklänges i två steg.
+ * 'hard' — en summa delas mellan tre namngivna personer (en bråkdel av
+ * totalen + ett fast belopp + en obekant rest), svaret ska anges BÅDE i
+ * kronor och som bråkdel av totalen. Gäller bara i 'word'-läge — en
+ * tvåstegs- eller tre-personers-uppgift går inte att visa som en enda rad
+ * symboler, se validateEquationConfig som tvingar direction till 'word' när
+ * wordDifficulty inte är 'easy'.
+ */
+export type EquationWordDifficulty = 'easy' | 'medium' | 'hard';
+
 export interface EquationGeneratorConfig {
   /** Vilka räknesätt som får förekomma — minst ett bör vara ikryssat, se
    * validateEquationConfig. */
@@ -323,6 +337,8 @@ export interface EquationGeneratorConfig {
   allowNegative: boolean;
   /** Symboler eller textuppgift, se EquationDirection. */
   direction: EquationDirection;
+  /** Textuppgifternas svårighetsgrad, se EquationWordDifficulty. */
+  wordDifficulty: EquationWordDifficulty;
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma räknesätt, tal och obekant plats) så länge poolen räcker till. */
