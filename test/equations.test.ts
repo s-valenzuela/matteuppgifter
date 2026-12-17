@@ -273,12 +273,12 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
       baseConfig({ wordDifficulty: 'hard', count: 100, avoidDuplicates: false }),
     );
     for (const p of problems) {
-      const names = p.word.question.match(/^(\S+), (\S+) och (\S+) har/);
+      const names = p.word.question.match(/^(\S+), (\S+) och (\S+) /);
       expect(names).not.toBeNull();
       const [, nameA, nameB, nameC] = names!;
       expect(new Set([nameA, nameB, nameC]).size).toBe(3);
 
-      expect(p.word.question).toMatch(/\d+\/\d+ av pengarna/);
+      expect(p.word.question).toMatch(/\d+\/\d+ av (pengarna|summan)/);
 
       const fractionMatch = p.word.answerLine.match(/\((\d+)\/(\d+) av pengarna\)/);
       expect(fractionMatch).not.toBeNull();
@@ -289,9 +289,15 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
       // Bråket ska redan vara förkortat till lägsta termer.
       expect(gcdOf(numerator, denominator)).toBe(1);
 
-      // Bråket ska faktiskt motsvara svarets andel av totalen (p.a = totalen,
-      // p.result = den obekantas belopp, se createHardWordProblem).
-      expect(numerator * p.a).toBe(denominator * p.result);
+      // Bråket ska faktiskt motsvara svarets andel av TOTALEN (inte
+      // nödvändigtvis p.a — för 'cascadingFractions' är p.a bara resten
+      // efter första personens andel, se buildCascadingFractionsHardWord).
+      // Totalen nämns ordagrant i frågans avslutande "av de X kronorna"-fras
+      // i alla tre scenarier.
+      const totalMatch = p.word.question.match(/av de (\d+) kronorna/);
+      expect(totalMatch).not.toBeNull();
+      const total = Number(totalMatch![1]);
+      expect(numerator * total).toBe(denominator * p.result);
 
       expect(p.word.answerLine).toContain(`Svar: ${p.result}`);
       expect(p.op).toBe('sub');
@@ -304,6 +310,31 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
     const a = generateEquationProblems(baseConfig({ wordDifficulty: 'hard', seed: 3, count: 10 }));
     const b = generateEquationProblems(baseConfig({ wordDifficulty: 'hard', seed: 3, count: 10 }));
     expect(a).toEqual(b);
+  });
+
+  it('väljer mellan alla tre scenarierna (fractionPlusFixed/twoFractions/cascadingFractions)', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'hard', count: 300, avoidDuplicates: false }),
+    );
+    const fractionCounts = problems.map((p) => (p.word.question.match(/\d+\/\d+/g) ?? []).length);
+    // fractionPlusFixed nämner bara EN bråkdel (den andra personen får ett
+    // fast kronbelopp i stället) — twoFractions/cascadingFractions nämner
+    // alltid TVÅ.
+    const fractionPlusFixed = problems.filter((_p, i) => fractionCounts[i] === 1);
+    const twoFractionMentions = problems.filter((_p, i) => fractionCounts[i] === 2);
+    expect(fractionPlusFixed.length).toBeGreaterThan(0);
+    expect(twoFractionMentions.length).toBeGreaterThan(0);
+
+    // Av de som nämner två bråkdelar: cascadingFractions särskiljs genom att
+    // den andra bråkdelen uttryckligen tas av RESTEN, inte av totalen.
+    const cascading = twoFractionMentions.filter((p) =>
+      /Av (det som blir kvar|resten)/.test(p.word.question),
+    );
+    const twoFractionsOnly = twoFractionMentions.filter(
+      (p) => !/Av (det som blir kvar|resten)/.test(p.word.question),
+    );
+    expect(cascading.length).toBeGreaterThan(0);
+    expect(twoFractionsOnly.length).toBeGreaterThan(0);
   });
 
   it('ignorerar räknesätt/talområde/allowNegative — genererar ändå uppgifter', () => {

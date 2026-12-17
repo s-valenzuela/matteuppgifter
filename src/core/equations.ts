@@ -403,15 +403,50 @@ function createMediumWordProblem(rng: Rng): EquationProblem {
 }
 
 /**
- * Tak på omdragningsförsök för den svåra nivåns scenario — se
- * createHardWordProblem. Ett giltigt scenario hittas praktiskt taget alltid
- * på första eller andra försöket givet intervallen där, men en fast
- * reservlösning (samma tal som exempeluppgiften: 210/⅙/105) används om det
- * mot förmodan ändå inte lyckas.
+ * Tak på omdragningsförsök för den svåra nivåns scenarier — se
+ * generateFractionPlusFixedScenario/generateTwoFractionsScenario/
+ * generateCascadingFractionsScenario. Ett giltigt scenario hittas praktiskt
+ * taget alltid på första eller andra försöket givet intervallen där, men en
+ * fast reservlösning (konkreta, kända giltiga tal) används om det mot
+ * förmodan ändå inte lyckas.
  */
 const HARD_SCENARIO_ATTEMPTS = 50;
 
-interface HardSplitScenario {
+/** minsta gemensamma multipel — används för att välja en totalsumma som
+ * garanterat går jämnt upp i BÅDA de inblandade bråkens nämnare. */
+function lcm(a: number, b: number): number {
+  return (a / gcd(a, b)) * b;
+}
+
+type HardScenarioKind = 'fractionPlusFixed' | 'twoFractions' | 'cascadingFractions';
+
+/**
+ * De tre sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
+ * createHardWordProblem) — alla delar en summa pengar mellan TRE namngivna
+ * personer och ber om den tredjes belopp, men skiljer sig i vilka ledtrådar
+ * eleven får:
+ *
+ * 'fractionPlusFixed' — en bråkdel av totalen + ett FAST kronbelopp (den
+ * ursprungliga varianten, närmast ett "verkligt" scenario med t.ex. en
+ * känd utgift).
+ *
+ * 'twoFractions' — ENDAST två bråkdelar av SAMMA totalsumma (ingen fast
+ * summa alls) — den variant årskurs 5–6 övar mest på: upprepad "hur
+ * mycket är bråkdel X av talet Y".
+ *
+ * 'cascadingFractions' — en bråkdel av totalen, därefter en ANNAN bråkdel
+ * av det som blir KVAR (inte av totalen) — samma "bråkdel av bråkdel"-steg
+ * som återkommer i många läromedel för mellanstadiet, och en tydlig nivå
+ * svårare än 'twoFractions' eftersom den andra bråkdelen inte räknas på
+ * hela summan.
+ */
+const HARD_SCENARIO_KINDS: readonly HardScenarioKind[] = [
+  'fractionPlusFixed',
+  'twoFractions',
+  'cascadingFractions',
+];
+
+interface FractionPlusFixedScenario {
   total: number;
   fractionNumerator: number;
   fractionDenominator: number;
@@ -428,7 +463,7 @@ interface HardSplitScenario {
  * bråkets nämnare (så att bråkdelen blir ett jämnt kronbelopp), och det
  * fasta beloppet begränsas till vad som finns kvar efter bråkdelen.
  */
-function generateHardSplitScenario(rng: Rng): HardSplitScenario {
+function generateFractionPlusFixedScenario(rng: Rng): FractionPlusFixedScenario {
   for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
     const denominator = pick(rng, FRACTION_DENOMINATORS);
     const numerator = randomInt(rng, 1, denominator - 1);
@@ -436,7 +471,6 @@ function generateHardSplitScenario(rng: Rng): HardSplitScenario {
       numerator,
       denominator,
     );
-    if (fractionDenominator < 2) continue;
 
     const multiplier = randomInt(rng, 10, 50);
     const total = fractionDenominator * multiplier;
@@ -475,16 +509,12 @@ function generateHardSplitScenario(rng: Rng): HardSplitScenario {
 }
 
 /**
- * Svår textuppgift ('hard') — en summa pengar delas mellan TRE namngivna
- * personer: en har en bråkdel av totalen, en har ett fast kronbelopp, och
- * den tredje personens belopp (den obekanta) ska räknas ut och anges BÅDE i
- * kronor och som bråkdel av totalen, t.ex. "Mia, Emma och Lisa har 210
- * kronor tillsammans. Mia har 1/6, Emma har 105 kronor. Hur mycket har
- * Lisa? Svara i kronor och bråkform." — se generateHardSplitScenario för
- * talen.
+ * "Mia, Emma och Lisa har 210 kronor tillsammans. Mia har 1/6, Emma har
+ * 105 kronor. Hur mycket har Lisa?" — se generateFractionPlusFixedScenario
+ * för talen.
  */
-function createHardWordProblem(rng: Rng): EquationProblem {
-  const scenario = generateHardSplitScenario(rng);
+function buildFractionPlusFixedHardWord(rng: Rng): EquationProblem {
+  const scenario = generateFractionPlusFixedScenario(rng);
   const [nameA, nameB, nameC] = pickDistinct(rng, WORD_PROBLEM_NAMES, 3);
 
   const question =
@@ -506,4 +536,216 @@ function createHardWordProblem(rng: Rng): EquationProblem {
     unknownSlot: 'a',
     word: { question, answerLine },
   };
+}
+
+interface Fraction {
+  numerator: number;
+  denominator: number;
+}
+
+interface TwoFractionsScenario {
+  total: number;
+  fractionA: Fraction;
+  fractionB: Fraction;
+  amountA: number;
+  amountB: number;
+  amountC: number;
+}
+
+/**
+ * Räknar fram en summa som delas mellan tre personer där TVÅ av dem har en
+ * egen, oberoende bråkdel av SAMMA totalsumma (ingen fast summa alls) — den
+ * tredjes belopp (den obekanta) är det som blir kvar. Totalen väljs som en
+ * multipel av minsta gemensamma nämnaren för de två bråken, så att BÅDA
+ * bråkdelarna blir jämna kronbelopp.
+ */
+function generateTwoFractionsScenario(rng: Rng): TwoFractionsScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const denominatorA = pick(rng, FRACTION_DENOMINATORS);
+    const denominatorB = pick(rng, FRACTION_DENOMINATORS);
+    const fractionA = reduceFraction(randomInt(rng, 1, denominatorA - 1), denominatorA);
+    const fractionB = reduceFraction(randomInt(rng, 1, denominatorB - 1), denominatorB);
+
+    const commonDenominator = lcm(fractionA.denominator, fractionB.denominator);
+    const sumNumerator =
+      fractionA.numerator * (commonDenominator / fractionA.denominator) +
+      fractionB.numerator * (commonDenominator / fractionB.denominator);
+    // Summan av de två bråken måste vara mindre än 1 — annars blir den
+    // tredje personens andel 0 eller negativ.
+    if (sumNumerator >= commonDenominator) continue;
+
+    const multiplier = randomInt(rng, 2, Math.max(2, Math.floor(600 / commonDenominator)));
+    const total = commonDenominator * multiplier;
+    const amountA = (total * fractionA.numerator) / fractionA.denominator;
+    const amountB = (total * fractionB.numerator) / fractionB.denominator;
+    const amountC = total - amountA - amountB;
+    if (amountA <= 0 || amountB <= 0 || amountC <= 0) continue;
+
+    return { total, fractionA, fractionB, amountA, amountB, amountC };
+  }
+
+  return {
+    total: 240,
+    fractionA: { numerator: 1, denominator: 4 },
+    fractionB: { numerator: 1, denominator: 3 },
+    amountA: 60,
+    amountB: 80,
+    amountC: 100,
+  };
+}
+
+const TWO_FRACTIONS_TEMPLATES: readonly ((
+  names: readonly [string, string, string],
+  total: number,
+  fractionA: Fraction,
+  fractionB: Fraction,
+) => string)[] = [
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} delar ${countNoun(total, 'krona', 'kronor')} mellan sig. ${nameA} får ` +
+    `${fractionA.numerator}/${fractionA.denominator} av pengarna och ${nameB} får ` +
+    `${fractionB.numerator}/${fractionB.denominator} av pengarna. Hur mycket får ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} ska dela på ${countNoun(total, 'krona', 'kronor')}. ${nameA} ska ha ` +
+    `${fractionA.numerator}/${fractionA.denominator} av summan och ${nameB} ska ha ` +
+    `${fractionB.numerator}/${fractionB.denominator} av summan. Hur mycket blir kvar till ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+];
+
+/**
+ * "Alex, Bea och Cara delar 240 kronor mellan sig. Alex får 1/4 av
+ * pengarna och Bea får 1/3 av pengarna. Hur mycket får Cara?" — den enda
+ * ledtråden är två bråkdelar av totalen, ingen fast summa, se
+ * generateTwoFractionsScenario.
+ */
+function buildTwoFractionsHardWord(rng: Rng): EquationProblem {
+  const scenario = generateTwoFractionsScenario(rng);
+  const names = pickDistinct(rng, WORD_PROBLEM_NAMES, 3) as [string, string, string];
+  const template = pick(rng, TWO_FRACTIONS_TEMPLATES);
+  const question = template(names, scenario.total, scenario.fractionA, scenario.fractionB);
+
+  const answerFraction = reduceFraction(scenario.amountC, scenario.total);
+  const answerLine =
+    `Svar: ${countNoun(scenario.amountC, 'krona', 'kronor')} ` +
+    `(${answerFraction.numerator}/${answerFraction.denominator} av pengarna)`;
+
+  return {
+    op: 'sub',
+    a: scenario.total,
+    b: scenario.amountA + scenario.amountB,
+    result: scenario.amountC,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+interface CascadingFractionsScenario {
+  total: number;
+  fractionA: Fraction;
+  fractionB: Fraction;
+  amountA: number;
+  remainderAfterA: number;
+  amountB: number;
+  amountC: number;
+}
+
+/**
+ * Räknar fram en summa där en person FÖRST tar en bråkdel av HELA totalen,
+ * och en andra person sedan tar en bråkdel av det som blir KVAR (inte av
+ * totalen) — den tredjes belopp (den obekanta) är vad som återstår. Totalen
+ * väljs som fractionA.denominator × fractionB.denominator × en multipel,
+ * vilket garanterar att BÅDA stegen landar på jämna kronbelopp (se
+ * uträkningen i kommentaren vid returen).
+ */
+function generateCascadingFractionsScenario(rng: Rng): CascadingFractionsScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const denominatorA = pick(rng, FRACTION_DENOMINATORS);
+    const denominatorB = pick(rng, FRACTION_DENOMINATORS);
+    const fractionA = reduceFraction(randomInt(rng, 1, denominatorA - 1), denominatorA);
+    const fractionB = reduceFraction(randomInt(rng, 1, denominatorB - 1), denominatorB);
+
+    // total = d1 × d2 × m (med d1/d2 de FÖRKORTADE nämnarna) garanterar att
+    // amountA, remainderAfterA och amountB alla blir heltal — se
+    // uträkningen: amountA = d2·m·n1, remainderAfterA = d2·m·(d1-n1)
+    // (delbart med d2), amountB = m·(d1-n1)·n2, amountC = m·(d1-n1)·(d2-n2).
+    const denominatorProduct = fractionA.denominator * fractionB.denominator;
+    const multiplier = randomInt(rng, 2, Math.max(2, Math.floor(600 / denominatorProduct)));
+    const total = denominatorProduct * multiplier;
+
+    const amountA = (total * fractionA.numerator) / fractionA.denominator;
+    const remainderAfterA = total - amountA;
+    const amountB = (remainderAfterA * fractionB.numerator) / fractionB.denominator;
+    const amountC = remainderAfterA - amountB;
+    if (amountA <= 0 || amountB <= 0 || amountC <= 0) continue;
+
+    return { total, fractionA, fractionB, amountA, remainderAfterA, amountB, amountC };
+  }
+
+  return {
+    total: 360,
+    fractionA: { numerator: 1, denominator: 3 },
+    amountA: 120,
+    remainderAfterA: 240,
+    fractionB: { numerator: 1, denominator: 4 },
+    amountB: 60,
+    amountC: 180,
+  };
+}
+
+const CASCADING_FRACTIONS_TEMPLATES: readonly ((
+  names: readonly [string, string, string],
+  total: number,
+  fractionA: Fraction,
+  fractionB: Fraction,
+) => string)[] = [
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} delar ${countNoun(total, 'krona', 'kronor')}. Först får ${nameA} ` +
+    `${fractionA.numerator}/${fractionA.denominator} av pengarna. Av det som blir kvar får ${nameB} ` +
+    `${fractionB.numerator}/${fractionB.denominator}. Hur mycket får ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} ska dela på ${countNoun(total, 'krona', 'kronor')}. ${nameA} tar ` +
+    `${fractionA.numerator}/${fractionA.denominator} av pengarna. Av resten tar ${nameB} ` +
+    `${fractionB.numerator}/${fractionB.denominator}. Hur mycket återstår till ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+];
+
+/**
+ * "Alex, Bea och Cara delar 360 kronor. Först får Alex 1/3 av pengarna. Av
+ * det som blir kvar får Bea 1/4. Hur mycket får Cara?" — den andra
+ * bråkdelen räknas på RESTEN, inte på totalen, se
+ * generateCascadingFractionsScenario.
+ */
+function buildCascadingFractionsHardWord(rng: Rng): EquationProblem {
+  const scenario = generateCascadingFractionsScenario(rng);
+  const names = pickDistinct(rng, WORD_PROBLEM_NAMES, 3) as [string, string, string];
+  const template = pick(rng, CASCADING_FRACTIONS_TEMPLATES);
+  const question = template(names, scenario.total, scenario.fractionA, scenario.fractionB);
+
+  const answerFraction = reduceFraction(scenario.amountC, scenario.total);
+  const answerLine =
+    `Svar: ${countNoun(scenario.amountC, 'krona', 'kronor')} ` +
+    `(${answerFraction.numerator}/${answerFraction.denominator} av pengarna)`;
+
+  return {
+    op: 'sub',
+    a: scenario.remainderAfterA,
+    b: scenario.amountB,
+    result: scenario.amountC,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+/**
+ * Svår textuppgift ('hard') — en summa pengar delas mellan TRE namngivna
+ * personer, där den tredjes belopp (den obekanta) ska räknas ut och anges
+ * BÅDE i kronor och som bråkdel av totalen. Vilket av de tre scenarierna
+ * (se HardScenarioKind) som används slumpas fram för variation.
+ */
+function createHardWordProblem(rng: Rng): EquationProblem {
+  const kind = pick(rng, HARD_SCENARIO_KINDS);
+  if (kind === 'twoFractions') return buildTwoFractionsHardWord(rng);
+  if (kind === 'cascadingFractions') return buildCascadingFractionsHardWord(rng);
+  return buildFractionPlusFixedHardWord(rng);
 }
