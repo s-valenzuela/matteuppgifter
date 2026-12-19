@@ -178,6 +178,29 @@ const MEASUREMENT_INSTRUCTIONS = 'Räkna om till rätt enhet.';
  * är självförklarande utan en extra instruktionsrad. */
 const DECIMAL_INSTRUCTIONS = '';
 
+/** Standardrubrik per bladtyp — se DocumentHeader.title. Används av
+ * computeDefaultTitle nedan. */
+const DEFAULT_TITLES: Record<SheetType, string> = {
+  arithmetic: 'Matteuppgifter',
+  clock: 'Klockan',
+  fraction: 'Bråk',
+  geometry: 'Geometri',
+  pattern: 'Talmönster',
+  equation: 'Ekvationer',
+  measurement: 'Enhetsbyten',
+  decimal: 'Decimaltal',
+};
+
+/**
+ * Ett vettigt standardvärde för header.title, beräknat utifrån bladtyp.
+ * Anropas av ui/form.ts:s change-handler för sheetType — men bara för att
+ * SÄTTA fältet om användaren inte redan skrivit över det för hand, se
+ * refreshFromState och computeDefaultInstructions.
+ */
+export function computeDefaultTitle(state: AppState): string {
+  return DEFAULT_TITLES[state.sheetType];
+}
+
 /**
  * Ett vettigt standardvärde för header.instructions, beräknat utifrån
  * bladtyp och (för klocka/bråk) vald riktning, eller (för räknesätt) om
