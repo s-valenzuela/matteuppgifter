@@ -8,6 +8,7 @@ import type {
   DecimalOperation,
   DocumentLayout,
   EquationDirection,
+  EquationWordDifficulty,
   FractionDirectionMode,
   FractionShapeMode,
   GeometryMeasureMode,
@@ -30,6 +31,12 @@ const OPERATION_LABELS: Record<Operation, string> = {
 const EQUATION_DIRECTION_LABELS: Record<EquationDirection, string> = {
   symbolic: 'Symboler (x + 5 = 12)',
   word: 'Textuppgift',
+};
+
+const EQUATION_WORD_DIFFICULTY_LABELS: Record<EquationWordDifficulty, string> = {
+  easy: 'Lätt',
+  medium: 'Medel',
+  hard: 'Svår',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -218,7 +225,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const equationMaxEl = q<HTMLInputElement>(container, '#equation-max');
   const equationAllowNegativeField = q<HTMLElement>(container, '#equation-allowNegative-field');
   const equationAllowNegativeEl = q<HTMLInputElement>(container, '#equation-allowNegative');
+  const equationDirectionField = q<HTMLElement>(container, '#equation-direction-field');
   const equationDirectionEl = q<HTMLSelectElement>(container, '#equation-direction');
+  const equationWordDifficultyEl = q<HTMLSelectElement>(container, '#equation-wordDifficulty');
 
   const measurementQuantityEl = q<HTMLSelectElement>(container, '#measurement-quantity');
   const measurementMinEl = q<HTMLInputElement>(container, '#measurement-min');
@@ -414,6 +423,11 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     // fractionShapeField/measurementUnitFields ovan.
     equationAllowNegativeField.hidden = state.equation.direction === 'word';
     equationDirectionEl.value = state.equation.direction;
+    equationWordDifficultyEl.value = state.equation.wordDifficulty;
+    // Svårighetsgraderna Medel/Svår tvingar fram textuppgiftsläget (se
+    // validateEquationConfig) — "Visa som" blir då ett dött val, så det göms,
+    // samma "göm det som ändå ignoreras"-princip som allowNegative-fältet.
+    equationDirectionField.hidden = state.equation.wordDifficulty !== 'easy';
 
     measurementQuantityEl.value = state.measurement.quantity;
     measurementMinEl.value = String(state.measurement.valueRange.min);
@@ -771,6 +785,21 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     refreshFromState();
     emitChange();
   });
+  equationWordDifficultyEl.addEventListener('change', () => {
+    updateInstructionsIfDefault(() => {
+      state.equation.wordDifficulty = equationWordDifficultyEl.value as EquationWordDifficulty;
+      // Samma tvång som validateEquationConfig gör vid generering — spegla
+      // det direkt i formuläret så att "Visa som" inte visar ett val
+      // (symboler) som ändå skulle bytas ut under tiden.
+      if (state.equation.wordDifficulty !== 'easy') {
+        state.equation.direction = 'word';
+      }
+    });
+    // refreshFromState (inte bara emitChange) eftersom "Visa som"-fältet
+    // visas/döljs beroende på den nya svårighetsgraden, se updateInstructionsIfDefault.
+    refreshFromState();
+    emitChange();
+  });
 
   measurementQuantityEl.addEventListener('change', () => {
     state.measurement.quantity = measurementQuantityEl.value as MeasurementQuantityMode;
@@ -1050,6 +1079,12 @@ function renderTemplate(): string {
     .map(([value, label]) => `<option value="${value}">${label}</option>`)
     .join('');
 
+  const equationWordDifficultyOptions = (
+    Object.entries(EQUATION_WORD_DIFFICULTY_LABELS) as [EquationWordDifficulty, string][]
+  )
+    .map(([value, label]) => `<option value="${value}">${label}</option>`)
+    .join('');
+
   const measurementQuantityOptions = (
     Object.entries(MEASUREMENT_QUANTITY_LABELS) as [MeasurementQuantityMode, string][]
   )
@@ -1220,6 +1255,11 @@ function renderTemplate(): string {
         <label>Till <input type="number" id="equation-max" min="1" step="1" /></label>
       </div>
       <div class="field-grid">
+        <label>Svårighetsgrad (textuppgift)
+          <select id="equation-wordDifficulty">${equationWordDifficultyOptions}</select>
+        </label>
+      </div>
+      <div class="field-grid" id="equation-direction-field">
         <label>Visa som
           <select id="equation-direction">${equationDirectionOptions}</select>
         </label>

@@ -240,6 +240,34 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'equation-word-medium',
+    label: 'Textuppgifter medel',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'equation';
+      state.equation.direction = 'word';
+      state.equation.wordDifficulty = 'medium';
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Ekvationer — textuppgifter, medel';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'equation-word-hard',
+    label: 'Textuppgifter svår',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'equation';
+      state.equation.direction = 'word';
+      state.equation.wordDifficulty = 'hard';
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Ekvationer — textuppgifter, svår';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'measurement-length',
     label: 'Enhetsbyten längd',
     featured: true,
