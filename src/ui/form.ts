@@ -43,7 +43,7 @@ const OPERATION_SYMBOLS: Record<Operation, string> = {
 
 const SHEET_TYPES = Object.keys(SHEET_TYPE_LABELS) as SheetType[];
 
-const BETA_SHEET_TYPES: readonly SheetType[] = ['pattern', 'equation', 'measurement', 'decimal'];
+const BETA_SHEET_TYPES: readonly SheetType[] = ['equation', 'measurement', 'decimal'];
 
 /** Rubriken på bladtypens egna extraval under "Fler inställningar". */
 const MORE_TYPE_LABELS: Record<SheetType, string> = {
