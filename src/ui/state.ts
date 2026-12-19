@@ -2,17 +2,17 @@ import { DECIMAL_FACTORS } from '../core/decimals';
 import { FRACTION_DENOMINATORS } from '../core/fractions';
 import { MEASUREMENT_UNITS } from '../core/measurement';
 import type {
-  ClockDirectionMode,
+  ClockDirection,
   ClockGeneratorConfig,
   DecimalGeneratorConfig,
   DocumentConfig,
   EquationDirection,
   EquationGeneratorConfig,
-  FractionDirectionMode,
+  FractionDirection,
   FractionGeneratorConfig,
   GeneratorConfig,
   GeometryGeneratorConfig,
-  GeometryMeasureMode,
+  GeometryMeasure,
   MeasurementGeneratorConfig,
   OperationConfig,
   PatternGeneratorConfig,
@@ -120,34 +120,42 @@ export function createDefaultState(): AppState {
 }
 
 /** Instruktionstext per klockriktning — se DocumentHeader.instructions.
- * 'mixed' saknar en enskild, rättvisande beskrivning eftersom riktningen
- * varierar slumpmässigt per uppgift. */
-const CLOCK_INSTRUCTIONS: Record<ClockDirectionMode, string> = {
+ * Är flera riktningar valda används texten bara om alla har samma, se
+ * sharedInstruction. */
+const CLOCK_INSTRUCTIONS: Record<ClockDirection, string> = {
   read: 'Läs av klockan och skriv tiden.',
   draw: 'Rita visarna.',
   digital: 'Läs av klockan och skriv tiden digitalt.',
   digitalDraw: 'Rita visarna.',
-  mixed: '',
 };
 
 /** Instruktionstext per efterfrågat geometrimått — se
- * DocumentHeader.instructions. 'mixed' lämnas tom eftersom varje uppgift
- * själv skriver ut "Area ="/"Omkrets =": en gemensam instruktion skulle då
- * bli direkt missvisande, inte bara intetsägande. */
-const GEOMETRY_INSTRUCTIONS: Record<GeometryMeasureMode, string> = {
+ * DocumentHeader.instructions. Båda valda ger tom text eftersom varje
+ * uppgift själv skriver ut "Area ="/"Omkrets =": en gemensam instruktion
+ * skulle då bli direkt missvisande, inte bara intetsägande. */
+const GEOMETRY_INSTRUCTIONS: Record<GeometryMeasure, string> = {
   area: 'Beräkna arean.',
   perimeter: 'Beräkna omkretsen.',
-  mixed: '',
 };
 
 /** Instruktionstext per bråkriktning — se DocumentHeader.instructions. */
-const FRACTION_INSTRUCTIONS: Record<FractionDirectionMode, string> = {
+const FRACTION_INSTRUCTIONS: Record<FractionDirection, string> = {
   identify: 'Skriv bråket.',
   shade: 'Färglägg figuren.',
   identifyPercent: 'Skriv hur många procent som är färglagt.',
   toPercent: 'Skriv i procentform.',
-  mixed: '',
 };
+
+/** Den gemensamma instruktionen för de valda uppgiftstyperna, eller tom text
+ * om de valda typerna behöver olika instruktioner (bladet blandar då typer
+ * och varje uppgift får tala för sig själv). */
+function sharedInstruction<T extends string>(
+  selected: readonly T[],
+  texts: Record<T, string>,
+): string {
+  const unique = new Set(selected.map((value) => texts[value]));
+  return unique.size === 1 ? [...unique][0] : '';
+}
 
 /** Instruktionstext för mönsterblad — se DocumentHeader.instructions. Bara en
  * variant (till skillnad från klockan/bråket/geometrin) eftersom mönsterblad
@@ -182,15 +190,15 @@ export function computeDefaultInstructions(state: AppState): string {
     case 'arithmetic':
       return state.generator.missingNumber ? 'Fyll i det som saknas.' : '';
     case 'clock':
-      return CLOCK_INSTRUCTIONS[state.clock.direction];
+      return sharedInstruction(state.clock.directions, CLOCK_INSTRUCTIONS);
     case 'fraction':
-      return FRACTION_INSTRUCTIONS[state.fraction.direction];
+      return sharedInstruction(state.fraction.directions, FRACTION_INSTRUCTIONS);
     case 'geometry':
-      return GEOMETRY_INSTRUCTIONS[state.geometry.measure];
+      return sharedInstruction(state.geometry.measures, GEOMETRY_INSTRUCTIONS);
     case 'pattern':
       return PATTERN_INSTRUCTIONS;
     case 'equation':
-      return EQUATION_INSTRUCTIONS[state.equation.direction];
+      return sharedInstruction(state.equation.directions, EQUATION_INSTRUCTIONS);
     case 'measurement':
       return MEASUREMENT_INSTRUCTIONS;
     case 'decimal':
@@ -201,7 +209,7 @@ export function computeDefaultInstructions(state: AppState): string {
 function createDefaultClockConfig(): ClockGeneratorConfig {
   return {
     steps: ['hour', 'half', 'quarter'],
-    direction: 'read',
+    directions: ['read'],
     showNumerals: true,
     showMinuteTicks: false,
     count: 12,
@@ -213,8 +221,8 @@ function createDefaultClockConfig(): ClockGeneratorConfig {
 function createDefaultFractionConfig(): FractionGeneratorConfig {
   return {
     denominators: FRACTION_DENOMINATORS.filter((d) => d <= 4),
-    shape: 'circle',
-    direction: 'identify',
+    shapes: ['circle'],
+    directions: ['identify'],
     showPercent: false,
     count: 12,
     avoidDuplicates: true,
@@ -224,8 +232,8 @@ function createDefaultFractionConfig(): FractionGeneratorConfig {
 
 function createDefaultGeometryConfig(): GeometryGeneratorConfig {
   return {
-    shape: 'rectangle',
-    measure: 'area',
+    shapes: ['rectangle'],
+    measures: ['area'],
     // Små, hanterbara mått som standard: rektangelns sidor och triangelns
     // bas/höjd blir tal man kan multiplicera i huvudet, och en radie på 2–10
     // ger cirkelareor under 320 cm².
@@ -255,7 +263,7 @@ function createDefaultEquationConfig(): EquationGeneratorConfig {
     operations: { add: true, sub: true, mul: false, div: false },
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
-    direction: 'symbolic',
+    directions: ['symbolic'],
     wordDifficulty: 'easy',
     count: 12,
     avoidDuplicates: true,
@@ -265,7 +273,7 @@ function createDefaultEquationConfig(): EquationGeneratorConfig {
 
 function createDefaultMeasurementConfig(): MeasurementGeneratorConfig {
   return {
-    quantity: 'length',
+    quantities: ['length'],
     units: {
       length: [...MEASUREMENT_UNITS.length],
       mass: [...MEASUREMENT_UNITS.mass],

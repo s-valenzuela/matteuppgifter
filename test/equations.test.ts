@@ -7,7 +7,7 @@ function baseConfig(overrides: Partial<EquationGeneratorConfig> = {}): EquationG
     operations: { add: true, sub: true, mul: true, div: true },
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
-    direction: 'symbolic',
+    directions: ['symbolic'],
     wordDifficulty: 'easy',
     count: 12,
     avoidDuplicates: true,
@@ -159,7 +159,7 @@ describe('generateEquationProblems', () => {
 describe('textuppgifter (problem.word)', () => {
   it('finns alltid, oavsett konfigurerad direction', () => {
     for (const direction of ['symbolic', 'word'] as const) {
-      const problems = generateEquationProblems(baseConfig({ direction, count: 20 }));
+      const problems = generateEquationProblems(baseConfig({ directions: [direction], count: 20 }));
       for (const p of problems) {
         expect(p.word.question.length).toBeGreaterThan(0);
         expect(p.word.answerLine.length).toBeGreaterThan(0);

@@ -26,7 +26,7 @@ import { baseConfig, opConfig } from './helpers';
 function baseClockConfig(overrides: Partial<ClockGeneratorConfig> = {}): ClockGeneratorConfig {
   return {
     steps: ['hour', 'half', 'quarter', 'five'],
-    direction: 'read',
+    directions: ['read'],
     showNumerals: true,
     showMinuteTicks: false,
     count: 12,
@@ -41,8 +41,8 @@ function baseFractionConfig(
 ): FractionGeneratorConfig {
   return {
     denominators: [...FRACTION_DENOMINATORS],
-    shape: 'mixed',
-    direction: 'identify',
+    shapes: ['circle', 'bar'],
+    directions: ['identify'],
     showPercent: false,
     count: 12,
     avoidDuplicates: true,
@@ -186,14 +186,18 @@ describe('validateFractionConfig', () => {
 
   it('varnar när avoidDuplicates inte kan tillgodoses av de ikryssade nämnarna', () => {
     const { warnings } = validateFractionConfig(
-      baseFractionConfig({ denominators: [2], shape: 'circle', count: 30 }),
+      baseFractionConfig({ denominators: [2], shapes: ['circle'], count: 30 }),
     );
     expect(warnings.some((w) => w.includes('unika bråk'))).toBe(true);
   });
 
   it('varnar inte när de ikryssade nämnarna rymmer tillräckligt många unika bråk', () => {
     const { warnings } = validateFractionConfig(
-      baseFractionConfig({ denominators: [...FRACTION_DENOMINATORS], shape: 'mixed', count: 30 }),
+      baseFractionConfig({
+        denominators: [...FRACTION_DENOMINATORS],
+        shapes: ['circle', 'bar'],
+        count: 30,
+      }),
     );
     expect(warnings).toHaveLength(0);
   });
@@ -217,8 +221,8 @@ describe('validateGeometryConfig', () => {
     overrides: Partial<GeometryGeneratorConfig> = {},
   ): GeometryGeneratorConfig {
     return {
-      shape: 'rectangle',
-      measure: 'area',
+      shapes: ['rectangle'],
+      measures: ['area'],
       sideRange: { min: 2, max: 10 },
       showUnits: true,
       count: 12,
@@ -253,8 +257,8 @@ describe('validateGeometryConfig', () => {
   it('varnar när fler unika uppgifter begärs än inställningarna rymmer', () => {
     const { warnings } = validateGeometryConfig(
       baseGeometryConfig({
-        shape: 'circle',
-        measure: 'area',
+        shapes: ['circle'],
+        measures: ['area'],
         sideRange: { min: 1, max: 3 },
         count: 40,
       }),
@@ -343,7 +347,7 @@ describe('validateEquationConfig', () => {
       operations: { add: true, sub: true, mul: false, div: false },
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
       count: 12,
       avoidDuplicates: true,
@@ -400,7 +404,7 @@ describe('validateEquationConfig', () => {
 
   it('stänger av negativa tal och varnar för textuppgifter', () => {
     const { config, warnings } = validateEquationConfig(
-      baseEquationConfig({ direction: 'word', allowNegative: true }),
+      baseEquationConfig({ directions: ['word'], allowNegative: true }),
     );
     expect(config.allowNegative).toBe(false);
     expect(warnings.some((w) => w.includes('Negativa tal'))).toBe(true);
@@ -408,7 +412,7 @@ describe('validateEquationConfig', () => {
 
   it('varnar inte för negativa tal när textuppgifter redan har dem avstängda', () => {
     const { warnings } = validateEquationConfig(
-      baseEquationConfig({ direction: 'word', allowNegative: false }),
+      baseEquationConfig({ directions: ['word'], allowNegative: false }),
     );
     expect(warnings.some((w) => w.includes('Negativa tal'))).toBe(false);
   });
@@ -416,16 +420,16 @@ describe('validateEquationConfig', () => {
   it('tvingar visningsläget till textuppgift för svårighetsgraderna medel och svår, och varnar', () => {
     for (const wordDifficulty of ['medium', 'hard'] as const) {
       const { config, warnings } = validateEquationConfig(
-        baseEquationConfig({ direction: 'symbolic', wordDifficulty }),
+        baseEquationConfig({ directions: ['symbolic'], wordDifficulty }),
       );
-      expect(config.direction).toBe('word');
+      expect(config.directions).toEqual(['word']);
       expect(warnings.some((w) => w.includes('Medel och Svår'))).toBe(true);
     }
   });
 
   it('varnar inte om visningsläget redan var textuppgift för medel/svår', () => {
     const { warnings } = validateEquationConfig(
-      baseEquationConfig({ direction: 'word', wordDifficulty: 'hard' }),
+      baseEquationConfig({ directions: ['word'], wordDifficulty: 'hard' }),
     );
     expect(warnings.some((w) => w.includes('Medel och Svår'))).toBe(false);
   });
@@ -433,7 +437,7 @@ describe('validateEquationConfig', () => {
   it('varnar inte om "unika ekvationer" för medel/svår, oavsett talområde', () => {
     const { warnings } = validateEquationConfig(
       baseEquationConfig({
-        direction: 'word',
+        directions: ['word'],
         wordDifficulty: 'hard',
         operandRange: { min: 1, max: 2 },
         count: 200,
@@ -448,7 +452,7 @@ describe('validateMeasurementConfig', () => {
     overrides: Partial<MeasurementGeneratorConfig> = {},
   ): MeasurementGeneratorConfig {
     return {
-      quantity: 'length',
+      quantities: ['length'],
       units: {
         length: [...MEASUREMENT_UNITS.length],
         mass: [...MEASUREMENT_UNITS.mass],
@@ -487,7 +491,7 @@ describe('validateMeasurementConfig', () => {
 
   it('varnar när fler unika uppgifter begärs än inställningarna rymmer', () => {
     const { warnings } = validateMeasurementConfig(
-      baseMeasurementConfig({ quantity: 'mass', valueRange: { min: 1, max: 2 }, count: 40 }),
+      baseMeasurementConfig({ quantities: ['mass'], valueRange: { min: 1, max: 2 }, count: 40 }),
     );
     expect(warnings.some((w) => w.includes('unika uppgifter'))).toBe(true);
   });
@@ -508,7 +512,7 @@ describe('validateMeasurementConfig', () => {
   it('faller tillbaka till alla enheter och varnar när den valda storheten har färre än två ikryssade', () => {
     const { config, warnings } = validateMeasurementConfig(
       baseMeasurementConfig({
-        quantity: 'length',
+        quantities: ['length'],
         units: { ...baseMeasurementConfig().units, length: ['cm'] },
       }),
     );
@@ -519,7 +523,7 @@ describe('validateMeasurementConfig', () => {
   it('varnar inte för en ostört storhets ogiltiga enhetsval (rättar till det tyst)', () => {
     const { config, warnings } = validateMeasurementConfig(
       baseMeasurementConfig({
-        quantity: 'length',
+        quantities: ['length'],
         units: { ...baseMeasurementConfig().units, mass: ['g'] },
       }),
     );
@@ -530,7 +534,7 @@ describe('validateMeasurementConfig', () => {
   it('varnar för varje otillräckligt ikryssad storhet i "blandat"-läge', () => {
     const { warnings } = validateMeasurementConfig(
       baseMeasurementConfig({
-        quantity: 'mixed',
+        quantities: ['length', 'mass', 'volume', 'time'],
         units: { ...baseMeasurementConfig().units, mass: ['g'], time: ['s'] },
       }),
     );

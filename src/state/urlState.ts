@@ -1,20 +1,16 @@
+import { CLOCK_DIRECTIONS } from '../core/clock';
 import { DECIMAL_FACTORS } from '../core/decimals';
-import { FRACTION_DENOMINATORS } from '../core/fractions';
-import { MEASUREMENT_UNITS } from '../core/measurement';
+import { EQUATION_DIRECTIONS } from '../core/equations';
+import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
+import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
+import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   AnswerStyle,
-  ClockDirectionMode,
   ClockStep,
   DecimalOperation,
   DocumentLayout,
-  EquationDirection,
   EquationWordDifficulty,
-  FractionDirectionMode,
-  FractionShapeMode,
-  GeometryMeasureMode,
-  GeometryShapeMode,
   MeasurementQuantity,
-  MeasurementQuantityMode,
   Operation,
   OperationConfig,
   Range,
@@ -36,32 +32,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'decimal',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
-const CLOCK_DIRECTIONS: readonly ClockDirectionMode[] = [
-  'read',
-  'draw',
-  'digital',
-  'digitalDraw',
-  'mixed',
-];
-const EQUATION_DIRECTIONS: readonly EquationDirection[] = ['symbolic', 'word'];
 const EQUATION_WORD_DIFFICULTIES: readonly EquationWordDifficulty[] = ['easy', 'medium', 'hard'];
-const GEOMETRY_SHAPES: readonly GeometryShapeMode[] = ['rectangle', 'triangle', 'circle', 'mixed'];
-const GEOMETRY_MEASURES: readonly GeometryMeasureMode[] = ['area', 'perimeter', 'mixed'];
-const FRACTION_SHAPES: readonly FractionShapeMode[] = ['circle', 'bar', 'mixed'];
-const FRACTION_DIRECTIONS: readonly FractionDirectionMode[] = [
-  'identify',
-  'shade',
-  'identifyPercent',
-  'toPercent',
-  'mixed',
-];
-const MEASUREMENT_QUANTITY_MODES: readonly MeasurementQuantityMode[] = [
-  'length',
-  'mass',
-  'volume',
-  'time',
-  'mixed',
-];
 
 /**
  * Speglar AppState i en query-sträng så att ett blad kan delas eller
@@ -110,7 +81,7 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('showseed', boolStr(state.document.showSeed));
 
   params.set('cstep', state.clock.steps.join(','));
-  params.set('cdir', state.clock.direction);
+  params.set('cdir', state.clock.directions.join(','));
   params.set('cnum', boolStr(state.clock.showNumerals));
   params.set('cticks', boolStr(state.clock.showMinuteTicks));
   params.set('cn', String(state.clock.count));
@@ -118,15 +89,15 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('cseed', String(state.clock.seed));
 
   params.set('fdenom', state.fraction.denominators.join(','));
-  params.set('fshape', state.fraction.shape);
-  params.set('fdir', state.fraction.direction);
+  params.set('fshape', state.fraction.shapes.join(','));
+  params.set('fdir', state.fraction.directions.join(','));
   params.set('fpct', boolStr(state.fraction.showPercent));
   params.set('fn', String(state.fraction.count));
   params.set('fdup', boolStr(state.fraction.avoidDuplicates));
   params.set('fseed', String(state.fraction.seed));
 
-  params.set('gshape', state.geometry.shape);
-  params.set('gmeasure', state.geometry.measure);
+  params.set('gshape', state.geometry.shapes.join(','));
+  params.set('gmeasure', state.geometry.measures.join(','));
   params.set('gmin', String(state.geometry.sideRange.min));
   params.set('gmax', String(state.geometry.sideRange.max));
   params.set('gunits', boolStr(state.geometry.showUnits));
@@ -149,13 +120,13 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('emin', String(state.equation.operandRange.min));
   params.set('emax', String(state.equation.operandRange.max));
   params.set('eneg', boolStr(state.equation.allowNegative));
-  params.set('edir', state.equation.direction);
+  params.set('edir', state.equation.directions.join(','));
   params.set('ewd', state.equation.wordDifficulty);
   params.set('en', String(state.equation.count));
   params.set('edup', boolStr(state.equation.avoidDuplicates));
   params.set('eseed', String(state.equation.seed));
 
-  params.set('mq', state.measurement.quantity);
+  params.set('mq', state.measurement.quantities.join(','));
   params.set('mulen', state.measurement.units.length.join(','));
   params.set('mumass', state.measurement.units.mass.join(','));
   params.set('muvol', state.measurement.units.volume.join(','));
@@ -224,7 +195,11 @@ export function decodeState(search: string): AppState | null {
   state.document.showSeed = boolOr(params.get('showseed'), fallback.document.showSeed);
 
   state.clock.steps = decodeClockSteps(params.get('cstep'), fallback.clock.steps);
-  state.clock.direction = decodeClockDirection(params.get('cdir'), fallback.clock.direction);
+  state.clock.directions = decodeChoices(
+    params.get('cdir'),
+    CLOCK_DIRECTIONS,
+    fallback.clock.directions,
+  );
   state.clock.showNumerals = boolOr(params.get('cnum'), fallback.clock.showNumerals);
   state.clock.showMinuteTicks = boolOr(params.get('cticks'), fallback.clock.showMinuteTicks);
   state.clock.count = intOr(params.get('cn'), fallback.clock.count);
@@ -235,18 +210,34 @@ export function decodeState(search: string): AppState | null {
     params.get('fdenom'),
     fallback.fraction.denominators,
   );
-  state.fraction.shape = decodeFractionShape(params.get('fshape'), fallback.fraction.shape);
-  state.fraction.direction = decodeFractionDirection(
+  state.fraction.shapes = decodeChoices(
+    params.get('fshape'),
+    FRACTION_SHAPES,
+    fallback.fraction.shapes,
+  );
+  // Gamla länkars "Blandat" slumpade bara mellan figuruppgifterna, aldrig
+  // 'toPercent' — se FRACTION_DIRECTIONS i core/fractions.ts.
+  state.fraction.directions = decodeChoices(
     params.get('fdir'),
-    fallback.fraction.direction,
+    FRACTION_DIRECTIONS,
+    fallback.fraction.directions,
+    FRACTION_DIRECTIONS.filter((d) => d !== 'toPercent'),
   );
   state.fraction.showPercent = boolOr(params.get('fpct'), fallback.fraction.showPercent);
   state.fraction.count = intOr(params.get('fn'), fallback.fraction.count);
   state.fraction.avoidDuplicates = boolOr(params.get('fdup'), fallback.fraction.avoidDuplicates);
   state.fraction.seed = intOr(params.get('fseed'), fallback.fraction.seed);
 
-  state.geometry.shape = decodeGeometryShape(params.get('gshape'), fallback.geometry.shape);
-  state.geometry.measure = decodeGeometryMeasure(params.get('gmeasure'), fallback.geometry.measure);
+  state.geometry.shapes = decodeChoices(
+    params.get('gshape'),
+    GEOMETRY_SHAPES,
+    fallback.geometry.shapes,
+  );
+  state.geometry.measures = decodeChoices(
+    params.get('gmeasure'),
+    GEOMETRY_MEASURES,
+    fallback.geometry.measures,
+  );
   state.geometry.sideRange = {
     min: intOr(params.get('gmin'), fallback.geometry.sideRange.min),
     max: intOr(params.get('gmax'), fallback.geometry.sideRange.max),
@@ -277,9 +268,10 @@ export function decodeState(search: string): AppState | null {
     max: intOr(params.get('emax'), fallback.equation.operandRange.max),
   };
   state.equation.allowNegative = boolOr(params.get('eneg'), fallback.equation.allowNegative);
-  state.equation.direction = decodeEquationDirection(
+  state.equation.directions = decodeChoices(
     params.get('edir'),
-    fallback.equation.direction,
+    EQUATION_DIRECTIONS,
+    fallback.equation.directions,
   );
   state.equation.wordDifficulty = decodeEquationWordDifficulty(
     params.get('ewd'),
@@ -289,9 +281,10 @@ export function decodeState(search: string): AppState | null {
   state.equation.avoidDuplicates = boolOr(params.get('edup'), fallback.equation.avoidDuplicates);
   state.equation.seed = intOr(params.get('eseed'), fallback.equation.seed);
 
-  state.measurement.quantity = decodeMeasurementQuantity(
+  state.measurement.quantities = decodeChoices(
     params.get('mq'),
-    fallback.measurement.quantity,
+    MEASUREMENT_QUANTITIES,
+    fallback.measurement.quantities,
   );
   state.measurement.units = {
     length: decodeMeasurementUnits(
@@ -366,13 +359,23 @@ function decodeClockSteps(raw: string | null, fallback: ClockStep[]): ClockStep[
   return steps.length > 0 ? steps : fallback;
 }
 
-function decodeEquationDirection(
+/**
+ * Kommaseparerad lista av valda uppgiftstyper (t.ex. `fdir=identify,shade`).
+ * Äldre länkar har ett enda värde, eller 'mixed' som betyder `mixedMeaning`
+ * (som standard alla) — båda tolkas här så att de ger exakt samma blad som
+ * förut. Okända värden ignoreras; blir inget kvar används fallback.
+ */
+export function decodeChoices<T extends string>(
   raw: string | null,
-  fallback: EquationDirection,
-): EquationDirection {
-  return raw !== null && (EQUATION_DIRECTIONS as readonly string[]).includes(raw)
-    ? (raw as EquationDirection)
-    : fallback;
+  all: readonly T[],
+  fallback: T[],
+  mixedMeaning: readonly T[] = all,
+): T[] {
+  if (raw === null) return fallback;
+  const parts = raw.split(',').map((part) => part.trim());
+  if (parts.includes('mixed')) return [...mixedMeaning];
+  const selected = all.filter((value) => parts.includes(value));
+  return selected.length > 0 ? selected : fallback;
 }
 
 function decodeEquationWordDifficulty(
@@ -384,15 +387,6 @@ function decodeEquationWordDifficulty(
     : fallback;
 }
 
-function decodeClockDirection(
-  raw: string | null,
-  fallback: ClockDirectionMode,
-): ClockDirectionMode {
-  return raw !== null && (CLOCK_DIRECTIONS as readonly string[]).includes(raw)
-    ? (raw as ClockDirectionMode)
-    : fallback;
-}
-
 /** Kommaseparerad lista av ikryssade nämnare, samma princip som decodeClockSteps. */
 function decodeFractionDenominators(raw: string | null, fallback: number[]): number[] {
   if (raw === null) return fallback;
@@ -401,45 +395,6 @@ function decodeFractionDenominators(raw: string | null, fallback: number[]): num
     .map((part) => Number(part))
     .filter((n) => FRACTION_DENOMINATORS.includes(n));
   return denominators.length > 0 ? denominators : fallback;
-}
-
-function decodeFractionShape(raw: string | null, fallback: FractionShapeMode): FractionShapeMode {
-  return raw !== null && (FRACTION_SHAPES as readonly string[]).includes(raw)
-    ? (raw as FractionShapeMode)
-    : fallback;
-}
-
-function decodeFractionDirection(
-  raw: string | null,
-  fallback: FractionDirectionMode,
-): FractionDirectionMode {
-  return raw !== null && (FRACTION_DIRECTIONS as readonly string[]).includes(raw)
-    ? (raw as FractionDirectionMode)
-    : fallback;
-}
-
-function decodeGeometryShape(raw: string | null, fallback: GeometryShapeMode): GeometryShapeMode {
-  return raw !== null && (GEOMETRY_SHAPES as readonly string[]).includes(raw)
-    ? (raw as GeometryShapeMode)
-    : fallback;
-}
-
-function decodeGeometryMeasure(
-  raw: string | null,
-  fallback: GeometryMeasureMode,
-): GeometryMeasureMode {
-  return raw !== null && (GEOMETRY_MEASURES as readonly string[]).includes(raw)
-    ? (raw as GeometryMeasureMode)
-    : fallback;
-}
-
-function decodeMeasurementQuantity(
-  raw: string | null,
-  fallback: MeasurementQuantityMode,
-): MeasurementQuantityMode {
-  return raw !== null && (MEASUREMENT_QUANTITY_MODES as readonly string[]).includes(raw)
-    ? (raw as MeasurementQuantityMode)
-    : fallback;
 }
 
 /** Kommaseparerad lista av ikryssade enheter för en storhet, samma princip

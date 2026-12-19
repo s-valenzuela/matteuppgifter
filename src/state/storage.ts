@@ -1,4 +1,10 @@
+import { CLOCK_DIRECTIONS } from '../core/clock';
+import { EQUATION_DIRECTIONS } from '../core/equations';
+import { FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
+import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
+import { MEASUREMENT_QUANTITIES } from '../core/measurement';
 import type { SheetType } from '../types';
+import { decodeChoices } from './urlState';
 import { createDefaultState, type AppState } from '../ui/state';
 
 const STORAGE_KEY = 'matteuppgifter:state:v1';
@@ -50,30 +56,101 @@ export function loadState(): AppState | null {
  */
 function normalizeState(state: AppState): AppState {
   const fallback = createDefaultState();
+  const clock = state.clock ? { ...fallback.clock, ...state.clock } : fallback.clock;
+  const fraction = state.fraction ? { ...fallback.fraction, ...state.fraction } : fallback.fraction;
+  const geometry = state.geometry ? { ...fallback.geometry, ...state.geometry } : fallback.geometry;
+  // equation.direction tillkom efter att ekvationsbladet redan fanns, så
+  // ett sparat tillstånd kan ha hela `equation` men sakna enskilda fält —
+  // samma "fyll på det som saknas"-behov ett steg djupare som
+  // measurement.units nedan.
+  const equation = state.equation ? { ...fallback.equation, ...state.equation } : fallback.equation;
+  // measurement.units tillkom efter att enhetsbytesbladet redan fanns, så
+  // ett sparat tillstånd kan ha hela `measurement` men sakna just `units`
+  // (till skillnad från clock/fraction/... ovan, som helt saknas hos ett
+  // tillstånd sparat innan DE fanns) — samma "fyll på det som saknas"-behov
+  // som document.header nedan, bara ett steg djupare.
+  const measurement = state.measurement
+    ? {
+        ...fallback.measurement,
+        ...state.measurement,
+        units: state.measurement.units ?? fallback.measurement.units,
+      }
+    : fallback.measurement;
+
+  // Uppgiftstyperna var förr ett enda val per blad (t.ex. `direction`, med
+  // 'mixed' för "Blandat") och är nu en lista (`directions`) — gamla sparade
+  // inställningar översätts här, samma tolkning som för gamla länkar.
+  clock.directions = migrateChoices(
+    state.clock,
+    'directions',
+    'direction',
+    CLOCK_DIRECTIONS,
+    fallback.clock.directions,
+  );
+  fraction.shapes = migrateChoices(
+    state.fraction,
+    'shapes',
+    'shape',
+    FRACTION_SHAPES,
+    fallback.fraction.shapes,
+  );
+  fraction.directions = migrateChoices(
+    state.fraction,
+    'directions',
+    'direction',
+    FRACTION_DIRECTIONS,
+    fallback.fraction.directions,
+    FRACTION_DIRECTIONS.filter((d) => d !== 'toPercent'),
+  );
+  geometry.shapes = migrateChoices(
+    state.geometry,
+    'shapes',
+    'shape',
+    GEOMETRY_SHAPES,
+    fallback.geometry.shapes,
+  );
+  geometry.measures = migrateChoices(
+    state.geometry,
+    'measures',
+    'measure',
+    GEOMETRY_MEASURES,
+    fallback.geometry.measures,
+  );
+  equation.directions = migrateChoices(
+    state.equation,
+    'directions',
+    'direction',
+    EQUATION_DIRECTIONS,
+    fallback.equation.directions,
+  );
+  measurement.quantities = migrateChoices(
+    state.measurement,
+    'quantities',
+    'quantity',
+    MEASUREMENT_QUANTITIES,
+    fallback.measurement.quantities,
+  );
+  for (const [config, oldKey] of [
+    [clock, 'direction'],
+    [fraction, 'shape'],
+    [fraction, 'direction'],
+    [geometry, 'shape'],
+    [geometry, 'measure'],
+    [equation, 'direction'],
+    [measurement, 'quantity'],
+  ] as const) {
+    delete (config as unknown as Record<string, unknown>)[oldKey];
+  }
+
   return {
     sheetType: SHEET_TYPES.includes(state.sheetType) ? state.sheetType : 'arithmetic',
     generator: state.generator,
-    clock: state.clock ?? fallback.clock,
-    fraction: state.fraction ?? fallback.fraction,
-    geometry: state.geometry ?? fallback.geometry,
+    clock,
+    fraction,
+    geometry,
     pattern: state.pattern ?? fallback.pattern,
-    // equation.direction tillkom efter att ekvationsbladet redan fanns, så
-    // ett sparat tillstånd kan ha hela `equation` men sakna just `direction`
-    // — samma "fyll på det som saknas"-behov ett steg djupare som
-    // measurement.units nedan.
-    equation: state.equation ? { ...fallback.equation, ...state.equation } : fallback.equation,
-    // measurement.units tillkom efter att enhetsbytesbladet redan fanns, så
-    // ett sparat tillstånd kan ha hela `measurement` men sakna just `units`
-    // (till skillnad från clock/fraction/... ovan, som helt saknas hos ett
-    // tillstånd sparat innan DE fanns) — samma "fyll på det som saknas"-behov
-    // som document.header nedan, bara ett steg djupare.
-    measurement: state.measurement
-      ? {
-          ...fallback.measurement,
-          ...state.measurement,
-          units: state.measurement.units ?? fallback.measurement.units,
-        }
-      : fallback.measurement,
+    equation,
+    measurement,
     decimal: state.decimal ?? fallback.decimal,
     document: {
       ...fallback.document,
@@ -83,6 +160,27 @@ function normalizeState(state: AppState): AppState {
   };
 }
 
+/** Läser listan `listKey` ur det SPARADE objektet om den finns och är
+ * giltig, annars det gamla enkelvalet `oldKey` (tolkat som en gammal länk,
+ * se decodeChoices), annars standardvärdet. */
+function migrateChoices<T extends string>(
+  saved: object | undefined,
+  listKey: string,
+  oldKey: string,
+  all: readonly T[],
+  fallback: T[],
+  mixedMeaning: readonly T[] = all,
+): T[] {
+  if (!saved) return fallback;
+  const record = saved as Record<string, unknown>;
+  const list = record[listKey];
+  if (Array.isArray(list)) {
+    const valid = all.filter((value) => list.includes(value));
+    return valid.length > 0 ? valid : fallback;
+  }
+  const old = record[oldKey];
+  return typeof old === 'string' ? decodeChoices(old, all, fallback, mixedMeaning) : fallback;
+}
 export function saveState(state: AppState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));

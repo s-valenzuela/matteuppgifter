@@ -131,9 +131,6 @@ export type ClockStep = 'hour' | 'half' | 'quarter' | 'five';
  * urtavla — samma som 'draw' men källan är siffror i stället för ord. */
 export type ClockDirection = 'read' | 'draw' | 'digital' | 'digitalDraw';
 
-/** 'mixed' slumpar riktning per uppgift, se core/clock.ts. */
-export type ClockDirectionMode = ClockDirection | 'mixed';
-
 export interface ClockProblem {
   /** 1–12, som på urtavlan (inte 0–23). */
   hour: number;
@@ -146,7 +143,8 @@ export interface ClockGeneratorConfig {
   /** Minst en grupp bör vara ikryssad — validateClockConfig faller tillbaka
    * till ['hour'] och varnar annars, se core/validate.ts. */
   steps: ClockStep[];
-  direction: ClockDirectionMode;
+  /** Uppgiftstyper som blandas på bladet — minst en, se validateClockConfig. */
+  directions: ClockDirection[];
   showNumerals: boolean;
   showMinuteTicks: boolean;
   /** Totalt antal uppgifter att generera. */
@@ -162,9 +160,6 @@ export interface ClockGeneratorConfig {
  * en stapel (rektangel delad i lika breda fält). Se pdf/fractionShape.ts. */
 export type FractionShape = 'circle' | 'bar';
 
-/** 'mixed' slumpar form per uppgift, se core/fractions.ts. */
-export type FractionShapeMode = FractionShape | 'mixed';
-
 /**
  * 'identify' — figuren är redan färglagd, eleven läser av och skriver
  * bråket. 'shade' — bråket ges som text, eleven färglägger figuren själv
@@ -172,15 +167,11 @@ export type FractionShapeMode = FractionShape | 'mixed';
  * eleven skriver bråkets andel i procent i stället för som bråk (t.ex. en
  * halvfärgad cirkel → "50 %"). 'toPercent' — helt utan figur: bråket ges som
  * text och eleven räknar om det till procent, för äldre elever som inte
- * längre behöver den visuella crutchen. 'mixed' slumpar bara mellan de tre
- * figurbaserade riktningarna (inte 'toPercent', som saknar figur och därför
- * har en annan sidlayout, se pdf/layout.ts:s 'fractionText'-läge och
- * resolveDirection i core/fractions.ts).
+ * längre behöver den visuella crutchen. Flera kan väljas samtidigt, se
+ * FractionGeneratorConfig.directions; bara om 'toPercent' är ENSAM används
+ * den tätare 'fractionText'-layouten (se renderFractionSheetToPdf).
  */
 export type FractionDirection = 'identify' | 'shade' | 'identifyPercent' | 'toPercent';
-
-/** 'mixed' slumpar riktning per uppgift, se core/fractions.ts. */
-export type FractionDirectionMode = FractionDirection | 'mixed';
 
 export interface FractionProblem {
   /** 1 till denominator−1 (äkta bråk — aldrig 0 eller hela figuren). */
@@ -194,8 +185,9 @@ export interface FractionGeneratorConfig {
   /** Vilka nämnare som får förekomma — minst en bör vara ikryssad, se
    * FRACTION_DENOMINATORS i core/fractions.ts och validateFractionConfig. */
   denominators: number[];
-  shape: FractionShapeMode;
-  direction: FractionDirectionMode;
+  shapes: FractionShape[];
+  /** Uppgiftstyper som blandas på bladet — minst en, se validateFractionConfig. */
+  directions: FractionDirection[];
   /** Visa bråkets procentvärde (avrundat till närmaste heltal, med "≈" om
    * det inte går jämnt upp) bredvid bråket, varhelst det skrivs ut som
    * siffror — se drawStackedFractionText i pdf/render.ts. */
@@ -211,15 +203,8 @@ export interface FractionGeneratorConfig {
 /** Geometrifigurerna eleven kan få räkna på. Se pdf/geometryFigure.ts. */
 export type GeometryShape = 'rectangle' | 'triangle' | 'circle';
 
-/** 'mixed' slumpar figur per uppgift, se core/geometry.ts. */
-export type GeometryShapeMode = GeometryShape | 'mixed';
-
 /** Vad som ska räknas ut: arean eller omkretsen. */
 export type GeometryMeasure = 'area' | 'perimeter';
-
-/** 'mixed' slumpar per uppgift — varje uppgift skriver ändå ut sitt eget
- * "Area ="/"Omkrets =", så eleven ser alltid vad som efterfrågas. */
-export type GeometryMeasureMode = GeometryMeasure | 'mixed';
 
 /**
  * En geometriuppgift. Medvetet en union och inte ett platt objekt med
@@ -240,8 +225,8 @@ export type GeometryProblem =
   | { shape: 'triangle'; measure: 'perimeter'; sidesCm: [number, number, number] };
 
 export interface GeometryGeneratorConfig {
-  shape: GeometryShapeMode;
-  measure: GeometryMeasureMode;
+  shapes: GeometryShape[];
+  measures: GeometryMeasure[];
   /** Talområde för figurernas mått i cm (rektangelns sidor, triangelns bas
    * och höjd, cirkelns radie). */
   sideRange: Range;
@@ -286,6 +271,8 @@ export interface EquationProblem {
    * — se core/equations.ts för samma solvability-resonemang som
    * chooseMissingSlot i core/generate.ts. */
   unknownSlot: 'a' | 'b';
+  /** Hur just den här uppgiften visas, se EquationGeneratorConfig.directions. */
+  direction: EquationDirection;
   /**
    * Samma uppgift formulerad som en kort svensk textuppgift i stället för
    * symboler, t.ex. "Anna hade några kulor. Anna fick 5 till och hade sedan
@@ -302,11 +289,8 @@ export interface EquationProblem {
 /**
  * Hur en ekvationsuppgift presenteras. 'symbolic' — "x + 5 = 12", som idag.
  * 'word' — samma underliggande uppgift som en kort textuppgift på svenska,
- * se EquationProblem.word. Till skillnad från t.ex. FractionDirectionMode
- * finns inget "blandat" läge: en sida med blandade radlängder (korta
- * symboliska rader och långa, radbrutna textuppgifter) skulle kräva en
- * radhöjd PER UPPGIFT i stället för en gemensam för hela sidan, vilket
- * pdf/layout.ts:s computeGridLayout inte stödjer.
+ * se EquationProblem.word. Väljs båda används textuppgifternas radhöjd för
+ * hela sidan (pdf/layout.ts har en radhöjd per sida, inte per uppgift).
  */
 export type EquationDirection = 'symbolic' | 'word';
 
@@ -335,8 +319,8 @@ export interface EquationGeneratorConfig {
    * se validateEquationConfig) i 'word'-läge — en textuppgift om ett
    * negativt antal kulor blir obegriplig. */
   allowNegative: boolean;
-  /** Symboler eller textuppgift, se EquationDirection. */
-  direction: EquationDirection;
+  /** Symboler och/eller textuppgift, se EquationDirection. */
+  directions: EquationDirection[];
   /** Textuppgifternas svårighetsgrad, se EquationWordDifficulty. */
   wordDifficulty: EquationWordDifficulty;
   /** Totalt antal uppgifter att generera. */
@@ -350,9 +334,6 @@ export interface EquationGeneratorConfig {
 /** Storhetstyperna som kan räknas om mellan enheter. Se core/measurement.ts
  * för resp. enhetstabell (mm/cm/dm/m/km, g/hg/kg, ml/cl/dl/l, s/min/h). */
 export type MeasurementQuantity = 'length' | 'mass' | 'volume' | 'time';
-
-/** 'mixed' slumpar storhet per uppgift, se core/measurement.ts. */
-export type MeasurementQuantityMode = MeasurementQuantity | 'mixed';
 
 /**
  * En enhetsbytesuppgift, t.ex. "3,5 m = ____ cm". `fromUnit`/`toUnit` är
@@ -371,7 +352,7 @@ export interface MeasurementProblem {
 }
 
 export interface MeasurementGeneratorConfig {
-  quantity: MeasurementQuantityMode;
+  quantities: MeasurementQuantity[];
   /**
    * Vilka enheter (symboler, t.ex. "cm") som får förekomma, per storhet —
    * filtrerar storhetens fulla enhetstabell (se MEASUREMENT_UNITS i

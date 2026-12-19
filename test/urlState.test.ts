@@ -240,7 +240,7 @@ describe('encodeState / decodeState', () => {
       state.sheetType = 'clock';
       state.clock = {
         steps: ['half', 'five'],
-        direction: 'mixed',
+        directions: ['read', 'draw', 'digital', 'digitalDraw'],
         showNumerals: false,
         showMinuteTicks: true,
         count: 24,
@@ -274,8 +274,8 @@ describe('encodeState / decodeState', () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
       state.geometry = {
-        shape: 'triangle',
-        measure: 'perimeter',
+        shapes: ['triangle'],
+        measures: ['perimeter'],
         sideRange: { min: 3, max: 15 },
         showUnits: false,
         count: 24,
@@ -291,8 +291,8 @@ describe('encodeState / decodeState', () => {
     it('faller tillbaka till standardvärden för skräpvärden i geometrifälten', () => {
       const fallback = createDefaultState();
       const decoded = decodeState('?add=0:10&gshape=kub&gmeasure=volym&gmin=abc');
-      expect(decoded?.geometry.shape).toBe(fallback.geometry.shape);
-      expect(decoded?.geometry.measure).toBe(fallback.geometry.measure);
+      expect(decoded?.geometry.shapes).toEqual(fallback.geometry.shapes);
+      expect(decoded?.geometry.measures).toEqual(fallback.geometry.measures);
       expect(decoded?.geometry.sideRange.min).toBe(fallback.geometry.sideRange.min);
     });
 
@@ -318,8 +318,8 @@ describe('encodeState / decodeState', () => {
       state.sheetType = 'fraction';
       state.fraction = {
         denominators: [5, 8],
-        shape: 'mixed',
-        direction: 'shade',
+        shapes: ['circle', 'bar'],
+        directions: ['shade'],
         showPercent: true,
         count: 24,
         avoidDuplicates: false,
@@ -398,7 +398,7 @@ describe('encodeState / decodeState', () => {
         operations: { add: false, sub: true, mul: true, div: false },
         operandRange: { min: 3, max: 15 },
         allowNegative: true,
-        direction: 'word',
+        directions: ['word'],
         wordDifficulty: 'hard',
         count: 24,
         avoidDuplicates: false,
@@ -438,7 +438,7 @@ describe('encodeState / decodeState', () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
       state.measurement = {
-        quantity: 'time',
+        quantities: ['time'],
         units: {
           length: ['mm', 'cm', 'dm', 'm', 'km'],
           mass: ['g', 'hg', 'kg'],
@@ -459,7 +459,7 @@ describe('encodeState / decodeState', () => {
     it('faller tillbaka till standardvärden för skräpvärden i enhetsbytesfälten', () => {
       const fallback = createDefaultState();
       const decoded = decodeState('?add=0:10&mq=volm&mmin=abc');
-      expect(decoded?.measurement.quantity).toBe(fallback.measurement.quantity);
+      expect(decoded?.measurement.quantities).toEqual(fallback.measurement.quantities);
       expect(decoded?.measurement.valueRange.min).toBe(fallback.measurement.valueRange.min);
     });
 

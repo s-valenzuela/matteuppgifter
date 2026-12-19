@@ -11,7 +11,7 @@ import type { ClockGeneratorConfig } from '../src/types';
 function clockConfig(overrides: Partial<ClockGeneratorConfig> = {}): ClockGeneratorConfig {
   return {
     steps: ['hour', 'half', 'quarter', 'five'],
-    direction: 'read',
+    directions: ['read'],
     showNumerals: true,
     showMinuteTicks: false,
     count: 20,
@@ -187,34 +187,36 @@ describe('generateClockProblems', () => {
   });
 
   it('ger alltid direction "read" när direction är "read"', () => {
-    for (const p of generateClockProblems(clockConfig({ direction: 'read', count: 40 }))) {
+    for (const p of generateClockProblems(clockConfig({ directions: ['read'], count: 40 }))) {
       expect(p.direction).toBe('read');
     }
   });
 
   it('ger alltid direction "draw" när direction är "draw"', () => {
-    for (const p of generateClockProblems(clockConfig({ direction: 'draw', count: 40 }))) {
+    for (const p of generateClockProblems(clockConfig({ directions: ['draw'], count: 40 }))) {
       expect(p.direction).toBe('draw');
     }
   });
 
   it('ger alltid direction "digital" när direction är "digital"', () => {
-    for (const p of generateClockProblems(clockConfig({ direction: 'digital', count: 40 }))) {
+    for (const p of generateClockProblems(clockConfig({ directions: ['digital'], count: 40 }))) {
       expect(p.direction).toBe('digital');
     }
   });
 
   it('ger alltid direction "digitalDraw" när direction är "digitalDraw"', () => {
-    for (const p of generateClockProblems(clockConfig({ direction: 'digitalDraw', count: 40 }))) {
+    for (const p of generateClockProblems(
+      clockConfig({ directions: ['digitalDraw'], count: 40 }),
+    )) {
       expect(p.direction).toBe('digitalDraw');
     }
   });
 
   it('ger alla fyra riktningarna när direction är "mixed"', () => {
     const directions = new Set(
-      generateClockProblems(clockConfig({ direction: 'mixed', count: 40, seed: 7 })).map(
-        (p) => p.direction,
-      ),
+      generateClockProblems(
+        clockConfig({ directions: ['read', 'draw', 'digital', 'digitalDraw'], count: 40, seed: 7 }),
+      ).map((p) => p.direction),
     );
     expect(directions).toEqual(new Set(['read', 'draw', 'digital', 'digitalDraw']));
   });

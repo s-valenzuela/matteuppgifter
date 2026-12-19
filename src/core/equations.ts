@@ -1,12 +1,18 @@
 import { FRACTION_DENOMINATORS } from './fractions';
 import type {
+  EquationDirection,
   EquationGeneratorConfig,
   EquationProblem,
   EquationWordDifficulty,
   Operation,
   Range,
 } from '../types';
-import { mulberry32, pick, randomInt, type Rng } from './rng';
+import { mulberry32, orderedSelection, pick, pickChoice, randomInt, type Rng } from './rng';
+
+/** En uppgift innan den fått sin visningsform (symboler eller text). */
+type BaseProblem = Omit<EquationProblem, 'direction'>;
+
+export const EQUATION_DIRECTIONS: readonly EquationDirection[] = ['symbolic', 'word'];
 
 /** Tak på omdragningsförsök innan generatorn ger upp och accepterar kandidaten den har. */
 const MAX_ATTEMPTS = 500;
@@ -24,6 +30,14 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
   const range = normalizeOperandRange(config.operandRange);
   const rng = mulberry32(config.seed);
   const seen = config.avoidDuplicates ? new Set<string>() : undefined;
+
+  // Svårare textuppgifter finns bara som text (se validateEquationConfig).
+  // Med ett enda valt visningssätt dras inget extra slumptal, så gamla länkar
+  // ger exakt samma blad som förut.
+  const directions: readonly EquationDirection[] =
+    config.wordDifficulty === 'easy'
+      ? orderedSelection(config.directions, EQUATION_DIRECTIONS)
+      : ['word'];
 
   const problems: EquationProblem[] = [];
   for (let i = 0; i < config.count; i++) {
@@ -52,7 +66,7 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
       seen.add(equationKey(problem));
     }
 
-    problems.push(problem);
+    problems.push({ ...problem, direction: pickChoice(rng, directions) });
   }
 
   return problems;
@@ -75,7 +89,7 @@ function createProblem(
   allowNegative: boolean,
   wordDifficulty: EquationWordDifficulty,
   rng: Rng,
-): EquationProblem {
+): BaseProblem {
   if (wordDifficulty === 'medium') {
     return createMediumWordProblem(rng);
   }
@@ -131,7 +145,7 @@ export function equationAnswer(problem: EquationProblem): number {
   return problem.unknownSlot === 'a' ? problem.a : problem.b;
 }
 
-function equationKey(problem: EquationProblem): string {
+function equationKey(problem: BaseProblem): string {
   return `${problem.op}:${problem.a}:${problem.b}:${problem.unknownSlot}`;
 }
 
@@ -325,7 +339,7 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
 /** Bifogar en slumpad (men deterministisk, via rng) textuppgiftsformulering
  * till en redan beräknad tal-uppgift, se createProblem ovan. Endast för
  * wordDifficulty 'easy' — 'medium'/'hard' har sina egna byggare nedan. */
-function withWord(base: Omit<EquationProblem, 'word'>, rng: Rng): EquationProblem {
+function withWord(base: Omit<BaseProblem, 'word'>, rng: Rng): BaseProblem {
   const templates = WORD_TEMPLATES[`${base.op}:${base.unknownSlot}`];
   const name = pick(rng, WORD_PROBLEM_NAMES);
   const template = pick(rng, templates);
@@ -373,7 +387,7 @@ function stepPhrase(
  * omdragningslogik: ett '-'-steg drar som mest bort det belopp som redan
  * finns vid det steget.
  */
-function createMediumWordProblem(rng: Rng): EquationProblem {
+function createMediumWordProblem(rng: Rng): BaseProblem {
   const name = pick(rng, WORD_PROBLEM_NAMES);
   const unit = pick(rng, MEDIUM_UNITS);
   const start = randomInt(rng, 20, 150);
@@ -513,7 +527,7 @@ function generateFractionPlusFixedScenario(rng: Rng): FractionPlusFixedScenario 
  * 105 kronor. Hur mycket har Lisa?" — se generateFractionPlusFixedScenario
  * för talen.
  */
-function buildFractionPlusFixedHardWord(rng: Rng): EquationProblem {
+function buildFractionPlusFixedHardWord(rng: Rng): BaseProblem {
   const scenario = generateFractionPlusFixedScenario(rng);
   const [nameA, nameB, nameC] = pickDistinct(rng, WORD_PROBLEM_NAMES, 3);
 
@@ -618,7 +632,7 @@ const TWO_FRACTIONS_TEMPLATES: readonly ((
  * ledtråden är två bråkdelar av totalen, ingen fast summa, se
  * generateTwoFractionsScenario.
  */
-function buildTwoFractionsHardWord(rng: Rng): EquationProblem {
+function buildTwoFractionsHardWord(rng: Rng): BaseProblem {
   const scenario = generateTwoFractionsScenario(rng);
   const names = pickDistinct(rng, WORD_PROBLEM_NAMES, 3) as [string, string, string];
   const template = pick(rng, TWO_FRACTIONS_TEMPLATES);
@@ -716,7 +730,7 @@ const CASCADING_FRACTIONS_TEMPLATES: readonly ((
  * bråkdelen räknas på RESTEN, inte på totalen, se
  * generateCascadingFractionsScenario.
  */
-function buildCascadingFractionsHardWord(rng: Rng): EquationProblem {
+function buildCascadingFractionsHardWord(rng: Rng): BaseProblem {
   const scenario = generateCascadingFractionsScenario(rng);
   const names = pickDistinct(rng, WORD_PROBLEM_NAMES, 3) as [string, string, string];
   const template = pick(rng, CASCADING_FRACTIONS_TEMPLATES);
@@ -743,7 +757,7 @@ function buildCascadingFractionsHardWord(rng: Rng): EquationProblem {
  * BÅDE i kronor och som bråkdel av totalen. Vilket av de tre scenarierna
  * (se HardScenarioKind) som används slumpas fram för variation.
  */
-function createHardWordProblem(rng: Rng): EquationProblem {
+function createHardWordProblem(rng: Rng): BaseProblem {
   const kind = pick(rng, HARD_SCENARIO_KINDS);
   if (kind === 'twoFractions') return buildTwoFractionsHardWord(rng);
   if (kind === 'cascadingFractions') return buildCascadingFractionsHardWord(rng);

@@ -23,3 +23,18 @@ export function randomInt(rng: Rng, min: number, max: number): number {
 export function pick<T>(rng: Rng, values: readonly T[]): T {
   return values[randomInt(rng, 0, values.length - 1)];
 }
+
+/**
+ * Som pick, men drar inget slumptal när det bara finns ett val. Det håller
+ * slumpföljden identisk med när uppgiftstypen var ett enkelval, så att gamla
+ * länkar och seeds fortsätter ge exakt samma blad.
+ */
+export function pickChoice<T>(rng: Rng, values: readonly T[]): T {
+  return values.length === 1 ? values[0] : pick(rng, values);
+}
+
+/** De valda värdena i `all`:s ordning, eller hela `all` om inget är valt. */
+export function orderedSelection<T>(selected: readonly T[], all: readonly T[]): T[] {
+  const result = all.filter((value) => selected.includes(value));
+  return result.length > 0 ? result : [...all];
+}

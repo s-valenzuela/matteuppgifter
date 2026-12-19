@@ -13,8 +13,8 @@ import type { GeometryGeneratorConfig, GeometryProblem } from '../src/types';
 
 function baseConfig(overrides: Partial<GeometryGeneratorConfig> = {}): GeometryGeneratorConfig {
   return {
-    shape: 'mixed',
-    measure: 'mixed',
+    shapes: ['rectangle', 'triangle', 'circle'],
+    measures: ['area', 'perimeter'],
     sideRange: { min: 2, max: 10 },
     showUnits: true,
     count: 12,
@@ -24,8 +24,13 @@ function baseConfig(overrides: Partial<GeometryGeneratorConfig> = {}): GeometryG
   };
 }
 
-const SHAPES = ['rectangle', 'triangle', 'circle', 'mixed'] as const;
-const MEASURES = ['area', 'perimeter', 'mixed'] as const;
+const SHAPE_CHOICES = [
+  ['rectangle'],
+  ['triangle'],
+  ['circle'],
+  ['rectangle', 'triangle', 'circle'],
+] as const;
+const MEASURE_CHOICES = [['area'], ['perimeter'], ['area', 'perimeter']] as const;
 
 describe('generateGeometryProblems', () => {
   it('genererar begärt antal uppgifter', () => {
@@ -48,7 +53,9 @@ describe('generateGeometryProblems', () => {
   it('respekterar vald figur och valt mått', () => {
     for (const shape of ['rectangle', 'triangle', 'circle'] as const) {
       for (const measure of ['area', 'perimeter'] as const) {
-        const problems = generateGeometryProblems(baseConfig({ shape, measure, count: 15 }));
+        const problems = generateGeometryProblems(
+          baseConfig({ shapes: [shape], measures: [measure], count: 15 }),
+        );
         expect(problems.every((p) => p.shape === shape)).toBe(true);
         expect(problems.every((p) => p.measure === measure)).toBe(true);
       }
@@ -97,7 +104,12 @@ describe('generateGeometryProblems', () => {
 
   it('undviker dubbletter så länge poolen räcker till', () => {
     const problems = generateGeometryProblems(
-      baseConfig({ shape: 'circle', measure: 'area', sideRange: { min: 1, max: 20 }, count: 12 }),
+      baseConfig({
+        shapes: ['circle'],
+        measures: ['area'],
+        sideRange: { min: 1, max: 20 },
+        count: 12,
+      }),
     );
     const radii = problems.map((p) => (p.shape === 'circle' ? p.radiusCm : 0));
     expect(new Set(radii).size).toBe(radii.length);
@@ -105,7 +117,12 @@ describe('generateGeometryProblems', () => {
 
   it('hänger inte när fler uppgifter begärs än poolen rymmer', () => {
     const problems = generateGeometryProblems(
-      baseConfig({ shape: 'circle', measure: 'area', sideRange: { min: 1, max: 3 }, count: 20 }),
+      baseConfig({
+        shapes: ['circle'],
+        measures: ['area'],
+        sideRange: { min: 1, max: 3 },
+        count: 20,
+      }),
     );
     expect(problems).toHaveLength(20);
   });
@@ -114,7 +131,12 @@ describe('generateGeometryProblems', () => {
 describe('triangelns mått', () => {
   it('omkretstrianglar är alltid rätvinkliga med heltalssidor (a² + b² = c²)', () => {
     const problems = generateGeometryProblems(
-      baseConfig({ shape: 'triangle', measure: 'perimeter', count: 50, avoidDuplicates: false }),
+      baseConfig({
+        shapes: ['triangle'],
+        measures: ['perimeter'],
+        count: 50,
+        avoidDuplicates: false,
+      }),
     );
     expect(problems.length).toBeGreaterThan(0);
     for (const p of problems) {
@@ -127,7 +149,7 @@ describe('triangelns mått', () => {
 
   it('areatrianglar har alltid jämn produkt, så bas×höjd/2 blir ett heltal', () => {
     const problems = generateGeometryProblems(
-      baseConfig({ shape: 'triangle', measure: 'area', count: 60, avoidDuplicates: false }),
+      baseConfig({ shapes: ['triangle'], measures: ['area'], count: 60, avoidDuplicates: false }),
     );
     expect(problems.length).toBeGreaterThan(0);
     for (const p of problems) {
@@ -225,10 +247,14 @@ describe('geometryPoolSize', () => {
   });
 
   it('är alltid positiv, även för ett urartat talområde', () => {
-    for (const shape of SHAPES) {
-      for (const measure of MEASURES) {
+    for (const shapes of SHAPE_CHOICES) {
+      for (const measures of MEASURE_CHOICES) {
         const size = geometryPoolSize(
-          baseConfig({ shape, measure, sideRange: { min: 0, max: 0 } }),
+          baseConfig({
+            shapes: [...shapes],
+            measures: [...measures],
+            sideRange: { min: 0, max: 0 },
+          }),
         );
         expect(size).toBeGreaterThan(0);
       }

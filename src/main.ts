@@ -206,7 +206,7 @@ async function regenerate(state: AppState): Promise<void> {
     renderWarnings(warnings);
     preview.update(() =>
       render.renderEquationSheetToPdf(generateEquationProblems(config), toDocumentConfig(state), {
-        direction: config.direction,
+        directions: config.directions,
         wordDifficulty: config.wordDifficulty,
       }),
     );
@@ -315,7 +315,7 @@ async function buildCurrentPdf(): Promise<jsPDF> {
     return render.renderEquationSheetToPdf(
       generateEquationProblems(config),
       toDocumentConfig(state),
-      { direction: config.direction, wordDifficulty: config.wordDifficulty },
+      { directions: config.directions, wordDifficulty: config.wordDifficulty },
     );
   }
   if (state.sheetType === 'measurement') {

@@ -27,6 +27,34 @@ describe('saveState / loadState', () => {
     expect(loadState()).toBeNull();
   });
 
+  it('översätter gamla enkelval (med "Blandat") till listor', () => {
+    const legacy = createDefaultState() as unknown as Record<string, Record<string, unknown>>;
+    for (const [section, oldKey, newKey, value] of [
+      ['clock', 'direction', 'directions', 'mixed'],
+      ['fraction', 'shape', 'shapes', 'bar'],
+      ['fraction', 'direction', 'directions', 'mixed'],
+      ['geometry', 'shape', 'shapes', 'triangle'],
+      ['geometry', 'measure', 'measures', 'mixed'],
+      ['equation', 'direction', 'directions', 'word'],
+      ['measurement', 'quantity', 'quantities', 'mixed'],
+    ] as const) {
+      delete legacy[section][newKey];
+      legacy[section][oldKey] = value;
+    }
+    localStorage.setItem('matteuppgifter:state:v1', JSON.stringify(legacy));
+
+    const loaded = loadState()!;
+    expect(loaded.clock.directions).toEqual(['read', 'draw', 'digital', 'digitalDraw']);
+    expect(loaded.fraction.shapes).toEqual(['bar']);
+    expect(loaded.fraction.directions).toEqual(['identify', 'shade', 'identifyPercent']);
+    expect(loaded.geometry.shapes).toEqual(['triangle']);
+    expect(loaded.geometry.measures).toEqual(['area', 'perimeter']);
+    expect(loaded.equation.directions).toEqual(['word']);
+    expect(loaded.measurement.quantities).toEqual(['length', 'mass', 'volume', 'time']);
+    expect('direction' in loaded.clock).toBe(false);
+    expect('quantity' in loaded.measurement).toBe(false);
+  });
+
   it('clearState tar bort sparat tillstånd', () => {
     saveState(createDefaultState());
     clearState();
@@ -114,7 +142,7 @@ describe('saveState / loadState', () => {
 
     const loaded = loadState();
     expect(loaded?.measurement).toBeDefined();
-    expect(loaded?.measurement.quantity).toBe(createDefaultState().measurement.quantity);
+    expect(loaded?.measurement.quantities).toEqual(createDefaultState().measurement.quantities);
   });
 
   it('fyller på decimal för ett tillstånd sparat innan decimaltalsbladet fanns', () => {
@@ -130,15 +158,15 @@ describe('saveState / loadState', () => {
 
   it('fyller på measurement.units för ett tillstånd sparat innan enhetsvalet fanns', () => {
     const legacyState = createDefaultState();
-    legacyState.measurement.quantity = 'mass';
+    legacyState.measurement.quantities = ['mass'];
     // @ts-expect-error simulerar JSON sparat innan measurement.units fanns
     delete legacyState.measurement.units;
     localStorage.setItem('matteuppgifter:state:v1', JSON.stringify(legacyState));
 
     const loaded = loadState();
     expect(loaded?.measurement.units).toEqual(createDefaultState().measurement.units);
-    // Övriga fält (t.ex. quantity) ska inte skrivas över av standardvärdena.
-    expect(loaded?.measurement.quantity).toBe('mass');
+    // Övriga fält (t.ex. quantities) ska inte skrivas över av standardvärdena.
+    expect(loaded?.measurement.quantities).toEqual(['mass']);
   });
 
   it('behåller egna document-värden som skiljer sig från standardvärdena', () => {

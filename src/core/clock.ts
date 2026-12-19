@@ -1,11 +1,5 @@
-import type {
-  ClockDirection,
-  ClockDirectionMode,
-  ClockGeneratorConfig,
-  ClockProblem,
-  ClockStep,
-} from '../types';
-import { mulberry32, pick, randomInt, type Rng } from './rng';
+import type { ClockDirection, ClockGeneratorConfig, ClockProblem, ClockStep } from '../types';
+import { mulberry32, orderedSelection, pick, pickChoice, randomInt } from './rng';
 
 /** Tak på omdragningsförsök innan generatorn ger upp och accepterar kandidaten den har. */
 const MAX_ATTEMPTS = 500;
@@ -104,6 +98,7 @@ export function generateClockProblems(config: ClockGeneratorConfig): ClockProble
   const rng = mulberry32(config.seed);
   const seen = config.avoidDuplicates ? new Set<string>() : undefined;
 
+  const directions = orderedSelection(config.directions, CLOCK_DIRECTIONS);
   const problems: ClockProblem[] = [];
   for (let i = 0; i < config.count; i++) {
     let hour = randomInt(rng, 1, 12);
@@ -122,7 +117,7 @@ export function generateClockProblems(config: ClockGeneratorConfig): ClockProble
       seen.add(clockKey(hour, minute));
     }
 
-    problems.push({ hour, minute, direction: resolveDirection(config.direction, rng) });
+    problems.push({ hour, minute, direction: pickChoice(rng, directions) });
   }
 
   return problems;
@@ -132,9 +127,12 @@ function clockKey(hour: number, minute: number): string {
   return `${hour}:${minute}`;
 }
 
-function resolveDirection(mode: ClockDirectionMode, rng: Rng): ClockDirection {
-  return mode === 'mixed' ? pick(rng, ['read', 'draw', 'digital', 'digitalDraw']) : mode;
-}
+export const CLOCK_DIRECTIONS: readonly ClockDirection[] = [
+  'read',
+  'draw',
+  'digital',
+  'digitalDraw',
+];
 
 /** T.ex. "06:30" — samma tvåsiffriga urtavla (1–12) som problem.hour redan
  * använder, bara nollutfylld, som på en digital väckarklocka. */

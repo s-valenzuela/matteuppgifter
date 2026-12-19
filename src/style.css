@@ -477,6 +477,41 @@ input {
   accent-color: var(--accent-bg);
 }
 
+.field-label-note {
+  font-weight: 400;
+}
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.choice-list .choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border: 2px solid var(--border-panel);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  cursor: pointer;
+}
+
+.choice-list .choice:has(input:checked) {
+  border-color: var(--accent-bg);
+  background: var(--accent-soft);
+}
+
+.choice-list .choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent-bg);
+}
+
 .check-row {
   display: flex;
   flex-wrap: wrap;

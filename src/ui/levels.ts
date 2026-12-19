@@ -183,7 +183,7 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
       state.equation.wordDifficulty = level;
       // Medel och Svår finns bara som textuppgifter, se validateEquationConfig.
       if (level !== 'easy') {
-        state.equation.direction = 'word';
+        state.equation.directions = ['word'];
       }
     },
     detect(state) {

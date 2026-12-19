@@ -1,19 +1,21 @@
+import { CLOCK_DIRECTIONS } from '../core/clock';
 import { DECIMAL_FACTORS } from '../core/decimals';
-import { FRACTION_DENOMINATORS } from '../core/fractions';
+import { EQUATION_DIRECTIONS } from '../core/equations';
+import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
+import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   AnswerStyle,
-  ClockDirectionMode,
+  ClockDirection,
   ClockStep,
   DecimalOperation,
   DocumentLayout,
   EquationDirection,
-  FractionDirectionMode,
-  FractionShapeMode,
-  GeometryMeasureMode,
-  GeometryShapeMode,
+  FractionDirection,
+  FractionShape,
+  GeometryMeasure,
+  GeometryShape,
   MeasurementQuantity,
-  MeasurementQuantityMode,
   Operation,
   SheetType,
 } from '../types';
@@ -66,51 +68,45 @@ const CLOCK_STEP_LABELS: Record<ClockStep, string> = {
   five: 'Fem minuter (:05, :10, :20, :25, :35, :40, :50, :55)',
 };
 
-const CLOCK_DIRECTION_LABELS: Record<ClockDirectionMode, string> = {
+const CLOCK_DIRECTION_LABELS: Record<ClockDirection, string> = {
   read: 'Läs av klockan (skriv tiden i ord)',
   draw: 'Rita visarna (given tid i ord)',
   digital: 'Läs av klockan (skriv tiden digitalt, t.ex. 06:30)',
   digitalDraw: 'Rita visarna (given tid digitalt, t.ex. 06:30)',
-  mixed: 'Blandat',
 };
 
-const FRACTION_SHAPE_LABELS: Record<FractionShapeMode, string> = {
+const FRACTION_SHAPE_LABELS: Record<FractionShape, string> = {
   circle: 'Cirkel (tårtbit)',
   bar: 'Stapel',
-  mixed: 'Blandat',
 };
 
-const FRACTION_DIRECTION_LABELS: Record<FractionDirectionMode, string> = {
+const FRACTION_DIRECTION_LABELS: Record<FractionDirection, string> = {
   identify: 'Läs av figuren (skriv bråket)',
   shade: 'Färglägg figuren (givet bråk)',
   identifyPercent: 'Läs av figuren (skriv procent)',
   toPercent: 'Bråk till procent (utan figur, för äldre elever)',
-  mixed: 'Blandat',
 };
 
-const GEOMETRY_SHAPE_LABELS: Record<GeometryShapeMode, string> = {
+const GEOMETRY_SHAPE_LABELS: Record<GeometryShape, string> = {
   rectangle: 'Rektangel',
   triangle: 'Triangel',
   circle: 'Cirkel',
-  mixed: 'Blandat',
 };
 
-const GEOMETRY_MEASURE_LABELS: Record<GeometryMeasureMode, string> = {
+const GEOMETRY_MEASURE_LABELS: Record<GeometryMeasure, string> = {
   area: 'Area',
   perimeter: 'Omkrets',
-  mixed: 'Blandat',
 };
 
 /** Kryssbara steg för mönsterblad — ett urval, inte en uttömmande lista:
  * PatternGeneratorConfig.steps är fria positiva heltal, se types.ts. */
 const PATTERN_STEP_OPTIONS: readonly number[] = [1, 2, 3, 5, 10];
 
-const MEASUREMENT_QUANTITY_LABELS: Record<MeasurementQuantityMode, string> = {
+const MEASUREMENT_QUANTITY_LABELS: Record<MeasurementQuantity, string> = {
   length: 'Längd (mm/cm/dm/m/km)',
   mass: 'Massa (g/hg/kg)',
   volume: 'Volym (ml/cl/dl/l)',
   time: 'Tid (s/min/h)',
-  mixed: 'Blandat',
 };
 
 /** Kort etikett per storhet, till enhetskryssrutornas rubrik — till skillnad
@@ -161,6 +157,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
 
   let state = initialState;
   const listeners: Array<(state: AppState) => void> = [];
+  const choiceGroupRefreshers: Array<() => void> = [];
 
   const sheetTypeEl = q<HTMLSelectElement>(container, '#sheet-type');
   const levelButtons = new Map(
@@ -210,7 +207,6 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const clockStepEls = new Map(
     CLOCK_STEP_KEYS.map((key) => [key, q<HTMLInputElement>(container, `#clock-step-${key}`)]),
   );
-  const clockDirectionEl = q<HTMLSelectElement>(container, '#clock-direction');
   const clockShowNumeralsEl = q<HTMLInputElement>(container, '#clock-showNumerals');
   const clockShowMinuteTicksEl = q<HTMLInputElement>(container, '#clock-showMinuteTicks');
 
@@ -218,13 +214,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     FRACTION_DENOMINATORS.map((d) => [d, q<HTMLInputElement>(container, `#fraction-denom-${d}`)]),
   );
   const fractionShapeField = q<HTMLElement>(container, '#fraction-shape-field');
-  const fractionShapeEl = q<HTMLSelectElement>(container, '#fraction-shape');
-  const fractionDirectionEl = q<HTMLSelectElement>(container, '#fraction-direction');
   const fractionShowPercentField = q<HTMLElement>(container, '#fraction-showPercent-field');
   const fractionShowPercentEl = q<HTMLInputElement>(container, '#fraction-showPercent');
 
-  const geometryShapeEl = q<HTMLSelectElement>(container, '#geometry-shape');
-  const geometryMeasureEl = q<HTMLSelectElement>(container, '#geometry-measure');
   const geometryMinEl = q<HTMLInputElement>(container, '#geometry-min');
   const geometryMaxEl = q<HTMLInputElement>(container, '#geometry-max');
   const geometryShowUnitsEl = q<HTMLInputElement>(container, '#geometry-showUnits');
@@ -249,9 +241,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const equationAllowNegativeField = q<HTMLElement>(container, '#equation-allowNegative-field');
   const equationAllowNegativeEl = q<HTMLInputElement>(container, '#equation-allowNegative');
   const equationDirectionField = q<HTMLElement>(container, '#equation-direction-field');
-  const equationDirectionEl = q<HTMLSelectElement>(container, '#equation-direction');
 
-  const measurementQuantityEl = q<HTMLSelectElement>(container, '#measurement-quantity');
   const measurementMinEl = q<HTMLInputElement>(container, '#measurement-min');
   const measurementMaxEl = q<HTMLInputElement>(container, '#measurement-max');
   const measurementUnitFields = new Map(
@@ -417,25 +407,23 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     for (const [key, el] of clockStepEls) {
       el.checked = state.clock.steps.includes(key);
     }
-    clockDirectionEl.value = state.clock.direction;
     clockShowNumeralsEl.checked = state.clock.showNumerals;
     clockShowMinuteTicksEl.checked = state.clock.showMinuteTicks;
 
     for (const [d, el] of fractionDenominatorEls) {
       el.checked = state.fraction.denominators.includes(d);
     }
-    fractionShapeEl.value = state.fraction.shape;
-    fractionDirectionEl.value = state.fraction.direction;
     fractionShowPercentEl.checked = state.fraction.showPercent;
-    // "Form" är meningslös utan figur, och "Visa procent" är meningslös när
-    // procent redan ÄR svaret (identifyPercent/toPercent) — se
-    // FRACTION_DIRECTION_LABELS och drawFractionProblem i pdf/render.ts.
-    fractionShapeField.hidden = state.fraction.direction === 'toPercent';
-    fractionShowPercentField.hidden =
-      state.fraction.direction === 'toPercent' || state.fraction.direction === 'identifyPercent';
+    // "Form" är meningslös när ingen vald uppgift har figur, och "Visa
+    // procent" är meningslös när procent redan ÄR svaret i alla valda
+    // uppgifter (identifyPercent/toPercent) — se FRACTION_DIRECTION_LABELS
+    // och drawFractionProblem i pdf/render.ts.
+    const fractionDirections = state.fraction.directions;
+    fractionShapeField.hidden = fractionDirections.every((d) => d === 'toPercent');
+    fractionShowPercentField.hidden = fractionDirections.every(
+      (d) => d === 'toPercent' || d === 'identifyPercent',
+    );
 
-    geometryShapeEl.value = state.geometry.shape;
-    geometryMeasureEl.value = state.geometry.measure;
     geometryMinEl.value = String(state.geometry.sideRange.min);
     geometryMaxEl.value = String(state.geometry.sideRange.max);
     geometryShowUnitsEl.checked = state.geometry.showUnits;
@@ -459,27 +447,23 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     // validateEquationConfig, som ändå stänger av det med en varning) —
     // samma "göm det som ändå ignoreras"-princip som
     // fractionShapeField/measurementUnitFields ovan.
-    equationAllowNegativeField.hidden = state.equation.direction === 'word';
-    equationDirectionEl.value = state.equation.direction;
+    equationAllowNegativeField.hidden = state.equation.directions.includes('word');
     // Svårighetsgraderna Medel/Svår tvingar fram textuppgiftsläget (se
     // validateEquationConfig) — "Visa som" blir då ett dött val, så det göms,
     // samma "göm det som ändå ignoreras"-princip som allowNegative-fältet.
     equationDirectionField.hidden = state.equation.wordDifficulty !== 'easy';
 
-    measurementQuantityEl.value = state.measurement.quantity;
     measurementMinEl.value = String(state.measurement.valueRange.min);
     measurementMaxEl.value = String(state.measurement.valueRange.max);
     for (const [quantity, units] of measurementUnitEls) {
       for (const [symbol, el] of units) {
         el.checked = state.measurement.units[quantity].includes(symbol);
       }
-      // Bara den/de storheter som faktiskt är i bruk (den valda, eller alla
-      // fyra i "blandat"-läge) visar sina enhetskryssrutor — samma princip
-      // som fractionShapeField/fractionShowPercentField ovan.
+      // Bara de valda storheterna visar sina enhetskryssrutor — samma
+      // princip som fractionShapeField/fractionShowPercentField ovan.
       const field = measurementUnitFields.get(quantity);
       if (field) {
-        field.hidden =
-          state.measurement.quantity !== 'mixed' && state.measurement.quantity !== quantity;
+        field.hidden = !state.measurement.quantities.includes(quantity);
       }
     }
 
@@ -513,6 +497,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     instructionsEl.value = state.document.header.instructions;
     exampleFirstEl.checked = state.document.exampleFirst;
     showSeedEl.checked = state.document.showSeed;
+
+    for (const refresh of choiceGroupRefreshers) {
+      refresh();
+    }
   }
 
   /**
@@ -662,16 +650,86 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       emitChange();
     });
   }
-  clockDirectionEl.addEventListener('change', () => {
-    updateInstructionsIfDefault(() => {
-      state.clock.direction = clockDirectionEl.value as ClockDirectionMode;
+  /**
+   * Kopplar en grupp kryssrutor ("välj en eller flera uppgiftstyper") till
+   * en lista i state. Listan får aldrig bli tom — kryssar man ur den sista
+   * rutan kryssas den i igen. Ändringen går via updateInstructionsIfDefault
+   * eftersom standardinstruktionen beror på vilka typer som är valda, och
+   * refreshFromState körs eftersom andra fält visas/döljs beroende på valet.
+   */
+  function bindChoiceGroup<T extends string>(
+    prefix: string,
+    keys: readonly T[],
+    get: () => readonly T[],
+    set: (values: T[]) => void,
+  ): void {
+    const els = keys.map(
+      (key) => [key, q<HTMLInputElement>(container, `#${prefix}-${key}`)] as const,
+    );
+    for (const [key, el] of els) {
+      el.addEventListener('change', () => {
+        const current = get();
+        const next = keys.filter((k) => (k === key ? el.checked : current.includes(k)));
+        if (next.length === 0) {
+          el.checked = true;
+          return;
+        }
+        updateInstructionsIfDefault(() => set(next));
+        refreshFromState();
+        emitChange();
+      });
+    }
+    choiceGroupRefreshers.push(() => {
+      const current = get();
+      for (const [key, el] of els) {
+        el.checked = current.includes(key);
+      }
     });
-    // refreshFromState (inte bara emitChange) eftersom instruktionsfältet
-    // kan ha uppdaterats till ett nytt standardvärde, se
-    // updateInstructionsIfDefault.
-    refreshFromState();
-    emitChange();
-  });
+  }
+
+  bindChoiceGroup(
+    'clock-dir',
+    CLOCK_DIRECTIONS,
+    () => state.clock.directions,
+    (values) => (state.clock.directions = values),
+  );
+  bindChoiceGroup(
+    'fraction-dir',
+    FRACTION_DIRECTIONS,
+    () => state.fraction.directions,
+    (values) => (state.fraction.directions = values),
+  );
+  bindChoiceGroup(
+    'fraction-shape',
+    FRACTION_SHAPES,
+    () => state.fraction.shapes,
+    (values) => (state.fraction.shapes = values),
+  );
+  bindChoiceGroup(
+    'geometry-shape',
+    GEOMETRY_SHAPES,
+    () => state.geometry.shapes,
+    (values) => (state.geometry.shapes = values),
+  );
+  bindChoiceGroup(
+    'geometry-measure',
+    GEOMETRY_MEASURES,
+    () => state.geometry.measures,
+    (values) => (state.geometry.measures = values),
+  );
+  bindChoiceGroup(
+    'equation-dir',
+    EQUATION_DIRECTIONS,
+    () => state.equation.directions,
+    (values) => (state.equation.directions = values),
+  );
+  bindChoiceGroup(
+    'measurement-quantity',
+    MEASUREMENT_QUANTITIES,
+    () => state.measurement.quantities,
+    (values) => (state.measurement.quantities = values),
+  );
+
   clockShowNumeralsEl.addEventListener('change', () => {
     state.clock.showNumerals = clockShowNumeralsEl.checked;
     emitChange();
@@ -689,39 +747,11 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       emitChange();
     });
   }
-  fractionShapeEl.addEventListener('change', () => {
-    state.fraction.shape = fractionShapeEl.value as FractionShapeMode;
-    emitChange();
-  });
-  fractionDirectionEl.addEventListener('change', () => {
-    updateInstructionsIfDefault(() => {
-      state.fraction.direction = fractionDirectionEl.value as FractionDirectionMode;
-    });
-    // refreshFromState (inte bara emitChange) eftersom den även visar/döljer
-    // "Form" och "Visa procent" beroende på den nya riktningen, och
-    // instruktionsfältet kan ha uppdaterats till ett nytt standardvärde, se
-    // updateInstructionsIfDefault.
-    refreshFromState();
-    emitChange();
-  });
   fractionShowPercentEl.addEventListener('change', () => {
     state.fraction.showPercent = fractionShowPercentEl.checked;
     emitChange();
   });
 
-  geometryShapeEl.addEventListener('change', () => {
-    state.geometry.shape = geometryShapeEl.value as GeometryShapeMode;
-    emitChange();
-  });
-  geometryMeasureEl.addEventListener('change', () => {
-    updateInstructionsIfDefault(() => {
-      state.geometry.measure = geometryMeasureEl.value as GeometryMeasureMode;
-    });
-    // refreshFromState (inte bara emitChange) eftersom instruktionsfältet kan
-    // ha uppdaterats till ett nytt standardvärde, se updateInstructionsIfDefault.
-    refreshFromState();
-    emitChange();
-  });
   geometryMinEl.addEventListener('input', () => {
     const value = Number(geometryMinEl.value);
     if (Number.isFinite(value)) {
@@ -804,24 +834,6 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   });
   equationAllowNegativeEl.addEventListener('change', () => {
     state.equation.allowNegative = equationAllowNegativeEl.checked;
-    emitChange();
-  });
-  equationDirectionEl.addEventListener('change', () => {
-    updateInstructionsIfDefault(() => {
-      state.equation.direction = equationDirectionEl.value as EquationDirection;
-    });
-    // refreshFromState (inte bara emitChange) eftersom "Tillåt negativa
-    // tal"-fältet visas/döljs beroende på den nya riktningen, och
-    // instruktionsfältet kan ha uppdaterats till ett nytt standardvärde, se
-    // updateInstructionsIfDefault.
-    refreshFromState();
-    emitChange();
-  });
-  measurementQuantityEl.addEventListener('change', () => {
-    state.measurement.quantity = measurementQuantityEl.value as MeasurementQuantityMode;
-    // refreshFromState (inte bara emitChange) eftersom vilken/vilka storheters
-    // enhetskryssrutor som visas beror på den nya storheten.
-    refreshFromState();
     emitChange();
   });
   measurementMinEl.addEventListener('input', () => {
@@ -1043,42 +1055,36 @@ function operationCardHtml(key: Operation, extraHtml: string): string {
   `;
 }
 
+/** En grupp kryssrutor där man väljer en eller flera uppgiftstyper, se
+ * bindChoiceGroup i mountForm. */
+function choiceGroupHtml<T extends string>(
+  prefix: string,
+  label: string,
+  keys: readonly T[],
+  labels: Record<T, string>,
+): string {
+  const items = keys
+    .map(
+      (key) =>
+        `<label class="choice"><input type="checkbox" id="${prefix}-${key}" /> <span>${labels[key]}</span></label>`,
+    )
+    .join('');
+  return `
+    <div class="field" role="group" aria-labelledby="${prefix}-label">
+      <span class="field-label" id="${prefix}-label">${label} <span class="field-label-note">(välj en eller flera)</span></span>
+      <div class="choice-list" id="${prefix}-group">${items}</div>
+    </div>
+  `;
+}
+
 function renderTemplate(): string {
   const clockStepCheckboxes = CLOCK_STEP_KEYS.map(
     (key) =>
       `<label><input type="checkbox" id="clock-step-${key}" /> ${CLOCK_STEP_LABELS[key]}</label>`,
   ).join('');
-  const clockDirectionOptions = (
-    Object.entries(CLOCK_DIRECTION_LABELS) as [ClockDirectionMode, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-
   const fractionDenominatorCheckboxes = FRACTION_DENOMINATORS.map(
     (d) => `<label><input type="checkbox" id="fraction-denom-${d}" /> 1/${d}</label>`,
   ).join('');
-  const fractionShapeOptions = (
-    Object.entries(FRACTION_SHAPE_LABELS) as [FractionShapeMode, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-  const fractionDirectionOptions = (
-    Object.entries(FRACTION_DIRECTION_LABELS) as [FractionDirectionMode, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-
-  const geometryShapeOptions = (
-    Object.entries(GEOMETRY_SHAPE_LABELS) as [GeometryShapeMode, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-  const geometryMeasureOptions = (
-    Object.entries(GEOMETRY_MEASURE_LABELS) as [GeometryMeasureMode, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-
   const patternStepCheckboxes = PATTERN_STEP_OPTIONS.map(
     (step) => `<label><input type="checkbox" id="pattern-step-${step}" /> ${step}</label>`,
   ).join('');
@@ -1087,18 +1093,6 @@ function renderTemplate(): string {
     (key) =>
       `<label><input type="checkbox" id="equation-op-${key}" /> ${OPERATION_LABELS[key]}</label>`,
   ).join('');
-
-  const equationDirectionOptions = (
-    Object.entries(EQUATION_DIRECTION_LABELS) as [EquationDirection, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-
-  const measurementQuantityOptions = (
-    Object.entries(MEASUREMENT_QUANTITY_LABELS) as [MeasurementQuantityMode, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
 
   const measurementUnitFieldsHtml = MEASUREMENT_QUANTITIES.map((quantity) => {
     const checkboxes = MEASUREMENT_UNITS[quantity]
@@ -1183,39 +1177,23 @@ function renderTemplate(): string {
         </label>
       </div>
       <div class="basic-type" id="basic-clock">
-        <label class="field">
-          <span class="field-label">Uppgift</span>
-          <select id="clock-direction">${clockDirectionOptions}</select>
-        </label>
+        ${choiceGroupHtml('clock-dir', 'Uppgifter', CLOCK_DIRECTIONS, CLOCK_DIRECTION_LABELS)}
       </div>
       <div class="basic-type" id="basic-fraction">
-        <label class="field">
-          <span class="field-label">Uppgift</span>
-          <select id="fraction-direction">${fractionDirectionOptions}</select>
-        </label>
+        ${choiceGroupHtml('fraction-dir', 'Uppgifter', FRACTION_DIRECTIONS, FRACTION_DIRECTION_LABELS)}
       </div>
       <div class="basic-type field-pair" id="basic-geometry">
-        <label class="field">
-          <span class="field-label">Figur</span>
-          <select id="geometry-shape">${geometryShapeOptions}</select>
-        </label>
-        <label class="field">
-          <span class="field-label">Räkna ut</span>
-          <select id="geometry-measure">${geometryMeasureOptions}</select>
-        </label>
+        ${choiceGroupHtml('geometry-shape', 'Figurer', GEOMETRY_SHAPES, GEOMETRY_SHAPE_LABELS)}
+        ${choiceGroupHtml('geometry-measure', 'Räkna ut', GEOMETRY_MEASURES, GEOMETRY_MEASURE_LABELS)}
       </div>
       <div class="basic-type" id="basic-pattern"></div>
       <div class="basic-type" id="basic-equation">
-        <label class="field" id="equation-direction-field">
-          <span class="field-label">Visa som</span>
-          <select id="equation-direction">${equationDirectionOptions}</select>
-        </label>
+        <div id="equation-direction-field">
+          ${choiceGroupHtml('equation-dir', 'Visa som', EQUATION_DIRECTIONS, EQUATION_DIRECTION_LABELS)}
+        </div>
       </div>
       <div class="basic-type" id="basic-measurement">
-        <label class="field">
-          <span class="field-label">Storhet</span>
-          <select id="measurement-quantity">${measurementQuantityOptions}</select>
-        </label>
+        ${choiceGroupHtml('measurement-quantity', 'Storheter', MEASUREMENT_QUANTITIES, MEASUREMENT_QUANTITY_LABELS)}
       </div>
       <div class="basic-type" id="basic-decimal">
         <div class="field">
@@ -1280,9 +1258,9 @@ function renderTemplate(): string {
               <span class="level-chips-label">Nämnare:</span>
               ${fractionDenominatorCheckboxes}
             </div>
-            <label id="fraction-shape-field">Form
-              <select id="fraction-shape">${fractionShapeOptions}</select>
-            </label>
+            <div id="fraction-shape-field">
+              ${choiceGroupHtml('fraction-shape', 'Form', FRACTION_SHAPES, FRACTION_SHAPE_LABELS)}
+            </div>
             <label id="fraction-showPercent-field">
               <input type="checkbox" id="fraction-showPercent" /> Visa procent (t.ex. "= 75 %")
             </label>

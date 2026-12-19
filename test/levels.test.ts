@@ -49,11 +49,11 @@ describe('nivåer per bladtyp', () => {
     const state = createDefaultState();
     state.sheetType = 'equation';
     applyLevel(state, 'hard');
-    expect(state.equation.direction).toBe('word');
+    expect(state.equation.directions).toEqual(['word']);
 
-    state.equation.direction = 'word';
+    state.equation.directions = ['word'];
     applyLevel(state, 'easy');
-    expect(state.equation.direction).toBe('word');
+    expect(state.equation.directions).toEqual(['word']);
     expect(state.equation.wordDifficulty).toBe('easy');
   });
 

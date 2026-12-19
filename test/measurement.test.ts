@@ -19,7 +19,7 @@ function baseConfig(
   overrides: Partial<MeasurementGeneratorConfig> = {},
 ): MeasurementGeneratorConfig {
   return {
-    quantity: 'mixed',
+    quantities: ['length', 'mass', 'volume', 'time'],
     units: allUnits(),
     valueRange: { min: 1, max: 200 },
     count: 12,
@@ -77,7 +77,9 @@ describe('generateMeasurementProblems', () => {
 
   it('respekterar vald storhet', () => {
     for (const quantity of ['length', 'mass', 'volume', 'time'] as const) {
-      const problems = generateMeasurementProblems(baseConfig({ quantity, count: 15 }));
+      const problems = generateMeasurementProblems(
+        baseConfig({ quantities: [quantity], count: 15 }),
+      );
       expect(problems.every((p) => p.quantity === quantity)).toBe(true);
     }
   });
@@ -128,7 +130,7 @@ describe('generateMeasurementProblems', () => {
     // vilket bekräftar att den ärliga avrundningen faktiskt är aktiv.
     const problems = generateMeasurementProblems(
       baseConfig({
-        quantity: 'time',
+        quantities: ['time'],
         count: 100,
         avoidDuplicates: false,
         valueRange: { min: 1, max: 500 },
@@ -143,7 +145,7 @@ describe('generateMeasurementProblems', () => {
     // däremot genuint behöva avrundas, precis som tid — se testet ovan.
     const problems = generateMeasurementProblems(
       baseConfig({
-        quantity: 'volume',
+        quantities: ['volume'],
         valueRange: { min: 1, max: 200 },
         count: 100,
         avoidDuplicates: false,
@@ -156,7 +158,7 @@ describe('generateMeasurementProblems', () => {
 
   it('undviker dubbletter så länge poolen räcker till', () => {
     const problems = generateMeasurementProblems(
-      baseConfig({ quantity: 'length', valueRange: { min: 1, max: 50 }, count: 15 }),
+      baseConfig({ quantities: ['length'], valueRange: { min: 1, max: 50 }, count: 15 }),
     );
     const keys = problems.map((p) => `${p.quantity}:${p.fromUnit}:${p.toUnit}:${p.fromValue}`);
     expect(new Set(keys).size).toBe(keys.length);
@@ -164,7 +166,7 @@ describe('generateMeasurementProblems', () => {
 
   it('hänger inte när fler uppgifter begärs än poolen rymmer', () => {
     const problems = generateMeasurementProblems(
-      baseConfig({ quantity: 'mass', valueRange: { min: 1, max: 2 }, count: 40 }),
+      baseConfig({ quantities: ['mass'], valueRange: { min: 1, max: 2 }, count: 40 }),
     );
     expect(problems).toHaveLength(40);
   });
@@ -174,7 +176,7 @@ describe('units (valfria enheter per storhet)', () => {
   it('använder bara de ikryssade enheterna för en storhet', () => {
     const problems = generateMeasurementProblems(
       baseConfig({
-        quantity: 'length',
+        quantities: ['length'],
         units: { ...allUnits(), length: ['cm', 'm'] },
         count: 40,
         avoidDuplicates: false,
@@ -191,7 +193,7 @@ describe('units (valfria enheter per storhet)', () => {
     // i den FILTRERADE — se resolveUsableQuantities i core/measurement.ts.
     const problems = generateMeasurementProblems(
       baseConfig({
-        quantity: 'length',
+        quantities: ['length'],
         units: { ...allUnits(), length: ['mm', 'm'] },
         count: 40,
         avoidDuplicates: false,
@@ -206,7 +208,7 @@ describe('units (valfria enheter per storhet)', () => {
   it('hoppar över en storhet i "blandat"-läge om den har färre än två ikryssade enheter', () => {
     const problems = generateMeasurementProblems(
       baseConfig({
-        quantity: 'mixed',
+        quantities: ['length', 'mass', 'volume', 'time'],
         units: { ...allUnits(), mass: ['g'] },
         count: 100,
         avoidDuplicates: false,
@@ -220,7 +222,7 @@ describe('units (valfria enheter per storhet)', () => {
   it('returnerar en tom lista, kraschar inte, om den valda (icke-blandade) storheten har färre än två ikryssade enheter', () => {
     const problems = generateMeasurementProblems(
       baseConfig({
-        quantity: 'mass',
+        quantities: ['mass'],
         units: { ...allUnits(), mass: ['g'] },
         count: 20,
       }),
@@ -229,9 +231,9 @@ describe('units (valfria enheter per storhet)', () => {
   });
 
   it('measurementPoolSize minskar när färre enheter är ikryssade', () => {
-    const full = measurementPoolSize(baseConfig({ quantity: 'length' }));
+    const full = measurementPoolSize(baseConfig({ quantities: ['length'] }));
     const restricted = measurementPoolSize(
-      baseConfig({ quantity: 'length', units: { ...allUnits(), length: ['cm', 'm'] } }),
+      baseConfig({ quantities: ['length'], units: { ...allUnits(), length: ['cm', 'm'] } }),
     );
     expect(restricted).toBeLessThan(full);
     expect(restricted).toBeGreaterThan(0);
@@ -246,8 +248,16 @@ describe('measurementPoolSize', () => {
   });
 
   it('är alltid positiv, även för ett urartat talområde', () => {
-    for (const quantity of ['length', 'mass', 'volume', 'time', 'mixed'] as const) {
-      const size = measurementPoolSize(baseConfig({ quantity, valueRange: { min: 0, max: 0 } }));
+    for (const quantities of [
+      ['length'],
+      ['mass'],
+      ['volume'],
+      ['time'],
+      ['length', 'mass', 'volume', 'time'],
+    ] as const) {
+      const size = measurementPoolSize(
+        baseConfig({ quantities: [...quantities], valueRange: { min: 0, max: 0 } }),
+      );
       expect(size).toBeGreaterThan(0);
     }
   });

@@ -1,6 +1,7 @@
 import { clockPoolSize } from './clock';
 import { DECIMAL_FACTORS, decimalPoolSize } from './decimals';
-import { equationPoolSize } from './equations';
+import { EQUATION_DIRECTIONS, equationPoolSize } from './equations';
+import { orderedSelection } from './rng';
 import { fractionPoolSize, FRACTION_DENOMINATORS } from './fractions';
 import { geometryPoolSize } from './geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS, measurementPoolSize } from './measurement';
@@ -10,6 +11,7 @@ import type {
   ClockStep,
   DecimalGeneratorConfig,
   DecimalOperation,
+  EquationDirection,
   EquationGeneratorConfig,
   FractionGeneratorConfig,
   GeneratorConfig,
@@ -159,7 +161,7 @@ export function validateFractionConfig(input: FractionGeneratorConfig): Fraction
   }
 
   if (input.avoidDuplicates && count > 0) {
-    const poolSize = fractionPoolSize(denominators, input.shape);
+    const poolSize = fractionPoolSize(denominators, input.shapes);
     if (poolSize < count) {
       warnings.push(
         `De ikryssade nämnarna rymmer bara ${poolSize} unika bråk, men ${count} efterfrågas — ` +
@@ -284,8 +286,10 @@ export function validateEquationConfig(input: EquationGeneratorConfig): Equation
   // Nivåerna Medel/Svår (se EquationWordDifficulty i types.ts) är
   // tvåstegs- respektive tre-personers-textuppgifter — går inte att visa
   // som en enda rad symboler, så visningsläget tvingas till 'word'.
-  const direction = input.wordDifficulty !== 'easy' ? 'word' : input.direction;
-  if (input.wordDifficulty !== 'easy' && input.direction !== 'word') {
+  const selectedDirections = orderedSelection(input.directions, EQUATION_DIRECTIONS);
+  const directions: EquationDirection[] =
+    input.wordDifficulty !== 'easy' ? ['word'] : selectedDirections;
+  if (input.wordDifficulty !== 'easy' && selectedDirections.includes('symbolic')) {
     warnings.push(
       'Svårighetsgraderna Medel och Svår fungerar bara som textuppgifter — visningsläget byttes automatiskt till Textuppgift.',
     );
@@ -295,8 +299,9 @@ export function validateEquationConfig(input: EquationGeneratorConfig): Equation
   // till skillnad från det symboliska läget, där ett negativt mellanled bara
   // är ett tal. Stängs därför av tyst-men-med-varning, samma "rätar ut och
   // varnar"-princip som övriga fält här.
-  const allowNegative = direction === 'word' ? false : input.allowNegative;
-  if (direction === 'word' && input.allowNegative) {
+  const hasWord = directions.includes('word');
+  const allowNegative = hasWord ? false : input.allowNegative;
+  if (hasWord && input.allowNegative) {
     warnings.push(
       'Negativa tal stängdes av för textuppgifter — ett negativt antal går inte att skriva en begriplig textuppgift om.',
     );
@@ -307,7 +312,7 @@ export function validateEquationConfig(input: EquationGeneratorConfig): Equation
     operations,
     operandRange,
     allowNegative,
-    direction,
+    directions,
     count,
   };
 
@@ -346,9 +351,8 @@ export function validateMeasurementConfig(
   // Varje storhet behöver minst två kvarvarande enheter för att kunna bilda
   // ett enhetspar (se resolveUsableQuantities i core/measurement.ts) — annars
   // faller den storheten tillbaka till alla sina enheter. Varnar bara om det
-  // drabbar en storhet som faktiskt är i bruk (den valda, eller alla fyra i
-  // "blandat"-läge) — en oanvänd storhets tomma val påverkar aldrig bladet.
-  const relevantQuantities = input.quantity === 'mixed' ? MEASUREMENT_QUANTITIES : [input.quantity];
+  // drabbar en storhet som faktiskt är i bruk (någon av de valda) — en oanvänd storhets tomma val påverkar aldrig bladet.
+  const relevantQuantities = orderedSelection(input.quantities, MEASUREMENT_QUANTITIES);
   const units = {} as Record<MeasurementQuantity, string[]>;
   for (const quantity of MEASUREMENT_QUANTITIES) {
     const allowed = MEASUREMENT_UNITS[quantity];
