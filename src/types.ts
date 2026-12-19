@@ -286,7 +286,43 @@ export interface EquationProblem {
    * — se core/equations.ts för samma solvability-resonemang som
    * chooseMissingSlot i core/generate.ts. */
   unknownSlot: 'a' | 'b';
+  /**
+   * Samma uppgift formulerad som en kort svensk textuppgift i stället för
+   * symboler, t.ex. "Anna hade några kulor. Anna fick 5 till och hade sedan
+   * 12 kulor. Hur många kulor hade Anna från början?" — `question` är
+   * frågan utan svaret, `answerLine` en färdig "Svar: 7 kulor"-rad med rätt
+   * böjning. Beräknas ALLTID vid generering (oavsett
+   * EquationGeneratorConfig.direction) så att fältet aldrig är odefinierat
+   * — ignoreras helt i 'symbolic'-läge, se WORD_TEMPLATES i
+   * core/equations.ts.
+   */
+  word: { question: string; answerLine: string };
 }
+
+/**
+ * Hur en ekvationsuppgift presenteras. 'symbolic' — "x + 5 = 12", som idag.
+ * 'word' — samma underliggande uppgift som en kort textuppgift på svenska,
+ * se EquationProblem.word. Till skillnad från t.ex. FractionDirectionMode
+ * finns inget "blandat" läge: en sida med blandade radlängder (korta
+ * symboliska rader och långa, radbrutna textuppgifter) skulle kräva en
+ * radhöjd PER UPPGIFT i stället för en gemensam för hela sidan, vilket
+ * pdf/layout.ts:s computeGridLayout inte stödjer.
+ */
+export type EquationDirection = 'symbolic' | 'word';
+
+/**
+ * Textuppgifternas svårighetsgrad, se core/equations.ts. 'easy' — ett steg,
+ * en dold operand (nuvarande mallar, t.ex. "Anna hade några kulor...").
+ * 'medium' — två steg: en startmängd som inte nämns, följd av två kända
+ * förändringar och ett känt sluttal; eleven räknar baklänges i två steg.
+ * 'hard' — en summa delas mellan tre namngivna personer (en bråkdel av
+ * totalen + ett fast belopp + en obekant rest), svaret ska anges BÅDE i
+ * kronor och som bråkdel av totalen. Gäller bara i 'word'-läge — en
+ * tvåstegs- eller tre-personers-uppgift går inte att visa som en enda rad
+ * symboler, se validateEquationConfig som tvingar direction till 'word' när
+ * wordDifficulty inte är 'easy'.
+ */
+export type EquationWordDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface EquationGeneratorConfig {
   /** Vilka räknesätt som får förekomma — minst ett bör vara ikryssat, se
@@ -295,8 +331,14 @@ export interface EquationGeneratorConfig {
   /** Talområde för de kända talen (och för x:s värde). */
   operandRange: Range;
   /** Tillåt att x eller mellanledet blir negativt — annars byts a/b vid
-   * subtraktion, som OperationConfig.noNegative. */
+   * subtraktion, som OperationConfig.noNegative. Stängs av (med en varning,
+   * se validateEquationConfig) i 'word'-läge — en textuppgift om ett
+   * negativt antal kulor blir obegriplig. */
   allowNegative: boolean;
+  /** Symboler eller textuppgift, se EquationDirection. */
+  direction: EquationDirection;
+  /** Textuppgifternas svårighetsgrad, se EquationWordDifficulty. */
+  wordDifficulty: EquationWordDifficulty;
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma räknesätt, tal och obekant plats) så länge poolen räcker till. */

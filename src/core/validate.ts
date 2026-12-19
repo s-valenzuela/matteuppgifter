@@ -281,9 +281,37 @@ export function validateEquationConfig(input: EquationGeneratorConfig): Equation
     warnings.push('Talområdet justerades till positiva heltal (minst 1).');
   }
 
-  const config: EquationGeneratorConfig = { ...input, operations, operandRange, count };
+  // Nivåerna Medel/Svår (se EquationWordDifficulty i types.ts) är
+  // tvåstegs- respektive tre-personers-textuppgifter — går inte att visa
+  // som en enda rad symboler, så visningsläget tvingas till 'word'.
+  const direction = input.wordDifficulty !== 'easy' ? 'word' : input.direction;
+  if (input.wordDifficulty !== 'easy' && input.direction !== 'word') {
+    warnings.push(
+      'Svårighetsgraderna Medel och Svår fungerar bara som textuppgifter — visningsläget byttes automatiskt till Textuppgift.',
+    );
+  }
 
-  if (input.avoidDuplicates && count > 0) {
+  // Ett negativt antal kulor/äpplen/... är obegripligt i en textuppgift —
+  // till skillnad från det symboliska läget, där ett negativt mellanled bara
+  // är ett tal. Stängs därför av tyst-men-med-varning, samma "rätar ut och
+  // varnar"-princip som övriga fält här.
+  const allowNegative = direction === 'word' ? false : input.allowNegative;
+  if (direction === 'word' && input.allowNegative) {
+    warnings.push(
+      'Negativa tal stängdes av för textuppgifter — ett negativt antal går inte att skriva en begriplig textuppgift om.',
+    );
+  }
+
+  const config: EquationGeneratorConfig = {
+    ...input,
+    operations,
+    operandRange,
+    allowNegative,
+    direction,
+    count,
+  };
+
+  if (input.avoidDuplicates && count > 0 && config.wordDifficulty === 'easy') {
     const poolSize = equationPoolSize(config);
     if (poolSize < count) {
       warnings.push(

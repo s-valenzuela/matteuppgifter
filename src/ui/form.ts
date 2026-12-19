@@ -7,6 +7,7 @@ import type {
   ClockStep,
   DecimalOperation,
   DocumentLayout,
+  EquationDirection,
   FractionDirectionMode,
   FractionShapeMode,
   GeometryMeasureMode,
@@ -24,6 +25,11 @@ const OPERATION_LABELS: Record<Operation, string> = {
   sub: 'Subtraktion (−)',
   mul: 'Multiplikation (×)',
   div: 'Division (÷)',
+};
+
+const EQUATION_DIRECTION_LABELS: Record<EquationDirection, string> = {
+  symbolic: 'Symboler (x + 5 = 12)',
+  word: 'Textuppgift',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -210,7 +216,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   );
   const equationMinEl = q<HTMLInputElement>(container, '#equation-min');
   const equationMaxEl = q<HTMLInputElement>(container, '#equation-max');
+  const equationAllowNegativeField = q<HTMLElement>(container, '#equation-allowNegative-field');
   const equationAllowNegativeEl = q<HTMLInputElement>(container, '#equation-allowNegative');
+  const equationDirectionEl = q<HTMLSelectElement>(container, '#equation-direction');
 
   const measurementQuantityEl = q<HTMLSelectElement>(container, '#measurement-quantity');
   const measurementMinEl = q<HTMLInputElement>(container, '#measurement-min');
@@ -400,6 +408,12 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     equationMinEl.value = String(state.equation.operandRange.min);
     equationMaxEl.value = String(state.equation.operandRange.max);
     equationAllowNegativeEl.checked = state.equation.allowNegative;
+    // "Tillåt negativa tal" är meningslöst i textuppgiftsläget (se
+    // validateEquationConfig, som ändå stänger av det med en varning) —
+    // samma "göm det som ändå ignoreras"-princip som
+    // fractionShapeField/measurementUnitFields ovan.
+    equationAllowNegativeField.hidden = state.equation.direction === 'word';
+    equationDirectionEl.value = state.equation.direction;
 
     measurementQuantityEl.value = state.measurement.quantity;
     measurementMinEl.value = String(state.measurement.valueRange.min);
@@ -746,6 +760,17 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     state.equation.allowNegative = equationAllowNegativeEl.checked;
     emitChange();
   });
+  equationDirectionEl.addEventListener('change', () => {
+    updateInstructionsIfDefault(() => {
+      state.equation.direction = equationDirectionEl.value as EquationDirection;
+    });
+    // refreshFromState (inte bara emitChange) eftersom "Tillåt negativa
+    // tal"-fältet visas/döljs beroende på den nya riktningen, och
+    // instruktionsfältet kan ha uppdaterats till ett nytt standardvärde, se
+    // updateInstructionsIfDefault.
+    refreshFromState();
+    emitChange();
+  });
 
   measurementQuantityEl.addEventListener('change', () => {
     state.measurement.quantity = measurementQuantityEl.value as MeasurementQuantityMode;
@@ -1019,6 +1044,12 @@ function renderTemplate(): string {
       `<label><input type="checkbox" id="equation-op-${key}" /> ${OPERATION_LABELS[key]}</label>`,
   ).join('');
 
+  const equationDirectionOptions = (
+    Object.entries(EQUATION_DIRECTION_LABELS) as [EquationDirection, string][]
+  )
+    .map(([value, label]) => `<option value="${value}">${label}</option>`)
+    .join('');
+
   const measurementQuantityOptions = (
     Object.entries(MEASUREMENT_QUANTITY_LABELS) as [MeasurementQuantityMode, string][]
   )
@@ -1188,7 +1219,14 @@ function renderTemplate(): string {
         <label>Tal från <input type="number" id="equation-min" min="1" step="1" /></label>
         <label>Till <input type="number" id="equation-max" min="1" step="1" /></label>
       </div>
-      <label><input type="checkbox" id="equation-allowNegative" /> Tillåt negativa tal</label>
+      <div class="field-grid">
+        <label>Visa som
+          <select id="equation-direction">${equationDirectionOptions}</select>
+        </label>
+      </div>
+      <label id="equation-allowNegative-field">
+        <input type="checkbox" id="equation-allowNegative" /> Tillåt negativa tal
+      </label>
     </section>
 
     <section aria-labelledby="measurement-heading" id="measurement-section">

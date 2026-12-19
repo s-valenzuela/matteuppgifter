@@ -167,6 +167,28 @@ const ESTIMATED_CHARS_PER_PROBLEM_FRACTION_TEXT = 13;
 const ESTIMATED_CHARS_PER_PROBLEM_EQUATION = 28;
 
 /**
+ * Uppskattat antal tecken per rad för en textuppgift ("Anna hade några
+ * kulor...") — mycket högre än ESTIMATED_CHARS_PER_PROBLEM_EQUATION eftersom
+ * en textuppgift radbryts (se EQUATION_WORD_QUESTION_MAX_LINES) i stället
+ * för att krympas till en enda rad: en alltför smal kolumn skulle annars ge
+ * fler rader än det reserverade utrymmet rymmer. Styr bara
+ * standardkolumnantalet ("auto") — användaren kan fortfarande välja fler,
+ * smalare kolumner för hand.
+ */
+const ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD = 38;
+/**
+ * Samma uppskattning men för textuppgiftens medelsvåra nivå (tvåsteg) —
+ * längre frågetext än 'easy', se EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES.
+ */
+const ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_MEDIUM = 46;
+/**
+ * Samma uppskattning men för textuppgiftens svåra nivå (tre personer,
+ * bråkdel + fast belopp) — ännu längre frågetext, se
+ * EQUATION_WORD_HARD_QUESTION_MAX_LINES.
+ */
+const ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_HARD = 58;
+
+/**
  * Uppskattat antal tecken i den längsta rimliga enhetsbytesraden, t.ex.
  * "1234 dm = _______ km" — se ESTIMATED_CHARS_PER_PROBLEM för samma princip
  * i räknesättets vågräta läge.
@@ -219,7 +241,36 @@ export type DocumentLayoutMode =
   | 'geometry'
   | 'pattern'
   | 'equation'
+  | 'equationWord'
+  | 'equationWordMedium'
+  | 'equationWordHard'
   | 'measurement';
+
+/**
+ * Antal rader som reserveras för SJÄLVA FRÅGAN i en textuppgift (utöver
+ * detta tillkommer alltid en extra rad för "Svar: ..."), se
+ * computeEquationWordMetrics i render.ts — den krymper teckenstorleken tills
+ * frågan radbryts till högst så här många rader. Exporterad så att render.ts
+ * (som faktiskt radbryter texten) och den här filens radhöjdsberäkning
+ * nedan alltid reserverar exakt lika mycket utrymme, samma princip som
+ * fractionStackReachAboveMm.
+ */
+export const EQUATION_WORD_QUESTION_MAX_LINES = 3;
+/**
+ * Samma roll som EQUATION_WORD_QUESTION_MAX_LINES, men för den medelsvåra
+ * nivåns tvåstegsfråga (längre text — en startmängd, två förändringar och
+ * ett sluttal, se createMediumWordProblem i core/equations.ts).
+ */
+export const EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES = 5;
+/**
+ * Samma roll som EQUATION_WORD_QUESTION_MAX_LINES, men för den svåra
+ * nivåns fråga om tre personer som delar en summa (längst text av de tre
+ * nivåerna, se createHardWordProblem i core/equations.ts).
+ */
+export const EQUATION_WORD_HARD_QUESTION_MAX_LINES = 7;
+/** Extra luft under en textuppgifts block (fråga + svarsrad) innan nästa
+ * rads block börjar — samma roll som CLOCK_ROW_EXTRA_GAP_MM m.fl. */
+const EQUATION_WORD_ROW_EXTRA_GAP_MM = 6;
 
 export interface GridLayoutInput {
   problemCount: number;
@@ -360,7 +411,24 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                 fontSizeMm +
                 GEOMETRY_LABEL_DESCENDER_MM +
                 GEOMETRY_ROW_EXTRA_GAP_MM
-              : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
+              : layoutMode === 'equationWord'
+                ? // Fråga (upp till EQUATION_WORD_QUESTION_MAX_LINES rader)
+                  // + en extra rad för "Svar: ...", samma radavstånd
+                  // (VERTICAL_LINE_STEP_FACTOR) som räknesättets
+                  // uppställningsläge staplar sina rader med.
+                  (EQUATION_WORD_QUESTION_MAX_LINES + 1) * fontSizeMm * VERTICAL_LINE_STEP_FACTOR +
+                  EQUATION_WORD_ROW_EXTRA_GAP_MM
+                : layoutMode === 'equationWordMedium'
+                  ? (EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES + 1) *
+                      fontSizeMm *
+                      VERTICAL_LINE_STEP_FACTOR +
+                    EQUATION_WORD_ROW_EXTRA_GAP_MM
+                  : layoutMode === 'equationWordHard'
+                    ? (EQUATION_WORD_HARD_QUESTION_MAX_LINES + 1) *
+                        fontSizeMm *
+                        VERTICAL_LINE_STEP_FACTOR +
+                      EQUATION_WORD_ROW_EXTRA_GAP_MM
+                    : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
 
   const problemsPerPage = columns * rowsPerPage;
@@ -429,9 +497,15 @@ function resolveColumns(
           ? ESTIMATED_CHARS_PER_PROBLEM_FRACTION_TEXT
           : layoutMode === 'equation'
             ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION
-            : layoutMode === 'measurement'
-              ? ESTIMATED_CHARS_PER_PROBLEM_MEASUREMENT
-              : ESTIMATED_CHARS_PER_PROBLEM;
+            : layoutMode === 'equationWord'
+              ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD
+              : layoutMode === 'equationWordMedium'
+                ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_MEDIUM
+                : layoutMode === 'equationWordHard'
+                  ? ESTIMATED_CHARS_PER_PROBLEM_EQUATION_WORD_HARD
+                  : layoutMode === 'measurement'
+                    ? ESTIMATED_CHARS_PER_PROBLEM_MEASUREMENT
+                    : ESTIMATED_CHARS_PER_PROBLEM;
     const estimatedCellWidthMm =
       fontSizeMm * AVG_CHAR_WIDTH_FACTOR * estimatedChars + COLUMN_GUTTER_MM;
     return Math.max(1, Math.floor(availableWidthMm / estimatedCellWidthMm));

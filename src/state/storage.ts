@@ -57,7 +57,11 @@ function normalizeState(state: AppState): AppState {
     fraction: state.fraction ?? fallback.fraction,
     geometry: state.geometry ?? fallback.geometry,
     pattern: state.pattern ?? fallback.pattern,
-    equation: state.equation ?? fallback.equation,
+    // equation.direction tillkom efter att ekvationsbladet redan fanns, så
+    // ett sparat tillstånd kan ha hela `equation` men sakna just `direction`
+    // — samma "fyll på det som saknas"-behov ett steg djupare som
+    // measurement.units nedan.
+    equation: state.equation ? { ...fallback.equation, ...state.equation } : fallback.equation,
     // measurement.units tillkom efter att enhetsbytesbladet redan fanns, så
     // ett sparat tillstånd kan ha hela `measurement` men sakna just `units`
     // (till skillnad från clock/fraction/... ovan, som helt saknas hos ett

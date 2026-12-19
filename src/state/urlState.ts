@@ -7,6 +7,8 @@ import type {
   ClockStep,
   DecimalOperation,
   DocumentLayout,
+  EquationDirection,
+  EquationWordDifficulty,
   FractionDirectionMode,
   FractionShapeMode,
   GeometryMeasureMode,
@@ -41,6 +43,8 @@ const CLOCK_DIRECTIONS: readonly ClockDirectionMode[] = [
   'digitalDraw',
   'mixed',
 ];
+const EQUATION_DIRECTIONS: readonly EquationDirection[] = ['symbolic', 'word'];
+const EQUATION_WORD_DIFFICULTIES: readonly EquationWordDifficulty[] = ['easy', 'medium', 'hard'];
 const GEOMETRY_SHAPES: readonly GeometryShapeMode[] = ['rectangle', 'triangle', 'circle', 'mixed'];
 const GEOMETRY_MEASURES: readonly GeometryMeasureMode[] = ['area', 'perimeter', 'mixed'];
 const FRACTION_SHAPES: readonly FractionShapeMode[] = ['circle', 'bar', 'mixed'];
@@ -145,6 +149,8 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('emin', String(state.equation.operandRange.min));
   params.set('emax', String(state.equation.operandRange.max));
   params.set('eneg', boolStr(state.equation.allowNegative));
+  params.set('edir', state.equation.direction);
+  params.set('ewd', state.equation.wordDifficulty);
   params.set('en', String(state.equation.count));
   params.set('edup', boolStr(state.equation.avoidDuplicates));
   params.set('eseed', String(state.equation.seed));
@@ -271,6 +277,14 @@ export function decodeState(search: string): AppState | null {
     max: intOr(params.get('emax'), fallback.equation.operandRange.max),
   };
   state.equation.allowNegative = boolOr(params.get('eneg'), fallback.equation.allowNegative);
+  state.equation.direction = decodeEquationDirection(
+    params.get('edir'),
+    fallback.equation.direction,
+  );
+  state.equation.wordDifficulty = decodeEquationWordDifficulty(
+    params.get('ewd'),
+    fallback.equation.wordDifficulty,
+  );
   state.equation.count = intOr(params.get('en'), fallback.equation.count);
   state.equation.avoidDuplicates = boolOr(params.get('edup'), fallback.equation.avoidDuplicates);
   state.equation.seed = intOr(params.get('eseed'), fallback.equation.seed);
@@ -350,6 +364,24 @@ function decodeClockSteps(raw: string | null, fallback: ClockStep[]): ClockStep[
     .split(',')
     .filter((part): part is ClockStep => (CLOCK_STEPS as readonly string[]).includes(part));
   return steps.length > 0 ? steps : fallback;
+}
+
+function decodeEquationDirection(
+  raw: string | null,
+  fallback: EquationDirection,
+): EquationDirection {
+  return raw !== null && (EQUATION_DIRECTIONS as readonly string[]).includes(raw)
+    ? (raw as EquationDirection)
+    : fallback;
+}
+
+function decodeEquationWordDifficulty(
+  raw: string | null,
+  fallback: EquationWordDifficulty,
+): EquationWordDifficulty {
+  return raw !== null && (EQUATION_WORD_DIFFICULTIES as readonly string[]).includes(raw)
+    ? (raw as EquationWordDifficulty)
+    : fallback;
 }
 
 function decodeClockDirection(

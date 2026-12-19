@@ -1,4 +1,11 @@
-import type { EquationGeneratorConfig, EquationProblem, Operation, Range } from '../types';
+import { FRACTION_DENOMINATORS } from './fractions';
+import type {
+  EquationGeneratorConfig,
+  EquationProblem,
+  EquationWordDifficulty,
+  Operation,
+  Range,
+} from '../types';
 import { mulberry32, pick, randomInt, type Rng } from './rng';
 
 /** Tak på omdragningsförsök innan generatorn ger upp och accepterar kandidaten den har. */
@@ -8,7 +15,9 @@ const ALL_OPERATIONS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
 
 export function generateEquationProblems(config: EquationGeneratorConfig): EquationProblem[] {
   const enabledOps = ALL_OPERATIONS.filter((op) => config.operations[op]);
-  if (enabledOps.length === 0 || config.count <= 0) {
+  // 'medium'/'hard' struntar helt i operations/operandRange/allowNegative
+  // (se createProblem) — bara 'easy' kräver minst ett ikryssat räknesätt.
+  if ((config.wordDifficulty === 'easy' && enabledOps.length === 0) || config.count <= 0) {
     return [];
   }
 
@@ -18,14 +27,26 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
 
   const problems: EquationProblem[] = [];
   for (let i = 0; i < config.count; i++) {
-    let problem = createProblem(enabledOps, range, config.allowNegative, rng);
+    let problem = createProblem(
+      enabledOps,
+      range,
+      config.allowNegative,
+      config.wordDifficulty,
+      rng,
+    );
 
     if (seen) {
       let attempt = 0;
       // Samma "fyll på med upprepningar i stället för att hänga"-princip som
       // core/geometry.ts och core/patterns.ts.
       while (seen.has(equationKey(problem)) && attempt < MAX_ATTEMPTS) {
-        problem = createProblem(enabledOps, range, config.allowNegative, rng);
+        problem = createProblem(
+          enabledOps,
+          range,
+          config.allowNegative,
+          config.wordDifficulty,
+          rng,
+        );
         attempt++;
       }
       seen.add(equationKey(problem));
@@ -37,12 +58,31 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
   return problems;
 }
 
+/**
+ * Bygger själva uppgiften. För wordDifficulty 'medium'/'hard' (se
+ * EquationWordDifficulty i types.ts) har textuppgiften en HELT ANNAN
+ * matematisk struktur än en enkel "op(a,b)=result"-ekvation (två steg,
+ * respektive en summa delad mellan tre personer) — då genereras uppgiftens
+ * tal oberoende av enabledOps/range/allowNegative (se
+ * createMediumWordProblem/createHardWordProblem), och op/a/b/result/
+ * unknownSlot sätts bara till representativa tal för dubblettkontrollen
+ * (equationKey) — de visas aldrig symboliskt, se validateEquationConfig som
+ * tvingar direction till 'word' när wordDifficulty inte är 'easy'.
+ */
 function createProblem(
   enabledOps: readonly Operation[],
   range: Range,
   allowNegative: boolean,
+  wordDifficulty: EquationWordDifficulty,
   rng: Rng,
 ): EquationProblem {
+  if (wordDifficulty === 'medium') {
+    return createMediumWordProblem(rng);
+  }
+  if (wordDifficulty === 'hard') {
+    return createHardWordProblem(rng);
+  }
+
   const op = pick(rng, enabledOps);
 
   if (op === 'div') {
@@ -54,7 +94,7 @@ function createProblem(
     const divisor = randomInt(rng, Math.max(1, range.min), Math.max(1, range.max));
     const quotient = randomInt(rng, range.min, range.max);
     const a = divisor * quotient;
-    return { op, a, b: divisor, result: quotient, unknownSlot: 'a' };
+    return withWord({ op, a, b: divisor, result: quotient, unknownSlot: 'a' }, rng);
   }
 
   if (op === 'mul') {
@@ -73,7 +113,7 @@ function createProblem(
     if (b !== 0) candidates.push('a');
     if (a !== 0) candidates.push('b');
     const unknownSlot = candidates.length > 0 ? pick(rng, candidates) : 'a';
-    return { op, a, b, result: a * b, unknownSlot };
+    return withWord({ op, a, b, result: a * b, unknownSlot }, rng);
   }
 
   let a = randomInt(rng, range.min, range.max);
@@ -83,7 +123,7 @@ function createProblem(
   }
   const result = op === 'add' ? a + b : a - b;
   const unknownSlot = pick(rng, ['a', 'b'] as const);
-  return { op, a, b, result, unknownSlot };
+  return withWord({ op, a, b, result, unknownSlot }, rng);
 }
 
 /** Det tal eleven ska räkna ut, dvs. värdet på x. */
@@ -107,7 +147,9 @@ function normalizeOperandRange(range: Range): Range {
 /**
  * Grov uppskattning av hur många unika ekvationer de valda inställningarna
  * rymmer, för varningen i validateEquationConfig — samma roll som
- * geometryPoolSize/patternPoolSize.
+ * geometryPoolSize/patternPoolSize. Gäller bara wordDifficulty 'easy' —
+ * 'medium'/'hard' genererar sina egna tal oberoende av operandRange/
+ * operations, se createProblem.
  */
 export function equationPoolSize(config: EquationGeneratorConfig): number {
   const { min, max } = normalizeOperandRange(config.operandRange);
@@ -117,4 +159,593 @@ export function equationPoolSize(config: EquationGeneratorConfig): number {
   // operand som är obekant) — en grov men rimlig uppskattning för samtliga
   // fyra räknesätt.
   return Math.max(1, enabledOps.length) * size * size * 2;
+}
+
+// ---------------------------------------------------------------------------
+// Textuppgifter ("word"-läget) — se EquationProblem.word och
+// EquationDirection/EquationWordDifficulty i types.ts.
+// ---------------------------------------------------------------------------
+
+/** Namn som förekommer i textuppgifterna — inga pronomen (han/hon/hen)
+ * används någonstans i mallarna nedan (namnet upprepas i stället), så listan
+ * kan vara fritt sammansatt utan att behöva hålla reda på genus. */
+const WORD_PROBLEM_NAMES: readonly string[] = [
+  'Alex',
+  'Mira',
+  'Leo',
+  'Sara',
+  'Noah',
+  'Elsa',
+  'Omar',
+  'Lily',
+  'Nils',
+  'Ayla',
+];
+
+/** T.ex. "1 kula" / "5 kulor" — den vanliga svenska böjningsregeln (singular
+ * vid exakt 1, annars plural). En del substantiv (t.ex. "barn", "russin",
+ * "paket") har samma form i singular och plural — fungerar ändå, sätt bara
+ * samma ord på båda. */
+function countNoun(n: number, singular: string, plural: string): string {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
+/** Plockar `count` INBÖRDES OLIKA element ur `values` (utan återläggning) —
+ * till skillnad från rng.ts:s pick, som kan ge samma element flera gånger.
+ * Används för att ge tre olika namn åt den svåra nivåns tre personer. */
+function pickDistinct<T>(rng: Rng, values: readonly T[], count: number): T[] {
+  const pool = [...values];
+  const result: T[] = [];
+  for (let i = 0; i < count && pool.length > 0; i++) {
+    const index = randomInt(rng, 0, pool.length - 1);
+    result.push(pool[index]);
+    pool.splice(index, 1);
+  }
+  return result;
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/** Förkortar ett bråk till lägsta termer, t.ex. 70/210 → 1/3. */
+function reduceFraction(
+  numerator: number,
+  denominator: number,
+): { numerator: number; denominator: number } {
+  const divisor = gcd(numerator, denominator);
+  return { numerator: numerator / divisor, denominator: denominator / divisor };
+}
+
+interface WordTemplate {
+  /** Bygger själva frågan (utan svaret), med `name` och de KÄNDA talen
+   * insatta — funktionen vet själv vilken av a/b/result som är den obekanta
+   * (och alltså aldrig nämns som ett tal), se nyckeln i WORD_TEMPLATES. */
+  build: (name: string, a: number, b: number, result: number) => string;
+  /** Enhetens böjning, för att kunna bygga en korrekt böjd "Svar: ..."-rad
+   * till facit utan att behöva gissa vilket ord frågan råkade använda. */
+  unit: { singular: string; plural: string };
+}
+
+/**
+ * En uppsättning färdiga, handskrivna textuppgiftsmallar för den ENKLA
+ * nivån ('easy') — INTE en generell grammatikmotor. Nyckeln är
+ * "op:unknownSlot" (t.ex. "add:a" = "x + b = result", a är den obekanta).
+ * Division har bara "div:a" eftersom generatorn (se createProblem ovan)
+ * alltid gömmer dividenden för division. Minst två mallar per nyckel ger
+ * lite variation; fler kan läggas till här utan att röra resten av filen.
+ */
+const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
+  'add:a': [
+    {
+      unit: { singular: 'kula', plural: 'kulor' },
+      build: (name, _a, b, result) =>
+        `${name} hade några kulor. ${name} fick ${countNoun(b, 'kula', 'kulor')} till och hade sedan ${countNoun(result, 'kula', 'kulor')}. Hur många kulor hade ${name} från början?`,
+    },
+    {
+      unit: { singular: 'äpple', plural: 'äpplen' },
+      build: (_name, _a, b, result) =>
+        `I en korg låg det några äpplen. Någon lade dit ${countNoun(b, 'äpple', 'äpplen')} till, och sedan låg det ${countNoun(result, 'äpple', 'äpplen')} i korgen. Hur många äpplen låg det i korgen från början?`,
+    },
+  ],
+  'add:b': [
+    {
+      unit: { singular: 'kula', plural: 'kulor' },
+      build: (name, a, _b, result) =>
+        `${name} hade ${countNoun(a, 'kula', 'kulor')}. ${name} fick några till och hade sedan ${countNoun(result, 'kula', 'kulor')}. Hur många kulor fick ${name}?`,
+    },
+    {
+      unit: { singular: 'äpple', plural: 'äpplen' },
+      build: (_name, a, _b, result) =>
+        `I en korg låg det ${countNoun(a, 'äpple', 'äpplen')}. Någon lade dit några till, och sedan låg det ${countNoun(result, 'äpple', 'äpplen')} i korgen. Hur många äpplen lades dit?`,
+    },
+  ],
+  'sub:a': [
+    {
+      unit: { singular: 'klistermärke', plural: 'klistermärken' },
+      build: (name, _a, b, result) =>
+        `${name} hade några klistermärken. ${name} gav bort ${countNoun(b, 'klistermärke', 'klistermärken')} och hade ${countNoun(result, 'klistermärke', 'klistermärken')} kvar. Hur många klistermärken hade ${name} från början?`,
+    },
+    {
+      unit: { singular: 'fågel', plural: 'fåglar' },
+      build: (_name, _a, b, result) =>
+        `Det satt några fåglar på en gren. ${countNoun(b, 'fågel', 'fåglar')} flög sin väg, och då fanns det ${countNoun(result, 'fågel', 'fåglar')} kvar. Hur många fåglar satt på grenen från början?`,
+    },
+  ],
+  'sub:b': [
+    {
+      unit: { singular: 'klistermärke', plural: 'klistermärken' },
+      build: (name, a, _b, result) =>
+        `${name} hade ${countNoun(a, 'klistermärke', 'klistermärken')}. ${name} gav bort några och hade ${countNoun(result, 'klistermärke', 'klistermärken')} kvar. Hur många klistermärken gav ${name} bort?`,
+    },
+    {
+      unit: { singular: 'fågel', plural: 'fåglar' },
+      build: (_name, a, _b, result) =>
+        `Det satt ${countNoun(a, 'fågel', 'fåglar')} på en gren. Några flög sin väg, och då fanns det ${countNoun(result, 'fågel', 'fåglar')} kvar. Hur många fåglar flög sin väg?`,
+    },
+  ],
+  'mul:a': [
+    {
+      unit: { singular: 'påse', plural: 'påsar' },
+      build: (_name, _a, b, result) =>
+        `Det finns några påsar med ${countNoun(b, 'bulle', 'bullar')} i varje påse. Totalt finns det ${countNoun(result, 'bulle', 'bullar')}. Hur många påsar är det?`,
+    },
+    {
+      unit: { singular: 'paket', plural: 'paket' },
+      build: (name, _a, b, result) =>
+        `${name} köpte några paket med ${countNoun(b, 'penna', 'pennor')} i varje paket. Totalt fick ${name} ${countNoun(result, 'penna', 'pennor')}. Hur många paket köpte ${name}?`,
+    },
+  ],
+  'mul:b': [
+    {
+      unit: { singular: 'bulle', plural: 'bullar' },
+      build: (_name, a, _b, result) =>
+        `Det finns ${countNoun(a, 'påse', 'påsar')} med lika många bullar i varje påse. Totalt finns det ${countNoun(result, 'bulle', 'bullar')}. Hur många bullar är det i varje påse?`,
+    },
+    {
+      unit: { singular: 'penna', plural: 'pennor' },
+      build: (name, a, _b, result) =>
+        `${name} köpte ${countNoun(a, 'paket', 'paket')} med lika många pennor i varje paket. Totalt fick ${name} ${countNoun(result, 'penna', 'pennor')}. Hur många pennor var det i varje paket?`,
+    },
+  ],
+  'div:a': [
+    {
+      unit: { singular: 'bulle', plural: 'bullar' },
+      build: (_name, _a, b, result) =>
+        `Ett antal bullar delades lika mellan ${countNoun(b, 'barn', 'barn')}. Varje barn fick ${countNoun(result, 'bulle', 'bullar')}. Hur många bullar fanns det totalt?`,
+    },
+    {
+      unit: { singular: 'russin', plural: 'russin' },
+      build: (name, _a, b, result) =>
+        `${name} delade sina russin lika i ${countNoun(b, 'påse', 'påsar')}. Varje påse fick ${countNoun(result, 'russin', 'russin')}. Hur många russin hade ${name} totalt?`,
+    },
+  ],
+};
+
+/** Bifogar en slumpad (men deterministisk, via rng) textuppgiftsformulering
+ * till en redan beräknad tal-uppgift, se createProblem ovan. Endast för
+ * wordDifficulty 'easy' — 'medium'/'hard' har sina egna byggare nedan. */
+function withWord(base: Omit<EquationProblem, 'word'>, rng: Rng): EquationProblem {
+  const templates = WORD_TEMPLATES[`${base.op}:${base.unknownSlot}`];
+  const name = pick(rng, WORD_PROBLEM_NAMES);
+  const template = pick(rng, templates);
+  const question = template.build(name, base.a, base.b, base.result);
+  const answerValue = base.unknownSlot === 'a' ? base.a : base.b;
+  const answerLine = `Svar: ${countNoun(answerValue, template.unit.singular, template.unit.plural)}`;
+  return { ...base, word: { question, answerLine } };
+}
+
+/**
+ * Enheter som används i den medelsvåra nivåns tvåstegsuppgifter (se
+ * createMediumWordProblem) — ett litet urval räcker för variation, till
+ * skillnad från 'easy'-nivåns per-mall-enhet.
+ */
+const MEDIUM_UNITS: readonly { singular: string; plural: string }[] = [
+  { singular: 'krona', plural: 'kronor' },
+  { singular: 'poäng', plural: 'poäng' },
+  { singular: 'klistermärke', plural: 'klistermärken' },
+  { singular: 'russin', plural: 'russin' },
+];
+
+type StepOp = 'add' | 'sub';
+
+/** "fick 6 kronor till" / "gav bort 6 kronor" — frasen för ETT av de två
+ * stegen i en tvåstegsuppgift, se createMediumWordProblem. */
+function stepPhrase(
+  op: StepOp,
+  amount: number,
+  unit: { singular: string; plural: string },
+): string {
+  return op === 'add'
+    ? `fick ${countNoun(amount, unit.singular, unit.plural)} till`
+    : `gav bort ${countNoun(amount, unit.singular, unit.plural)}`;
+}
+
+/**
+ * Medelsvår textuppgift ('medium') — EN startmängd som INTE nämns, följd av
+ * TVÅ på varandra följande kända förändringar (vardera + eller -), och det
+ * KÄNDA sluttalet. Eleven måste räkna baklänges i två steg för att hitta
+ * starttalet — till skillnad från 'easy', som bara döljer en av två kända
+ * operander i en enda operation.
+ *
+ * Byggs FRAMÅT (start → delta1 → delta2 → slutresultat), aldrig baklänges,
+ * så att mellanresultat och sluttal garanterat blir icke-negativa utan någon
+ * omdragningslogik: ett '-'-steg drar som mest bort det belopp som redan
+ * finns vid det steget.
+ */
+function createMediumWordProblem(rng: Rng): EquationProblem {
+  const name = pick(rng, WORD_PROBLEM_NAMES);
+  const unit = pick(rng, MEDIUM_UNITS);
+  const start = randomInt(rng, 20, 150);
+
+  const op1 = pick(rng, ['add', 'sub'] as const);
+  const d1 = op1 === 'add' ? randomInt(rng, 5, 60) : randomInt(rng, 1, start);
+  const afterStep1 = op1 === 'add' ? start + d1 : start - d1;
+
+  const op2 = pick(rng, ['add', 'sub'] as const);
+  const d2 = op2 === 'add' ? randomInt(rng, 5, 60) : randomInt(rng, 1, afterStep1);
+  const final = op2 === 'add' ? afterStep1 + d2 : afterStep1 - d2;
+
+  const question =
+    `${name} hade ett antal ${unit.plural}. Sedan ${stepPhrase(op1, d1, unit)}, och därefter ${stepPhrase(op2, d2, unit)}. ` +
+    `Till slut hade ${name} ${countNoun(final, unit.singular, unit.plural)}. ` +
+    `Hur många ${unit.plural} hade ${name} från början?`;
+  const answerLine = `Svar: ${countNoun(start, unit.singular, unit.plural)}`;
+
+  return {
+    op: op2,
+    a: afterStep1,
+    b: d2,
+    result: final,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+/**
+ * Tak på omdragningsförsök för den svåra nivåns scenarier — se
+ * generateFractionPlusFixedScenario/generateTwoFractionsScenario/
+ * generateCascadingFractionsScenario. Ett giltigt scenario hittas praktiskt
+ * taget alltid på första eller andra försöket givet intervallen där, men en
+ * fast reservlösning (konkreta, kända giltiga tal) används om det mot
+ * förmodan ändå inte lyckas.
+ */
+const HARD_SCENARIO_ATTEMPTS = 50;
+
+/** minsta gemensamma multipel — används för att välja en totalsumma som
+ * garanterat går jämnt upp i BÅDA de inblandade bråkens nämnare. */
+function lcm(a: number, b: number): number {
+  return (a / gcd(a, b)) * b;
+}
+
+type HardScenarioKind = 'fractionPlusFixed' | 'twoFractions' | 'cascadingFractions';
+
+/**
+ * De tre sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
+ * createHardWordProblem) — alla delar en summa pengar mellan TRE namngivna
+ * personer och ber om den tredjes belopp, men skiljer sig i vilka ledtrådar
+ * eleven får:
+ *
+ * 'fractionPlusFixed' — en bråkdel av totalen + ett FAST kronbelopp (den
+ * ursprungliga varianten, närmast ett "verkligt" scenario med t.ex. en
+ * känd utgift).
+ *
+ * 'twoFractions' — ENDAST två bråkdelar av SAMMA totalsumma (ingen fast
+ * summa alls) — den variant årskurs 5–6 övar mest på: upprepad "hur
+ * mycket är bråkdel X av talet Y".
+ *
+ * 'cascadingFractions' — en bråkdel av totalen, därefter en ANNAN bråkdel
+ * av det som blir KVAR (inte av totalen) — samma "bråkdel av bråkdel"-steg
+ * som återkommer i många läromedel för mellanstadiet, och en tydlig nivå
+ * svårare än 'twoFractions' eftersom den andra bråkdelen inte räknas på
+ * hela summan.
+ */
+const HARD_SCENARIO_KINDS: readonly HardScenarioKind[] = [
+  'fractionPlusFixed',
+  'twoFractions',
+  'cascadingFractions',
+];
+
+interface FractionPlusFixedScenario {
+  total: number;
+  fractionNumerator: number;
+  fractionDenominator: number;
+  fractionPersonAmount: number;
+  fixedPersonAmount: number;
+  unknownPersonAmount: number;
+}
+
+/**
+ * Räknar fram en summa (i kr) som delas mellan tre personer: en person får
+ * en bråkdel av totalen, en person får ett fast belopp, och den tredje
+ * personens belopp (den obekanta) är resten. Allt byggs så att svaret
+ * GARANTERAT blir ett positivt heltal: totalen väljs som en multipel av
+ * bråkets nämnare (så att bråkdelen blir ett jämnt kronbelopp), och det
+ * fasta beloppet begränsas till vad som finns kvar efter bråkdelen.
+ */
+function generateFractionPlusFixedScenario(rng: Rng): FractionPlusFixedScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const denominator = pick(rng, FRACTION_DENOMINATORS);
+    const numerator = randomInt(rng, 1, denominator - 1);
+    const { numerator: fractionNumerator, denominator: fractionDenominator } = reduceFraction(
+      numerator,
+      denominator,
+    );
+
+    const multiplier = randomInt(rng, 10, 50);
+    const total = fractionDenominator * multiplier;
+    const fractionPersonAmount = (total * fractionNumerator) / fractionDenominator;
+    const remainingAfterFraction = total - fractionPersonAmount;
+    if (remainingAfterFraction < 10) continue;
+
+    const maxFixedSteps = Math.floor((remainingAfterFraction - 5) / 5);
+    if (maxFixedSteps < 1) continue;
+    const fixedPersonAmount = 5 * randomInt(rng, 1, maxFixedSteps);
+    const unknownPersonAmount = total - fractionPersonAmount - fixedPersonAmount;
+    if (unknownPersonAmount <= 0) continue;
+
+    return {
+      total,
+      fractionNumerator,
+      fractionDenominator,
+      fractionPersonAmount,
+      fixedPersonAmount,
+      unknownPersonAmount,
+    };
+  }
+
+  // Reservlösning om intervallen ovan mot förmodan inte skulle räcka till —
+  // samma "ge upp och acceptera"-princip som MAX_ATTEMPTS, fast med ett känt
+  // giltigt scenario (talen i exempeluppgiften) i stället för en halvfärdig
+  // kandidat.
+  return {
+    total: 210,
+    fractionNumerator: 1,
+    fractionDenominator: 6,
+    fractionPersonAmount: 35,
+    fixedPersonAmount: 105,
+    unknownPersonAmount: 70,
+  };
+}
+
+/**
+ * "Mia, Emma och Lisa har 210 kronor tillsammans. Mia har 1/6, Emma har
+ * 105 kronor. Hur mycket har Lisa?" — se generateFractionPlusFixedScenario
+ * för talen.
+ */
+function buildFractionPlusFixedHardWord(rng: Rng): EquationProblem {
+  const scenario = generateFractionPlusFixedScenario(rng);
+  const [nameA, nameB, nameC] = pickDistinct(rng, WORD_PROBLEM_NAMES, 3);
+
+  const question =
+    `${nameA}, ${nameB} och ${nameC} har ${countNoun(scenario.total, 'krona', 'kronor')} tillsammans. ` +
+    `${nameA} har ${scenario.fractionNumerator}/${scenario.fractionDenominator} av pengarna, och ${nameB} har ` +
+    `${countNoun(scenario.fixedPersonAmount, 'krona', 'kronor')}. Hur mycket har ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${scenario.total} kronorna ${nameC} har).`;
+
+  const answerFraction = reduceFraction(scenario.unknownPersonAmount, scenario.total);
+  const answerLine =
+    `Svar: ${countNoun(scenario.unknownPersonAmount, 'krona', 'kronor')} ` +
+    `(${answerFraction.numerator}/${answerFraction.denominator} av pengarna)`;
+
+  return {
+    op: 'sub',
+    a: scenario.total,
+    b: scenario.fractionPersonAmount + scenario.fixedPersonAmount,
+    result: scenario.unknownPersonAmount,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+interface Fraction {
+  numerator: number;
+  denominator: number;
+}
+
+interface TwoFractionsScenario {
+  total: number;
+  fractionA: Fraction;
+  fractionB: Fraction;
+  amountA: number;
+  amountB: number;
+  amountC: number;
+}
+
+/**
+ * Räknar fram en summa som delas mellan tre personer där TVÅ av dem har en
+ * egen, oberoende bråkdel av SAMMA totalsumma (ingen fast summa alls) — den
+ * tredjes belopp (den obekanta) är det som blir kvar. Totalen väljs som en
+ * multipel av minsta gemensamma nämnaren för de två bråken, så att BÅDA
+ * bråkdelarna blir jämna kronbelopp.
+ */
+function generateTwoFractionsScenario(rng: Rng): TwoFractionsScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const denominatorA = pick(rng, FRACTION_DENOMINATORS);
+    const denominatorB = pick(rng, FRACTION_DENOMINATORS);
+    const fractionA = reduceFraction(randomInt(rng, 1, denominatorA - 1), denominatorA);
+    const fractionB = reduceFraction(randomInt(rng, 1, denominatorB - 1), denominatorB);
+
+    const commonDenominator = lcm(fractionA.denominator, fractionB.denominator);
+    const sumNumerator =
+      fractionA.numerator * (commonDenominator / fractionA.denominator) +
+      fractionB.numerator * (commonDenominator / fractionB.denominator);
+    // Summan av de två bråken måste vara mindre än 1 — annars blir den
+    // tredje personens andel 0 eller negativ.
+    if (sumNumerator >= commonDenominator) continue;
+
+    const multiplier = randomInt(rng, 2, Math.max(2, Math.floor(600 / commonDenominator)));
+    const total = commonDenominator * multiplier;
+    const amountA = (total * fractionA.numerator) / fractionA.denominator;
+    const amountB = (total * fractionB.numerator) / fractionB.denominator;
+    const amountC = total - amountA - amountB;
+    if (amountA <= 0 || amountB <= 0 || amountC <= 0) continue;
+
+    return { total, fractionA, fractionB, amountA, amountB, amountC };
+  }
+
+  return {
+    total: 240,
+    fractionA: { numerator: 1, denominator: 4 },
+    fractionB: { numerator: 1, denominator: 3 },
+    amountA: 60,
+    amountB: 80,
+    amountC: 100,
+  };
+}
+
+const TWO_FRACTIONS_TEMPLATES: readonly ((
+  names: readonly [string, string, string],
+  total: number,
+  fractionA: Fraction,
+  fractionB: Fraction,
+) => string)[] = [
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} delar ${countNoun(total, 'krona', 'kronor')} mellan sig. ${nameA} får ` +
+    `${fractionA.numerator}/${fractionA.denominator} av pengarna och ${nameB} får ` +
+    `${fractionB.numerator}/${fractionB.denominator} av pengarna. Hur mycket får ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} ska dela på ${countNoun(total, 'krona', 'kronor')}. ${nameA} ska ha ` +
+    `${fractionA.numerator}/${fractionA.denominator} av summan och ${nameB} ska ha ` +
+    `${fractionB.numerator}/${fractionB.denominator} av summan. Hur mycket blir kvar till ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+];
+
+/**
+ * "Alex, Bea och Cara delar 240 kronor mellan sig. Alex får 1/4 av
+ * pengarna och Bea får 1/3 av pengarna. Hur mycket får Cara?" — den enda
+ * ledtråden är två bråkdelar av totalen, ingen fast summa, se
+ * generateTwoFractionsScenario.
+ */
+function buildTwoFractionsHardWord(rng: Rng): EquationProblem {
+  const scenario = generateTwoFractionsScenario(rng);
+  const names = pickDistinct(rng, WORD_PROBLEM_NAMES, 3) as [string, string, string];
+  const template = pick(rng, TWO_FRACTIONS_TEMPLATES);
+  const question = template(names, scenario.total, scenario.fractionA, scenario.fractionB);
+
+  const answerFraction = reduceFraction(scenario.amountC, scenario.total);
+  const answerLine =
+    `Svar: ${countNoun(scenario.amountC, 'krona', 'kronor')} ` +
+    `(${answerFraction.numerator}/${answerFraction.denominator} av pengarna)`;
+
+  return {
+    op: 'sub',
+    a: scenario.total,
+    b: scenario.amountA + scenario.amountB,
+    result: scenario.amountC,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+interface CascadingFractionsScenario {
+  total: number;
+  fractionA: Fraction;
+  fractionB: Fraction;
+  amountA: number;
+  remainderAfterA: number;
+  amountB: number;
+  amountC: number;
+}
+
+/**
+ * Räknar fram en summa där en person FÖRST tar en bråkdel av HELA totalen,
+ * och en andra person sedan tar en bråkdel av det som blir KVAR (inte av
+ * totalen) — den tredjes belopp (den obekanta) är vad som återstår. Totalen
+ * väljs som fractionA.denominator × fractionB.denominator × en multipel,
+ * vilket garanterar att BÅDA stegen landar på jämna kronbelopp (se
+ * uträkningen i kommentaren vid returen).
+ */
+function generateCascadingFractionsScenario(rng: Rng): CascadingFractionsScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const denominatorA = pick(rng, FRACTION_DENOMINATORS);
+    const denominatorB = pick(rng, FRACTION_DENOMINATORS);
+    const fractionA = reduceFraction(randomInt(rng, 1, denominatorA - 1), denominatorA);
+    const fractionB = reduceFraction(randomInt(rng, 1, denominatorB - 1), denominatorB);
+
+    // total = d1 × d2 × m (med d1/d2 de FÖRKORTADE nämnarna) garanterar att
+    // amountA, remainderAfterA och amountB alla blir heltal — se
+    // uträkningen: amountA = d2·m·n1, remainderAfterA = d2·m·(d1-n1)
+    // (delbart med d2), amountB = m·(d1-n1)·n2, amountC = m·(d1-n1)·(d2-n2).
+    const denominatorProduct = fractionA.denominator * fractionB.denominator;
+    const multiplier = randomInt(rng, 2, Math.max(2, Math.floor(600 / denominatorProduct)));
+    const total = denominatorProduct * multiplier;
+
+    const amountA = (total * fractionA.numerator) / fractionA.denominator;
+    const remainderAfterA = total - amountA;
+    const amountB = (remainderAfterA * fractionB.numerator) / fractionB.denominator;
+    const amountC = remainderAfterA - amountB;
+    if (amountA <= 0 || amountB <= 0 || amountC <= 0) continue;
+
+    return { total, fractionA, fractionB, amountA, remainderAfterA, amountB, amountC };
+  }
+
+  return {
+    total: 360,
+    fractionA: { numerator: 1, denominator: 3 },
+    amountA: 120,
+    remainderAfterA: 240,
+    fractionB: { numerator: 1, denominator: 4 },
+    amountB: 60,
+    amountC: 180,
+  };
+}
+
+const CASCADING_FRACTIONS_TEMPLATES: readonly ((
+  names: readonly [string, string, string],
+  total: number,
+  fractionA: Fraction,
+  fractionB: Fraction,
+) => string)[] = [
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} delar ${countNoun(total, 'krona', 'kronor')}. Först får ${nameA} ` +
+    `${fractionA.numerator}/${fractionA.denominator} av pengarna. Av det som blir kvar får ${nameB} ` +
+    `${fractionB.numerator}/${fractionB.denominator}. Hur mycket får ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+  ([nameA, nameB, nameC], total, fractionA, fractionB) =>
+    `${nameA}, ${nameB} och ${nameC} ska dela på ${countNoun(total, 'krona', 'kronor')}. ${nameA} tar ` +
+    `${fractionA.numerator}/${fractionA.denominator} av pengarna. Av resten tar ${nameB} ` +
+    `${fractionB.numerator}/${fractionB.denominator}. Hur mycket återstår till ${nameC}? ` +
+    `Svara både i kronor och i bråkform (hur stor del av de ${total} kronorna ${nameC} har).`,
+];
+
+/**
+ * "Alex, Bea och Cara delar 360 kronor. Först får Alex 1/3 av pengarna. Av
+ * det som blir kvar får Bea 1/4. Hur mycket får Cara?" — den andra
+ * bråkdelen räknas på RESTEN, inte på totalen, se
+ * generateCascadingFractionsScenario.
+ */
+function buildCascadingFractionsHardWord(rng: Rng): EquationProblem {
+  const scenario = generateCascadingFractionsScenario(rng);
+  const names = pickDistinct(rng, WORD_PROBLEM_NAMES, 3) as [string, string, string];
+  const template = pick(rng, CASCADING_FRACTIONS_TEMPLATES);
+  const question = template(names, scenario.total, scenario.fractionA, scenario.fractionB);
+
+  const answerFraction = reduceFraction(scenario.amountC, scenario.total);
+  const answerLine =
+    `Svar: ${countNoun(scenario.amountC, 'krona', 'kronor')} ` +
+    `(${answerFraction.numerator}/${answerFraction.denominator} av pengarna)`;
+
+  return {
+    op: 'sub',
+    a: scenario.remainderAfterA,
+    b: scenario.amountB,
+    result: scenario.amountC,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+/**
+ * Svår textuppgift ('hard') — en summa pengar delas mellan TRE namngivna
+ * personer, där den tredjes belopp (den obekanta) ska räknas ut och anges
+ * BÅDE i kronor och som bråkdel av totalen. Vilket av de tre scenarierna
+ * (se HardScenarioKind) som används slumpas fram för variation.
+ */
+function createHardWordProblem(rng: Rng): EquationProblem {
+  const kind = pick(rng, HARD_SCENARIO_KINDS);
+  if (kind === 'twoFractions') return buildTwoFractionsHardWord(rng);
+  if (kind === 'cascadingFractions') return buildCascadingFractionsHardWord(rng);
+  return buildFractionPlusFixedHardWord(rng);
 }
