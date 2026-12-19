@@ -8,7 +8,6 @@ import type {
   DecimalOperation,
   DocumentLayout,
   EquationDirection,
-  EquationWordDifficulty,
   FractionDirectionMode,
   FractionShapeMode,
   GeometryMeasureMode,
@@ -18,8 +17,8 @@ import type {
   Operation,
   SheetType,
 } from '../types';
-import { LEVEL_PRESETS } from './presets';
-import { computeDefaultInstructions, type AppState } from './state';
+import { applyLevel, detectLevel, LEVEL_LABELS, LEVELS, levelHint } from './levels';
+import { computeDefaultInstructions, SHEET_TYPE_LABELS, type AppState } from './state';
 
 const OPERATION_LABELS: Record<Operation, string> = {
   add: 'Addition (+)',
@@ -33,10 +32,27 @@ const EQUATION_DIRECTION_LABELS: Record<EquationDirection, string> = {
   word: 'Textuppgift',
 };
 
-const EQUATION_WORD_DIFFICULTY_LABELS: Record<EquationWordDifficulty, string> = {
-  easy: 'Lätt',
-  medium: 'Medel',
-  hard: 'Svår',
+const OPERATION_SYMBOLS: Record<Operation, string> = {
+  add: '+',
+  sub: '−',
+  mul: '×',
+  div: '÷',
+};
+
+const SHEET_TYPES = Object.keys(SHEET_TYPE_LABELS) as SheetType[];
+
+const BETA_SHEET_TYPES: readonly SheetType[] = ['pattern', 'equation', 'measurement', 'decimal'];
+
+/** Rubriken på bladtypens egna extraval under "Fler inställningar". */
+const MORE_TYPE_LABELS: Record<SheetType, string> = {
+  arithmetic: 'Fler val för räkna',
+  clock: 'Fler val för klockan',
+  fraction: 'Fler val för bråk',
+  geometry: 'Fler val för geometri',
+  pattern: 'Fler val för talmönster',
+  equation: 'Fler val för ekvationer',
+  measurement: 'Fler val för mätning',
+  decimal: 'Fler val för decimaltal',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -146,11 +162,15 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   let state = initialState;
   const listeners: Array<(state: AppState) => void> = [];
 
-  const sheetTypeRadios = Array.from(
-    q<HTMLDivElement>(container, '#sheet-type-toggle').querySelectorAll<HTMLInputElement>(
-      'input[type=radio]',
-    ),
+  const sheetTypeEl = q<HTMLSelectElement>(container, '#sheet-type');
+  const levelButtons = new Map(
+    LEVELS.map((level) => [level, q<HTMLButtonElement>(container, `#level-${level}`)]),
   );
+  const levelHintEl = q<HTMLElement>(container, '#level-hint');
+  const basicSections = new Map(
+    SHEET_TYPES.map((type) => [type, q<HTMLElement>(container, `#basic-${type}`)]),
+  );
+  const moreTypeSummary = q<HTMLElement>(container, '#more-type-summary');
 
   const operationsSection = q<HTMLElement>(container, '#operations-section');
   const layoutField = q<HTMLElement>(container, '#layout-field');
@@ -165,11 +185,16 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const measurementSection = q<HTMLElement>(container, '#measurement-section');
   const decimalSection = q<HTMLElement>(container, '#decimal-section');
 
+  const basicOpButtons = new Map(
+    OPERATION_KEYS.map((key) => [key, q<HTMLButtonElement>(container, `#basic-op-${key}`)]),
+  );
+  const tenCrossingField = q<HTMLElement>(container, '#tenCrossing-field');
+  const tenCrossingEl = q<HTMLInputElement>(container, '#avoidTenCrossing');
   const operationEls = new Map(
     OPERATION_KEYS.map((key) => [
       key,
       {
-        enabled: q<HTMLInputElement>(container, `#op-${key}-enabled`),
+        card: q<HTMLElement>(container, `#op-${key}-card`),
         min: q<HTMLInputElement>(container, `#op-${key}-min`),
         max: q<HTMLInputElement>(container, `#op-${key}-max`),
         resultMin: q<HTMLInputElement>(container, `#op-${key}-resultMin`),
@@ -178,9 +203,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     ]),
   );
 
-  const addAvoidTenCrossing = q<HTMLInputElement>(container, '#op-add-avoidTenCrossing');
   const subNoNegative = q<HTMLInputElement>(container, '#op-sub-noNegative');
-  const subAvoidTenCrossing = q<HTMLInputElement>(container, '#op-sub-avoidTenCrossing');
   const mulTables = q<HTMLInputElement>(container, '#op-mul-tables');
   const divAllowRemainder = q<HTMLInputElement>(container, '#op-div-allowRemainder');
 
@@ -227,7 +250,6 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const equationAllowNegativeEl = q<HTMLInputElement>(container, '#equation-allowNegative');
   const equationDirectionField = q<HTMLElement>(container, '#equation-direction-field');
   const equationDirectionEl = q<HTMLSelectElement>(container, '#equation-direction');
-  const equationWordDifficultyEl = q<HTMLSelectElement>(container, '#equation-wordDifficulty');
 
   const measurementQuantityEl = q<HTMLSelectElement>(container, '#measurement-quantity');
   const measurementMinEl = q<HTMLInputElement>(container, '#measurement-min');
@@ -266,6 +288,8 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const decimalMaxEl = q<HTMLInputElement>(container, '#decimal-max');
 
   const countEl = q<HTMLInputElement>(container, '#count');
+  const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
+  const countIncEl = q<HTMLButtonElement>(container, '#count-inc');
   const avoidDuplicatesEl = q<HTMLInputElement>(container, '#avoidDuplicates');
   const shuffleEl = q<HTMLInputElement>(container, '#shuffle');
   const missingNumberEl = q<HTMLInputElement>(container, '#missingNumber');
@@ -341,9 +365,18 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   }
 
   function refreshFromState(): void {
-    for (const radio of sheetTypeRadios) {
-      radio.checked = radio.value === state.sheetType;
+    sheetTypeEl.value = state.sheetType;
+    for (const [type, el] of basicSections) {
+      el.hidden = type !== state.sheetType;
     }
+    moreTypeSummary.textContent = MORE_TYPE_LABELS[state.sheetType];
+    const level = detectLevel(state);
+    for (const [key, button] of levelButtons) {
+      button.setAttribute('aria-checked', String(key === level));
+    }
+    levelHintEl.textContent = level
+      ? levelHint(state.sheetType, level)
+      : 'Egna inställningar – ändra dem under "Fler inställningar".';
     operationsSection.hidden = !isArithmetic();
     layoutField.hidden = !isArithmetic() && !isDecimal();
     // Mönsterblad tvingar alltid en enda kolumn (se resolveColumns i
@@ -364,15 +397,20 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       const cfg = state.generator.operations[key];
       const els = operationEls.get(key);
       if (!els) continue;
-      els.enabled.checked = cfg.enabled;
+      basicOpButtons.get(key)?.setAttribute('aria-pressed', String(cfg.enabled));
+      els.card.hidden = !cfg.enabled;
       els.min.value = String(cfg.operandRange.min);
       els.max.value = String(cfg.operandRange.max);
       els.resultMin.value = cfg.resultRange ? String(cfg.resultRange.min) : '';
       els.resultMax.value = cfg.resultRange ? String(cfg.resultRange.max) : '';
     }
-    addAvoidTenCrossing.checked = state.generator.operations.add.avoidTenCrossing ?? false;
-    subNoNegative.checked = state.generator.operations.sub.noNegative ?? false;
-    subAvoidTenCrossing.checked = state.generator.operations.sub.avoidTenCrossing ?? false;
+    const { add, sub } = state.generator.operations;
+    const addCrossing = add.enabled && (add.avoidTenCrossing ?? false);
+    const subCrossing = sub.enabled && (sub.avoidTenCrossing ?? false);
+    tenCrossingField.hidden = !add.enabled && !sub.enabled;
+    tenCrossingEl.checked = (addCrossing || !add.enabled) && (subCrossing || !sub.enabled);
+    tenCrossingEl.indeterminate = !tenCrossingEl.checked && (addCrossing || subCrossing);
+    subNoNegative.checked = sub.noNegative ?? false;
     mulTables.value = state.generator.operations.mul.tables?.join(',') ?? '';
     divAllowRemainder.checked = state.generator.operations.div.allowRemainder ?? false;
 
@@ -423,7 +461,6 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     // fractionShapeField/measurementUnitFields ovan.
     equationAllowNegativeField.hidden = state.equation.direction === 'word';
     equationDirectionEl.value = state.equation.direction;
-    equationWordDifficultyEl.value = state.equation.wordDifficulty;
     // Svårighetsgraderna Medel/Svår tvingar fram textuppgiftsläget (se
     // validateEquationConfig) — "Visa som" blir då ett dött val, så det göms,
     // samma "göm det som ändå ignoreras"-princip som allowNegative-fältet.
@@ -495,60 +532,75 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     }
   }
 
-  for (const radio of sheetTypeRadios) {
-    radio.addEventListener('change', () => {
-      if (radio.checked) {
-        updateInstructionsIfDefault(() => {
-          const previousType = state.sheetType;
-          state.sheetType = radio.value as SheetType;
-          // "Ruta" är ett naturligare standardval för bråk (en tydligt
-          // avgränsad plats att skriva täljare/nämnare i) än "Tomt streck",
-          // som är standard för räknesätt/klockan. Sätts bara vid en faktisk
-          // växling TILL bråk, inte varje gång formuläret laddas om, så att
-          // ett eget val av svarsstil inte skrivs över i onödan.
-          if (state.sheetType === 'fraction' && previousType !== 'fraction') {
-            state.document.answerStyle = 'box';
-          }
-          // Geometrisvar kan vara flersiffriga och till och med ha decimaler
-          // ("~28,3"), vilket inte får plats i bråkens lilla ruta — en linje
-          // ger eleven en rimlig yta att skriva på. Samma "sätts bara vid en
-          // faktisk växling"-princip som bråkets ruta ovan.
-          if (state.sheetType === 'geometry' && previousType !== 'geometry') {
-            state.document.answerStyle = 'line';
-          }
-          // Ekvationssvar kan vara flersiffriga och negativa ("-12"), vilket
-          // inte får plats i bråkens/räknesättens lilla ruta. Samma
-          // "sätts bara vid en faktisk växling"-princip som ovan.
-          if (state.sheetType === 'equation' && previousType !== 'equation') {
-            state.document.answerStyle = 'line';
-          }
-          // Enhetsbytessvar kan vara flersiffriga decimaler ("~1,7"), samma
-          // "sätts bara vid en faktisk växling"-princip som ovan.
-          if (state.sheetType === 'measurement' && previousType !== 'measurement') {
-            state.document.answerStyle = 'line';
-          }
-          // Decimaltalssvar kan vara flersiffriga ("1,75"), vilket inte får
-          // plats i bråkens/räknesättens lilla ruta. Samma "sätts bara vid en
-          // faktisk växling"-princip som ovan.
-          if (state.sheetType === 'decimal' && previousType !== 'decimal') {
-            state.document.answerStyle = 'line';
-          }
-        });
-        refreshFromState();
-        emitChange();
+  sheetTypeEl.addEventListener('change', () => {
+    updateInstructionsIfDefault(() => {
+      const previousType = state.sheetType;
+      state.sheetType = sheetTypeEl.value as SheetType;
+      // "Ruta" är ett naturligare standardval för bråk (en tydligt
+      // avgränsad plats att skriva täljare/nämnare i) än "Tomt streck",
+      // som är standard för räknesätt/klockan. Sätts bara vid en faktisk
+      // växling TILL bråk, inte varje gång formuläret laddas om, så att
+      // ett eget val av svarsstil inte skrivs över i onödan.
+      if (state.sheetType === 'fraction' && previousType !== 'fraction') {
+        state.document.answerStyle = 'box';
+      }
+      // Geometrisvar kan vara flersiffriga och till och med ha decimaler
+      // ("~28,3"), vilket inte får plats i bråkens lilla ruta — en linje
+      // ger eleven en rimlig yta att skriva på. Samma "sätts bara vid en
+      // faktisk växling"-princip som bråkets ruta ovan.
+      if (state.sheetType === 'geometry' && previousType !== 'geometry') {
+        state.document.answerStyle = 'line';
+      }
+      // Ekvationssvar kan vara flersiffriga och negativa ("-12"), vilket
+      // inte får plats i bråkens/räknesättens lilla ruta. Samma
+      // "sätts bara vid en faktisk växling"-princip som ovan.
+      if (state.sheetType === 'equation' && previousType !== 'equation') {
+        state.document.answerStyle = 'line';
+      }
+      // Enhetsbytessvar kan vara flersiffriga decimaler ("~1,7"), samma
+      // "sätts bara vid en faktisk växling"-princip som ovan.
+      if (state.sheetType === 'measurement' && previousType !== 'measurement') {
+        state.document.answerStyle = 'line';
+      }
+      // Decimaltalssvar kan vara flersiffriga ("1,75"), vilket inte får
+      // plats i bråkens/räknesättens lilla ruta. Samma "sätts bara vid en
+      // faktisk växling"-princip som ovan.
+      if (state.sheetType === 'decimal' && previousType !== 'decimal') {
+        state.document.answerStyle = 'line';
       }
     });
+    refreshFromState();
+    emitChange();
+  });
+
+  for (const [level, button] of levelButtons) {
+    button.addEventListener('click', () => {
+      updateInstructionsIfDefault(() => applyLevel(state, level));
+      refreshFromState();
+      emitChange();
+    });
   }
+
+  for (const [key, button] of basicOpButtons) {
+    button.addEventListener('click', () => {
+      const cfg = state.generator.operations[key];
+      cfg.enabled = !cfg.enabled;
+      refreshFromState();
+      emitChange();
+    });
+  }
+
+  tenCrossingEl.addEventListener('change', () => {
+    state.generator.operations.add.avoidTenCrossing = tenCrossingEl.checked;
+    state.generator.operations.sub.avoidTenCrossing = tenCrossingEl.checked;
+    emitChange();
+  });
 
   for (const key of OPERATION_KEYS) {
     const els = operationEls.get(key);
     if (!els) continue;
     const cfg = () => state.generator.operations[key];
 
-    els.enabled.addEventListener('change', () => {
-      cfg().enabled = els.enabled.checked;
-      emitChange();
-    });
     els.min.addEventListener('input', () => {
       const value = Number(els.min.value);
       if (Number.isFinite(value)) {
@@ -585,16 +637,8 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     els.resultMax.addEventListener('input', updateResultRange);
   }
 
-  addAvoidTenCrossing.addEventListener('change', () => {
-    state.generator.operations.add.avoidTenCrossing = addAvoidTenCrossing.checked;
-    emitChange();
-  });
   subNoNegative.addEventListener('change', () => {
     state.generator.operations.sub.noNegative = subNoNegative.checked;
-    emitChange();
-  });
-  subAvoidTenCrossing.addEventListener('change', () => {
-    state.generator.operations.sub.avoidTenCrossing = subAvoidTenCrossing.checked;
     emitChange();
   });
   mulTables.addEventListener('input', () => {
@@ -609,18 +653,6 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     state.generator.operations.div.allowRemainder = divAllowRemainder.checked;
     emitChange();
   });
-
-  for (const chip of q<HTMLDivElement>(container, '#level-chips').querySelectorAll('button')) {
-    chip.addEventListener('click', () => {
-      const min = Number(chip.dataset.min);
-      const max = Number(chip.dataset.max);
-      for (const key of OPERATION_KEYS) {
-        state.generator.operations[key].operandRange = { min, max };
-      }
-      refreshFromState();
-      emitChange();
-    });
-  }
 
   for (const [key, el] of clockStepEls) {
     el.addEventListener('change', () => {
@@ -785,22 +817,6 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     refreshFromState();
     emitChange();
   });
-  equationWordDifficultyEl.addEventListener('change', () => {
-    updateInstructionsIfDefault(() => {
-      state.equation.wordDifficulty = equationWordDifficultyEl.value as EquationWordDifficulty;
-      // Samma tvång som validateEquationConfig gör vid generering — spegla
-      // det direkt i formuläret så att "Visa som" inte visar ett val
-      // (symboler) som ändå skulle bytas ut under tiden.
-      if (state.equation.wordDifficulty !== 'easy') {
-        state.equation.direction = 'word';
-      }
-    });
-    // refreshFromState (inte bara emitChange) eftersom "Visa som"-fältet
-    // visas/döljs beroende på den nya svårighetsgraden, se updateInstructionsIfDefault.
-    refreshFromState();
-    emitChange();
-  });
-
   measurementQuantityEl.addEventListener('change', () => {
     state.measurement.quantity = measurementQuantityEl.value as MeasurementQuantityMode;
     // refreshFromState (inte bara emitChange) eftersom vilken/vilka storheters
@@ -871,6 +887,15 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       emitChange();
     }
   });
+  function stepCount(direction: 1 | -1): void {
+    const countable = activeCountable();
+    const step = countable.count >= 20 ? 5 : 1;
+    countable.count = Math.max(1, countable.count + direction * step);
+    refreshFromState();
+    emitChange();
+  }
+  countDecEl.addEventListener('click', () => stepCount(-1));
+  countIncEl.addEventListener('click', () => stepCount(1));
   avoidDuplicatesEl.addEventListener('change', () => {
     activeCountable().avoidDuplicates = avoidDuplicatesEl.checked;
     emitChange();
@@ -1003,13 +1028,8 @@ function q<T extends Element>(root: ParentNode, selector: string): T {
 
 function operationCardHtml(key: Operation, extraHtml: string): string {
   return `
-    <fieldset class="op-card">
-      <legend>
-        <label>
-          <input type="checkbox" id="op-${key}-enabled" />
-          ${OPERATION_LABELS[key]}
-        </label>
-      </legend>
+    <fieldset class="op-card" id="op-${key}-card">
+      <legend>${OPERATION_LABELS[key]}</legend>
       <div class="op-range">
         <label>Från <input type="number" id="op-${key}-min" step="1" /></label>
         <label>Till <input type="number" id="op-${key}-max" step="1" /></label>
@@ -1024,11 +1044,6 @@ function operationCardHtml(key: Operation, extraHtml: string): string {
 }
 
 function renderTemplate(): string {
-  const levelChips = LEVEL_PRESETS.map(
-    ({ label, min, max }) =>
-      `<button type="button" data-min="${min}" data-max="${max}">${label}</button>`,
-  ).join('');
-
   const clockStepCheckboxes = CLOCK_STEP_KEYS.map(
     (key) =>
       `<label><input type="checkbox" id="clock-step-${key}" /> ${CLOCK_STEP_LABELS[key]}</label>`,
@@ -1079,12 +1094,6 @@ function renderTemplate(): string {
     .map(([value, label]) => `<option value="${value}">${label}</option>`)
     .join('');
 
-  const equationWordDifficultyOptions = (
-    Object.entries(EQUATION_WORD_DIFFICULTY_LABELS) as [EquationWordDifficulty, string][]
-  )
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join('');
-
   const measurementQuantityOptions = (
     Object.entries(MEASUREMENT_QUANTITY_LABELS) as [MeasurementQuantityMode, string][]
   )
@@ -1130,232 +1139,274 @@ function renderTemplate(): string {
     })
     .join('');
 
+  const sheetTypeOptions = SHEET_TYPES.map(
+    (type) =>
+      `<option value="${type}">${SHEET_TYPE_LABELS[type]}${BETA_SHEET_TYPES.includes(type) ? ' (beta)' : ''}</option>`,
+  ).join('');
+
+  const levelButtons = LEVELS.map(
+    (level) =>
+      `<button type="button" role="radio" id="level-${level}" aria-checked="false">${LEVEL_LABELS[level]}</button>`,
+  ).join('');
+
+  const basicOpButtons = OPERATION_KEYS.map(
+    (key) =>
+      `<button type="button" id="basic-op-${key}" aria-pressed="false" aria-label="${OPERATION_LABELS[key]}">${OPERATION_SYMBOLS[key]}</button>`,
+  ).join('');
+
   return `
-    <section aria-labelledby="sheettype-heading">
-      <h2 id="sheettype-heading">Typ av blad</h2>
-      <div class="sheet-type-toggle" id="sheet-type-toggle">
-        <label><input type="radio" name="sheetType" value="arithmetic" /> Räknesätt</label>
-        <label><input type="radio" name="sheetType" value="clock" /> Klockan</label>
-        <label><input type="radio" name="sheetType" value="fraction" /> Bråk</label>
-        <label><input type="radio" name="sheetType" value="geometry" /> Geometri</label>
-        <label><input type="radio" name="sheetType" value="pattern" /> Talmönster <span class="beta-tag">(beta)</span></label>
-        <label><input type="radio" name="sheetType" value="equation" /> Ekvationer <span class="beta-tag">(beta)</span></label>
-        <label><input type="radio" name="sheetType" value="measurement" /> Mätning <span class="beta-tag">(beta)</span></label>
-        <label><input type="radio" name="sheetType" value="decimal" /> Decimaltal <span class="beta-tag">(beta)</span></label>
-      </div>
-    </section>
+    <section class="basics" aria-label="Grundinställningar">
+      <label class="field">
+        <span class="field-label">Vad ska eleven öva på?</span>
+        <select id="sheet-type">${sheetTypeOptions}</select>
+      </label>
 
-    <section aria-labelledby="operations-heading" id="operations-section">
-      <h2 id="operations-heading">Räknesätt</h2>
-      <div class="level-chips" id="level-chips">
-        <span class="level-chips-label">Nivå för alla räknesätt:</span>
-        ${levelChips}
+      <div class="field">
+        <span class="field-label" id="level-label">Nivå</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="level-label" aria-describedby="level-hint">
+          ${levelButtons}
+        </div>
+        <p class="field-hint" id="level-hint"></p>
       </div>
-      <div class="op-grid">
-        ${operationCardHtml(
-          'add',
-          `<label class="op-extra"><input type="checkbox" id="op-add-avoidTenCrossing" /> Undvik tiotalsövergång</label>`,
-        )}
-        ${operationCardHtml(
-          'sub',
-          `<label class="op-extra"><input type="checkbox" id="op-sub-noNegative" /> Tillåt inte negativa svar</label>
-           <label class="op-extra"><input type="checkbox" id="op-sub-avoidTenCrossing" /> Undvik tiotalsövergång</label>`,
-        )}
-        ${operationCardHtml(
-          'mul',
-          `<label class="op-extra">Tabeller (kommaseparerat, valfritt)
-            <input type="text" id="op-mul-tables" placeholder="t.ex. 2,5,10" />
-          </label>`,
-        )}
-        ${operationCardHtml(
-          'div',
-          `<label class="op-extra"><input type="checkbox" id="op-div-allowRemainder" /> Tillåt rest</label>`,
-        )}
-      </div>
-    </section>
 
-    <section aria-labelledby="clock-heading" id="clock-section">
-      <h2 id="clock-heading">Klockan</h2>
-      <div class="field-grid" id="clock-steps">
-        <span class="level-chips-label">Minuter:</span>
-        ${clockStepCheckboxes}
+      <div class="basic-type" id="basic-arithmetic">
+        <div class="field">
+          <span class="field-label" id="basic-ops-label">Räknesätt</span>
+          <div class="op-toggles" role="group" aria-labelledby="basic-ops-label">${basicOpButtons}</div>
+        </div>
+        <label class="toggle-row" id="tenCrossing-field">
+          <span>
+            <span class="toggle-title">Utan tiotalsövergång</span>
+            <span class="field-hint">Inga uppgifter där man måste växla, t.ex. 8 + 5 eller 23 − 7</span>
+          </span>
+          <input type="checkbox" id="avoidTenCrossing" />
+        </label>
       </div>
-      <div class="field-grid">
-        <label>Riktning
+      <div class="basic-type" id="basic-clock">
+        <label class="field">
+          <span class="field-label">Uppgift</span>
           <select id="clock-direction">${clockDirectionOptions}</select>
         </label>
       </div>
-      <div class="field-grid">
-        <label><input type="checkbox" id="clock-showNumerals" /> Visa siffror på urtavlan</label>
-        <label><input type="checkbox" id="clock-showMinuteTicks" /> Visa minutstreck</label>
-      </div>
-    </section>
-
-    <section aria-labelledby="fraction-heading" id="fraction-section">
-      <h2 id="fraction-heading">Bråk</h2>
-      <div class="field-grid" id="fraction-denominators">
-        <span class="level-chips-label">Nämnare:</span>
-        ${fractionDenominatorCheckboxes}
-      </div>
-      <div class="field-grid">
-        <label id="fraction-shape-field">Form
-          <select id="fraction-shape">${fractionShapeOptions}</select>
-        </label>
-        <label>Riktning
+      <div class="basic-type" id="basic-fraction">
+        <label class="field">
+          <span class="field-label">Uppgift</span>
           <select id="fraction-direction">${fractionDirectionOptions}</select>
         </label>
       </div>
-      <label id="fraction-showPercent-field">
-        <input type="checkbox" id="fraction-showPercent" /> Visa procent (t.ex. "= 75 %")
-      </label>
-    </section>
-
-    <section aria-labelledby="geometry-heading" id="geometry-section">
-      <h2 id="geometry-heading">Geometri</h2>
-      <div class="field-grid">
-        <label>Figur
+      <div class="basic-type field-pair" id="basic-geometry">
+        <label class="field">
+          <span class="field-label">Figur</span>
           <select id="geometry-shape">${geometryShapeOptions}</select>
         </label>
-        <label>Räkna ut
+        <label class="field">
+          <span class="field-label">Räkna ut</span>
           <select id="geometry-measure">${geometryMeasureOptions}</select>
         </label>
       </div>
-      <div class="op-range">
-        <label>Mått från <input type="number" id="geometry-min" min="1" step="1" /></label>
-        <label>Till <input type="number" id="geometry-max" min="1" step="1" /></label>
-      </div>
-      <label><input type="checkbox" id="geometry-showUnits" /> Visa enheter (cm och cm²)</label>
-    </section>
-
-    <section aria-labelledby="pattern-heading" id="pattern-section">
-      <h2 id="pattern-heading">Talmönster <span class="beta-tag">(beta)</span></h2>
-      <div class="field-grid" id="pattern-steps">
-        <span class="level-chips-label">Steg:</span>
-        ${patternStepCheckboxes}
-      </div>
-      <label><input type="checkbox" id="pattern-descending" /> Tillåt nedåtgående följder</label>
-      <div class="op-range">
-        <label>Starttal från <input type="number" id="pattern-min" step="1" /></label>
-        <label>Till <input type="number" id="pattern-max" step="1" /></label>
-      </div>
-      <div class="op-range">
-        <label>Antal termer <input type="number" id="pattern-termCount" min="4" step="1" /></label>
-        <label>Antal dolda <input type="number" id="pattern-hiddenCount" min="1" step="1" /></label>
-      </div>
-    </section>
-
-    <section aria-labelledby="equation-heading" id="equation-section">
-      <h2 id="equation-heading">Ekvationer <span class="beta-tag">(beta)</span></h2>
-      <div class="field-grid" id="equation-operations">
-        <span class="level-chips-label">Räknesätt:</span>
-        ${equationOperationCheckboxes}
-      </div>
-      <div class="op-range">
-        <label>Tal från <input type="number" id="equation-min" min="1" step="1" /></label>
-        <label>Till <input type="number" id="equation-max" min="1" step="1" /></label>
-      </div>
-      <div class="field-grid">
-        <label>Svårighetsgrad (textuppgift)
-          <select id="equation-wordDifficulty">${equationWordDifficultyOptions}</select>
-        </label>
-      </div>
-      <div class="field-grid" id="equation-direction-field">
-        <label>Visa som
+      <div class="basic-type" id="basic-pattern"></div>
+      <div class="basic-type" id="basic-equation">
+        <label class="field" id="equation-direction-field">
+          <span class="field-label">Visa som</span>
           <select id="equation-direction">${equationDirectionOptions}</select>
         </label>
       </div>
-      <label id="equation-allowNegative-field">
-        <input type="checkbox" id="equation-allowNegative" /> Tillåt negativa tal
-      </label>
-    </section>
-
-    <section aria-labelledby="measurement-heading" id="measurement-section">
-      <h2 id="measurement-heading">Mätning <span class="beta-tag">(beta)</span></h2>
-      <div class="field-grid">
-        <label>Storhet
+      <div class="basic-type" id="basic-measurement">
+        <label class="field">
+          <span class="field-label">Storhet</span>
           <select id="measurement-quantity">${measurementQuantityOptions}</select>
         </label>
       </div>
-      ${measurementUnitFieldsHtml}
-      <div class="op-range">
-        <label>Tal från <input type="number" id="measurement-min" min="1" step="1" /></label>
-        <label>Till <input type="number" id="measurement-max" min="1" step="1" /></label>
-      </div>
-    </section>
-
-    <section aria-labelledby="decimal-heading" id="decimal-section">
-      <h2 id="decimal-heading">Decimaltal <span class="beta-tag">(beta)</span></h2>
-      <div class="field-grid" id="decimal-operations">
-        <span class="level-chips-label">Räknesätt:</span>
-        ${decimalOperationCheckboxes}
-      </div>
-      ${decimalFactorGroupsHtml}
-      <div class="op-range">
-        <label>Hela talet från <input type="number" id="decimal-min" min="1" step="1" /></label>
-        <label>Till <input type="number" id="decimal-max" min="1" step="1" /></label>
-      </div>
-    </section>
-
-    <section aria-labelledby="sheet-heading">
-      <h2 id="sheet-heading">Blad</h2>
-      <div class="field-grid">
-        <label>Antal uppgifter <input type="number" id="count" min="1" step="1" /></label>
-        <label id="columns-field">Kolumner
-          <select id="columns">
-            <option value="auto">Auto</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-          </select>
-        </label>
-        <label>Textstorlek
-          <input type="range" id="fontSize" min="10" max="32" step="1" />
-          <span id="fontSize-value"></span>
-        </label>
-        <label>Svarsstil
-          <select id="answerStyle">
-            <option value="blank">Tomt streck</option>
-            <option value="line">Linje</option>
-            <option value="box">Ruta</option>
-          </select>
-        </label>
-        <label id="layout-field">Uppställning
-          <select id="layout">
-            <option value="grid">Vågrätt (12 + 7 = __)</option>
-            <option value="vertical">Stapling (tal under varandra)</option>
-          </select>
-        </label>
-      </div>
-      <label><input type="checkbox" id="includeAnswerKey" /> Facit på egna sidor sist</label>
-    </section>
-
-    <section aria-labelledby="extra-heading">
-      <h2 id="extra-heading">Extra</h2>
-      <label>Rubrik <input type="text" id="title" /></label>
-      <label>Instruktion till eleven
-        <input type="text" id="instructions" placeholder="t.ex. Rita visarna." />
-      </label>
-      <div class="field-grid">
-        <label><input type="checkbox" id="showName" /> Namn-fält</label>
-        <label><input type="checkbox" id="showDate" /> Datum-fält</label>
-        <label><input type="checkbox" id="avoidDuplicates" /> Undvik dubbletter</label>
-        <label id="shuffle-field"><input type="checkbox" id="shuffle" /> Blanda ordningen</label>
-        <label id="missingNumber-field"><input type="checkbox" id="missingNumber" /> Saknat tal (t.ex. 3 + __ = 10)</label>
-        <label><input type="checkbox" id="exampleFirst" /> Lös första uppgiften som exempel</label>
-        <label><input type="checkbox" id="showSeed" /> Visa seed i sidfoten</label>
-      </div>
-      <label>
-        Seed
-        <div class="seed-field">
-          <input type="text" id="seed" inputmode="numeric" pattern="[0-9]*" readonly />
-          <button type="button" id="seed-edit" class="icon-button" aria-label="Redigera seed" title="Redigera seed">
-            ${EDIT_ICON_SVG}
-          </button>
+      <div class="basic-type" id="basic-decimal">
+        <div class="field">
+          <span class="field-label">Räknesätt</span>
+          <div class="check-row" id="decimal-operations">${decimalOperationCheckboxes}</div>
         </div>
+      </div>
+
+      <div class="count-row">
+        <label for="count" class="toggle-title">Antal uppgifter</label>
+        <div class="stepper">
+          <button type="button" id="count-dec" aria-label="Färre uppgifter">−</button>
+          <input type="number" id="count" min="1" step="1" />
+          <button type="button" id="count-inc" aria-label="Fler uppgifter">+</button>
+        </div>
+      </div>
+      <label class="toggle-row">
+        <span class="toggle-title">Facit på sista sidan</span>
+        <input type="checkbox" id="includeAnswerKey" />
       </label>
     </section>
+
+    <div class="more">
+      <h2 class="more-heading">Fler inställningar</h2>
+
+      <details class="more-group">
+        <summary id="more-type-summary"></summary>
+        <div class="more-body">
+          <section id="operations-section">
+            <div class="op-grid">
+              ${operationCardHtml('add', '')}
+              ${operationCardHtml(
+                'sub',
+                `<label class="op-extra"><input type="checkbox" id="op-sub-noNegative" /> Tillåt inte negativa svar</label>`,
+              )}
+              ${operationCardHtml(
+                'mul',
+                `<label class="op-extra">Bara dessa tabeller (t.ex. 2,5,10)
+                  <input type="text" id="op-mul-tables" placeholder="alla" />
+                </label>`,
+              )}
+              ${operationCardHtml(
+                'div',
+                `<label class="op-extra"><input type="checkbox" id="op-div-allowRemainder" /> Tillåt rest</label>`,
+              )}
+            </div>
+            <label id="missingNumber-field"><input type="checkbox" id="missingNumber" /> Saknat tal (t.ex. 3 + __ = 10)</label>
+            <label id="shuffle-field"><input type="checkbox" id="shuffle" /> Blanda räknesätten</label>
+          </section>
+
+          <section id="clock-section">
+            <div class="field-grid" id="clock-steps">
+              <span class="level-chips-label">Minuter:</span>
+              ${clockStepCheckboxes}
+            </div>
+            <label><input type="checkbox" id="clock-showNumerals" /> Visa siffror på urtavlan</label>
+            <label><input type="checkbox" id="clock-showMinuteTicks" /> Visa minutstreck</label>
+          </section>
+
+          <section id="fraction-section">
+            <div class="field-grid" id="fraction-denominators">
+              <span class="level-chips-label">Nämnare:</span>
+              ${fractionDenominatorCheckboxes}
+            </div>
+            <label id="fraction-shape-field">Form
+              <select id="fraction-shape">${fractionShapeOptions}</select>
+            </label>
+            <label id="fraction-showPercent-field">
+              <input type="checkbox" id="fraction-showPercent" /> Visa procent (t.ex. "= 75 %")
+            </label>
+          </section>
+
+          <section id="geometry-section">
+            <div class="op-range">
+              <label>Mått från <input type="number" id="geometry-min" min="1" step="1" /></label>
+              <label>Till <input type="number" id="geometry-max" min="1" step="1" /></label>
+            </div>
+            <label><input type="checkbox" id="geometry-showUnits" /> Visa enheter (cm och cm²)</label>
+          </section>
+
+          <section id="pattern-section">
+            <div class="field-grid" id="pattern-steps">
+              <span class="level-chips-label">Steg:</span>
+              ${patternStepCheckboxes}
+            </div>
+            <label><input type="checkbox" id="pattern-descending" /> Tillåt nedåtgående följder</label>
+            <div class="op-range">
+              <label>Starttal från <input type="number" id="pattern-min" step="1" /></label>
+              <label>Till <input type="number" id="pattern-max" step="1" /></label>
+            </div>
+            <div class="op-range">
+              <label>Antal termer <input type="number" id="pattern-termCount" min="4" step="1" /></label>
+              <label>Antal dolda <input type="number" id="pattern-hiddenCount" min="1" step="1" /></label>
+            </div>
+          </section>
+
+          <section id="equation-section">
+            <div class="field-grid" id="equation-operations">
+              <span class="level-chips-label">Räknesätt (nivå Lätt):</span>
+              ${equationOperationCheckboxes}
+            </div>
+            <div class="op-range">
+              <label>Tal från <input type="number" id="equation-min" min="1" step="1" /></label>
+              <label>Till <input type="number" id="equation-max" min="1" step="1" /></label>
+            </div>
+            <label id="equation-allowNegative-field">
+              <input type="checkbox" id="equation-allowNegative" /> Tillåt negativa tal
+            </label>
+          </section>
+
+          <section id="measurement-section">
+            ${measurementUnitFieldsHtml}
+            <div class="op-range">
+              <label>Tal från <input type="number" id="measurement-min" min="1" step="1" /></label>
+              <label>Till <input type="number" id="measurement-max" min="1" step="1" /></label>
+            </div>
+          </section>
+
+          <section id="decimal-section">
+            ${decimalFactorGroupsHtml}
+            <div class="op-range">
+              <label>Hela talet från <input type="number" id="decimal-min" min="1" step="1" /></label>
+              <label>Till <input type="number" id="decimal-max" min="1" step="1" /></label>
+            </div>
+          </section>
+        </div>
+      </details>
+
+      <details class="more-group">
+        <summary>Utseende</summary>
+        <div class="more-body field-grid">
+          <label id="columns-field">Kolumner
+            <select id="columns">
+              <option value="auto">Auto</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </label>
+          <label>Svarsstil
+            <select id="answerStyle">
+              <option value="blank">Tomt streck</option>
+              <option value="line">Linje</option>
+              <option value="box">Ruta</option>
+            </select>
+          </label>
+          <label>Textstorlek
+            <input type="range" id="fontSize" min="10" max="32" step="1" />
+            <span id="fontSize-value"></span>
+          </label>
+          <label id="layout-field">Uppställning
+            <select id="layout">
+              <option value="grid">Vågrätt (12 + 7 = __)</option>
+              <option value="vertical">Stapling (tal under varandra)</option>
+            </select>
+          </label>
+        </div>
+      </details>
+
+      <details class="more-group">
+        <summary>Rubrik och text</summary>
+        <div class="more-body">
+          <label>Rubrik <input type="text" id="title" /></label>
+          <label>Instruktion till eleven
+            <input type="text" id="instructions" placeholder="t.ex. Rita visarna." />
+          </label>
+          <label><input type="checkbox" id="showName" /> Rad för namn</label>
+          <label><input type="checkbox" id="showDate" /> Rad för datum</label>
+          <label><input type="checkbox" id="exampleFirst" /> Lös första uppgiften som exempel</label>
+        </div>
+      </details>
+
+      <details class="more-group">
+        <summary>Avancerat</summary>
+        <div class="more-body">
+          <label><input type="checkbox" id="avoidDuplicates" /> Undvik att samma uppgift kommer två gånger</label>
+          <label><input type="checkbox" id="showSeed" /> Visa bladets nummer i sidfoten</label>
+          <label>
+            Bladets nummer (samma nummer ger samma tal)
+            <div class="seed-field">
+              <input type="text" id="seed" inputmode="numeric" pattern="[0-9]*" readonly />
+              <button type="button" id="seed-edit" class="icon-button" aria-label="Ändra bladets nummer" title="Ändra bladets nummer">
+                ${EDIT_ICON_SVG}
+              </button>
+            </div>
+          </label>
+        </div>
+      </details>
+    </div>
   `;
 }

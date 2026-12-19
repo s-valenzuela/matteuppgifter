@@ -60,56 +60,62 @@
       }
     </script>
   </head>
-  <body>
+  <body data-view="gallery">
+    <header class="topbar">
+      <a href="/" class="brand" id="brand-link">Matteuppgifter</a>
+      <div class="topbar-actions editor-only">
+        <span id="copy-link-status" class="copy-link-status" aria-live="polite"></span>
+        <button type="button" id="seed-randomize-button" class="icon-button-labelled">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="16"
+            height="16"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Nya tal</span>
+        </button>
+        <button type="button" id="copy-link-button">Dela länk</button>
+        <button type="button" id="download-button">Ladda ner PDF</button>
+        <button type="button" id="print-button" class="primary">Skriv ut</button>
+      </div>
+    </header>
+
     <main>
-      <h1>Matteuppgifter</h1>
-      <p class="subtitle">
-        Skapa övningsblad med addition, subtraktion, multiplikation och division — allt körs i
-        webbläsaren, inget lämnar din dator.
-      </p>
+      <section id="gallery-view" class="gallery gallery-only" aria-label="Färdiga blad"></section>
 
-      <div class="quickstart" id="quickstart"></div>
-
-      <div id="warnings"></div>
-
-      <div class="app-layout">
-        <div class="settings-panel" id="settings-panel"></div>
-        <div class="preview-panel">
-          <iframe id="preview" title="Förhandsvisning av PDF"></iframe>
-          <div class="actions">
-            <button type="button" id="download-button" class="primary">Ladda ner PDF</button>
-            <button type="button" id="print-button">Skriv ut</button>
-            <button type="button" id="copy-link-button">Kopiera länk</button>
-            <button
-              type="button"
-              id="seed-randomize-button"
-              class="icon-button-labelled"
-              title="Slumpa om en ny seed"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                width="16"
-                height="16"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <polyline points="23 4 23 10 17 10"></polyline>
-                <polyline points="1 20 1 14 7 14"></polyline>
-                <path
-                  d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
-                ></path>
-              </svg>
-              <span>Slumpa om</span>
-            </button>
-            <button type="button" id="reset-button">Återställ</button>
-            <span id="copy-link-status" class="copy-link-status" aria-live="polite"></span>
+      <div id="editor-view" class="editor editor-only">
+        <aside class="settings-panel" aria-label="Inställningar">
+          <a href="/" id="back-to-gallery" class="back-link">‹ Alla färdiga blad</a>
+          <div id="settings-panel"></div>
+          <button type="button" id="reset-button" class="text-button">
+            Börja om med standardinställningar
+          </button>
+        </aside>
+        <section class="preview-panel" aria-label="Förhandsvisning">
+          <div id="warnings"></div>
+          <div class="preview-sheet">
+            <iframe id="preview" title="Förhandsvisning av bladet"></iframe>
+            <div id="preview-fallback" class="preview-fallback" hidden>
+              <p>Den här webbläsaren kan inte visa bladet direkt på sidan.</p>
+              <p>Tryck på <strong>Skriv ut eller spara</strong> för att öppna det.</p>
+            </div>
           </div>
-        </div>
+        </section>
+      </div>
+
+      <div class="mobile-bar editor-only">
+        <button type="button" id="mobile-seed-button">Nya tal</button>
+        <button type="button" id="mobile-print-button" class="primary">Skriv ut eller spara</button>
       </div>
 
       <section aria-labelledby="about-heading" class="about">
@@ -125,7 +131,8 @@
         <p>
           Ställ in talområde och nivå efter behov, välj svarsstil, lägg till ett facit på egna sidor
           och låt eleven få den första uppgiften löst som exempel. Varje blad går att återskapa
-          exakt via en delbar länk eller en seed, så samma övningsblad kan skrivas ut igen senare.
+          exakt via en delbar länk eller bladets nummer, så samma övningsblad kan skrivas ut igen
+          senare.
         </p>
         <p>
           Allt körs i webbläsaren — inga konton, ingen inloggning och inga uppgifter skickas till

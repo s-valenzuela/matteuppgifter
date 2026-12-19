@@ -18,9 +18,11 @@
   --border-chip: #bbb;
   --control-hover-bg: #f0f0f0;
   --readonly-bg: #f5f5f5;
-  --accent-bg: #1a1a1a;
-  --accent-bg-hover: #333;
+  --accent-bg: #1f47b8;
+  --accent-bg-hover: #163587;
   --accent-text: #fff;
+  --accent-soft: #eef3ff;
+  --sheet-bg: #eceae4;
   --success: #2a7a2a;
   --warning-bg: #fff7e0;
   --warning-border: #e8c766;
@@ -38,9 +40,11 @@
     --border-chip: #55565a;
     --control-hover-bg: #2a2b2e;
     --readonly-bg: #292a2d;
-    --accent-bg: #e8e8e6;
-    --accent-bg-hover: #c9c9c7;
-    --accent-text: #17181a;
+    --accent-bg: #8fb0ff;
+    --accent-bg-hover: #b3caff;
+    --accent-text: #10131a;
+    --accent-soft: #1e2a45;
+    --sheet-bg: #2a2b2e;
     --success: #5fbf5f;
     --warning-bg: #3a3320;
     --warning-border: #8a7332;
@@ -67,154 +71,554 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+body[data-view='gallery'] .editor-only,
+body[data-view='editor'] .gallery-only {
+  display: none !important;
+}
+
 body {
   margin: 0;
-  padding: 1.5rem;
   background: var(--bg);
   color: var(--text);
+  line-height: 1.4;
 }
 
 main {
-  max-width: 1200px;
+  max-width: 1320px;
   margin: 0 auto;
+  padding: 1.5rem;
 }
 
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.6rem;
+button,
+select,
+input {
+  font: inherit;
 }
 
-.about {
-  margin: 2.5rem 0 1rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border-panel);
+/* ---------- Toppfält ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-panel);
 }
 
-.about h2 {
-  font-size: 1.15rem;
-  margin: 0 0 0.75rem;
-}
-
-.about p {
-  margin: 0 0 0.9rem;
-  color: var(--text-muted);
-  line-height: 1.55;
-}
-
-.about a {
-  color: inherit;
-  text-decoration: underline;
-}
-
-.about a:hover {
+.brand {
+  font-size: 1.25rem;
+  font-weight: 800;
   color: var(--text);
+  text-decoration: none;
 }
 
-.subtitle {
-  margin: 0 0 1.25rem;
-  color: var(--text-muted);
-}
-
-.quickstart {
-  margin-bottom: 1.5rem;
-}
-
-.quickstart-row {
+.topbar-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 
-.quickstart button {
-  background: var(--accent-bg);
-  color: var(--accent-text);
-  border: none;
-  border-radius: 999px;
-  padding: 0.5rem 1rem;
+.topbar-actions button,
+.mobile-bar button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-control);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-weight: 600;
   cursor: pointer;
-  font-size: 0.9rem;
 }
 
-.quickstart button:hover {
+.topbar-actions button:hover,
+.mobile-bar button:hover {
+  background: var(--control-hover-bg);
+}
+
+.topbar-actions button.primary,
+.mobile-bar button.primary {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.topbar-actions button.primary:hover,
+.mobile-bar button.primary:hover {
   background: var(--accent-bg-hover);
 }
 
-/* Expandern som göms de icke-utvalda presetsen bakom (se mountQuickstart i
-   ui/quickstart.ts) — öppen som standard på breda skärmar. */
-.quickstart-more {
-  margin-top: 0.5rem;
-}
-
-.quickstart-more summary {
+.icon-button-labelled {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  cursor: pointer;
-  color: var(--text-muted);
+  gap: 0.4rem;
+}
+
+.copy-link-status {
   font-size: 0.9rem;
-  list-style: none;
-  user-select: none;
+  color: var(--success);
 }
 
-.quickstart-more summary::-webkit-details-marker {
-  display: none;
+/* ---------- Galleri ---------- */
+
+.gallery-intro h1 {
+  margin: 0.5rem 0 0.35rem;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  letter-spacing: -0.01em;
 }
 
-.quickstart-more summary::before {
-  content: '▸';
-  display: inline-block;
-  font-size: 0.7em;
-  transition: transform 0.15s ease;
+.gallery-intro p {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+  font-size: 1.05rem;
 }
 
-.quickstart-more[open] summary::before {
-  transform: rotate(90deg);
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1.25rem;
 }
 
-.quickstart-more summary:hover {
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chip-group-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-chip);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border: 2px solid var(--accent-bg);
+  background: var(--accent-soft);
   color: var(--text);
 }
 
-.quickstart-more .quickstart-row {
-  margin-top: 0.5rem;
+.gallery-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 1rem;
 }
 
-.app-layout {
+.gallery-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0 0 0.9rem;
+  border: 1px solid var(--border-panel);
+  border-radius: 14px;
+  background: var(--bg-panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.gallery-card:hover {
+  border-color: var(--accent-bg);
+}
+
+.gallery-thumb {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 120px;
+  margin-bottom: 0.6rem;
+  background: var(--sheet-bg);
+}
+
+.gallery-paper {
+  width: 160px;
+  height: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  background: #fff;
+  color: #1a1a1a;
+  border-radius: 3px 3px 0 0;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+  overflow: hidden;
+}
+
+.gallery-paper-title {
+  font-size: 0.6rem;
+  font-weight: 800;
+  border-bottom: 1px solid #1a1a1a;
+  padding-bottom: 0.2rem;
+}
+
+.gallery-paper-line {
+  font-size: 0.6rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-card-title {
+  padding: 0 0.9rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.gallery-card-meta {
+  padding: 0 0.9rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.gallery-card-custom {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 1.25rem;
+  border: 2px dashed var(--border-chip);
+  min-height: 220px;
+}
+
+.gallery-card-custom .gallery-card-title,
+.gallery-card-custom .gallery-card-meta {
+  padding: 0;
+}
+
+.gallery-card-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0.4rem;
+  border-radius: 24px;
+  background: var(--accent-soft);
+  color: var(--accent-bg);
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+/* ---------- Redigering ---------- */
+
+.editor {
   display: grid;
-  grid-template-columns: minmax(320px, 420px) 1fr;
+  grid-template-columns: minmax(320px, 380px) 1fr;
   gap: 1.5rem;
   align-items: start;
-}
-
-@media (max-width: 900px) {
-  .app-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 .settings-panel {
   background: var(--bg-panel);
   border: 1px solid var(--border-panel);
-  border-radius: 12px;
-  padding: 1rem 1.25rem 1.5rem;
+  border-radius: 14px;
+  padding: 1rem 1.25rem 1.25rem;
 }
 
-.settings-panel section {
-  margin-bottom: 1.5rem;
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-bg);
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.settings-panel h2 {
-  font-size: 1.05rem;
-  margin: 0 0 0.6rem;
+.basics {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
 }
 
-/* Markerar bladtyper som fortfarande finslipas (Talmönster, Ekvationer,
-   Mätning) — både i bladtyp-väljaren och i respektive avsnittsrubrik. */
-.beta-tag {
+.basic-type {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.basic-type:empty {
+  display: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.field-label {
+  font-size: 0.9rem;
+  font-weight: 700;
   color: var(--text-muted);
-  font-size: 0.75em;
-  font-weight: normal;
 }
+
+.field-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.basics select {
+  min-height: 44px;
+  font-size: 1rem;
+  border-radius: 10px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--control-hover-bg);
+}
+
+.segmented button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--bg-panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+
+.op-toggles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.op-toggles button {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 2px solid var(--border-panel);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.op-toggles button[aria-pressed='true'] {
+  border-color: var(--accent-bg);
+  background: var(--accent-soft);
+  color: var(--accent-bg);
+}
+
+.toggle-row,
+.count-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.toggle-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.toggle-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.toggle-row input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent-bg);
+}
+
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-control);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.stepper input[type='number'] {
+  width: 4rem;
+  margin: 0;
+  min-height: 44px;
+  text-align: center;
+  font-weight: 700;
+  -moz-appearance: textfield;
+}
+
+.stepper input::-webkit-outer-spin-button,
+.stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.more {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--border-panel);
+  padding-top: 0.75rem;
+}
+
+.more-heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.more-group {
+  border-bottom: 1px solid var(--border-panel);
+}
+
+.more-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.more-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-group summary::after {
+  content: '›';
+  font-size: 1.3rem;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.more-group[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-bottom: 1rem;
+}
+
+.more-body.field-grid {
+  display: grid;
+}
+
+.more-body section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.text-button {
+  margin-top: 1rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.preview-panel {
+  position: sticky;
+  top: 5rem;
+}
+
+.preview-sheet {
+  background: var(--sheet-bg);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.preview-sheet iframe {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 7rem);
+  min-height: 560px;
+  border: 0;
+}
+
+.preview-fallback {
+  padding: 2rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.preview-fallback p {
+  margin: 0.3rem 0;
+}
+
+.mobile-bar {
+  display: none;
+}
+
+/* ---------- Äldre formulärdelar (under "Fler inställningar") ---------- */
 
 fieldset {
   border: 1px solid var(--border-panel);
@@ -234,16 +638,6 @@ legend {
   gap: 0.75rem;
 }
 
-@media (max-width: 480px) {
-  .op-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.op-card:has(legend input[type='checkbox']:not(:checked)) {
-  opacity: 0.55;
-}
-
 .op-range {
   display: flex;
   gap: 0.75rem;
@@ -261,12 +655,6 @@ legend {
   width: 4.5rem;
 }
 
-/* Gräns på svaret är valfri och mindre använd än talområdet ovanför den —
-   nedtonad så den inte konkurrerar visuellt med Från/Till. */
-.op-range-result {
-  margin-top: 0.3rem;
-}
-
 .op-range-result label {
   color: var(--text-muted);
 }
@@ -277,87 +665,37 @@ legend {
   font-size: 0.85rem;
 }
 
-.level-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.75rem;
-}
-
 .level-chips-label {
   font-size: 0.85rem;
   color: var(--text-muted);
-  margin-right: 0.2rem;
-}
-
-.level-chips button {
-  border: 1px solid var(--border-chip);
-  background: var(--bg-panel);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 0.25rem 0.7rem;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.level-chips button:hover {
-  background: var(--control-hover-bg);
+  grid-column: 1 / -1;
 }
 
 .field-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem 1rem;
-  margin-bottom: 0.6rem;
-}
-
-/* Samma problem, och samma lösning, som label[hidden] nedan: display: grid
- * ovan vinner annars över webbläsarens inbyggda [hidden]-stil (samma
- * specificitet, författarens stilmall vinner) — läcker t.ex. mätningens
- * enhetskryssrutor för storheter som inte är valda. */
-.field-grid[hidden] {
-  display: none;
-}
-
-@media (max-width: 480px) {
-  .field-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 label {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   display: block;
 }
 
-/* En <label> med dolt-attributet ska faktiskt döljas — annars vinner regeln
- * ovan (display: block) över webbläsarens inbyggda [hidden]-stil, vilket
- * annars läcker t.ex. "Saknat tal" och "Uppställning" synliga när Klockan är
- * vald som bladtyp trots att formEl.hidden sätts till true i form.ts. */
-label[hidden] {
-  display: none;
-}
-
 input[type='text'],
-input[type='number'] {
-  width: 100%;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid var(--border-control);
-  border-radius: 6px;
-  margin-top: 0.2rem;
-  background: var(--bg-panel);
-  color: var(--text);
-}
-
+input[type='number'],
 select {
   width: 100%;
-  padding: 0.3rem 0.4rem;
+  padding: 0.35rem 0.5rem;
   border: 1px solid var(--border-control);
   border-radius: 6px;
   margin-top: 0.2rem;
   background: var(--bg-panel);
   color: var(--text);
+}
+
+.basics select {
+  margin-top: 0;
 }
 
 input[type='checkbox'] {
@@ -382,66 +720,23 @@ input[type='checkbox'] {
   color: var(--text-muted);
 }
 
-.icon-button,
-.icon-button-labelled {
+.icon-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.5rem;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
   border-radius: 6px;
   border: 1px solid var(--border-control);
   background: var(--bg-panel);
   color: var(--text);
   cursor: pointer;
-  flex-shrink: 0;
-}
-
-.icon-button:hover,
-.icon-button-labelled:hover {
-  background: var(--control-hover-bg);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1.25rem;
-}
-
-.actions button {
-  padding: 0.55rem 1rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-control);
-  background: var(--bg-panel);
-  color: var(--text);
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-
-.actions button.primary {
-  background: var(--accent-bg);
-  color: var(--accent-text);
-  border-color: var(--accent-bg);
-}
-
-.actions button.primary:hover {
-  background: var(--accent-bg-hover);
-}
-
-.actions button:hover {
-  background: var(--control-hover-bg);
-}
-
-.copy-link-status {
-  align-self: center;
-  font-size: 0.85rem;
-  color: var(--success);
 }
 
 .warnings {
   background: var(--warning-bg);
   border: 1px solid var(--warning-border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 0.6rem 0.9rem;
   margin-bottom: 1rem;
   font-size: 0.9rem;
@@ -452,28 +747,117 @@ input[type='checkbox'] {
   padding-left: 1.2rem;
 }
 
-.preview-panel iframe {
-  width: 100%;
-  min-height: 80vh;
-  border: 1px solid var(--border-panel);
-  border-radius: 12px;
-  background: #fff;
+/* ---------- Om sidan ---------- */
+
+.about {
+  margin: 3rem 0 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-panel);
 }
 
+.about h2 {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.about p {
+  margin: 0 0 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.about a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* ---------- Mobil och surfplatta ---------- */
+
 @media (max-width: 900px) {
-  .preview-panel iframe {
-    min-height: 60vh;
+  main {
+    padding: 1rem;
+  }
+
+  .topbar {
+    padding: 0.6rem 1rem;
+  }
+
+  .topbar-actions {
+    display: none;
+  }
+
+  .editor {
+    grid-template-columns: 1fr;
+  }
+
+  .preview-panel {
+    position: static;
+    order: -1;
+  }
+
+  .preview-sheet iframe {
+    height: 55vh;
+    min-height: 0;
+  }
+
+  .preview-fallback {
+    padding: 0.9rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  body[data-view='editor'] main {
+    padding-bottom: 6rem;
+  }
+
+  .mobile-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-panel);
+  }
+
+  .mobile-bar button {
+    min-height: 52px;
+  }
+
+  .mobile-bar button.primary {
+    flex: 1;
+    font-size: 1.05rem;
   }
 }
 
-/* Tydlig, tema-medveten fokusmarkering för tangentbordsnavigering (avsnitt 6
-   i PLAN.md). `:focus-visible` gör att musklick inte utlöser ringen, bara
-   tangentbordsfokus — precis det AA-kravet handlar om, inte att allt ska ha
-   en ring hela tiden. */
+@media (max-width: 480px) {
+  .op-grid,
+  .field-grid,
+  .field-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+
+  .gallery-paper {
+    width: 120px;
+  }
+
+  .gallery-card-meta {
+    display: none;
+  }
+}
+
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
