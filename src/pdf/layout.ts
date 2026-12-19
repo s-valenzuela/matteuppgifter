@@ -232,6 +232,21 @@ export function fractionStackReachAboveMm(fontSizeMm: number): number {
   );
 }
 
+/** Extra luft under en talföljdsrad innan nästa rads talföljd börjar — samma
+ * roll som CLOCK_ROW_EXTRA_GAP_MM m.fl., men större: en enkel textrad med
+ * siffror läses lättare isär med mer luft mellan raderna än en vanlig
+ * uppgift. */
+const PATTERN_ROW_EXTRA_GAP_MM = 6;
+/**
+ * Hur mycket större talföljdens text ritas jämfört med dokumentets valda
+ * teckenstorlek (config.fontSizePt) — en enda rad med få tecken per
+ * kolumn (en siffra i taget) läser annars lätt som liten text trots att
+ * den har gott om plats. Exporterad så att render.ts (som faktiskt sätter
+ * teckenstorleken, se computePatternMetrics) och radhöjden här alltid
+ * utgår från samma bastal.
+ */
+export const PATTERN_FONT_SCALE = 1.15;
+
 export type DocumentLayoutMode =
   | 'grid'
   | 'vertical'
@@ -428,7 +443,12 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                         fontSizeMm *
                         VERTICAL_LINE_STEP_FACTOR +
                       EQUATION_WORD_ROW_EXTRA_GAP_MM
-                    : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
+                    : layoutMode === 'pattern'
+                      ? Math.max(
+                          fontSizeMm * PATTERN_FONT_SCALE * LINE_HEIGHT_FACTOR,
+                          MIN_ROW_HEIGHT_MM,
+                        ) + PATTERN_ROW_EXTRA_GAP_MM
+                      : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
 
   const problemsPerPage = columns * rowsPerPage;
