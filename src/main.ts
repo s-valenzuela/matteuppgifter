@@ -22,9 +22,9 @@ import type * as RenderModule from './pdf/render';
 import { decodeState, encodeState } from './state/urlState';
 import { loadState, saveState } from './state/storage';
 import { mountForm } from './ui/form';
+import { mountGallery } from './ui/gallery';
 import { mountPreview } from './ui/preview';
 import { PRESETS } from './ui/presets';
-import { mountQuickstart } from './ui/quickstart';
 import { createDefaultState, toDocumentConfig, type AppState } from './ui/state';
 
 function mustQuery<T extends Element>(selector: string): T {
@@ -36,7 +36,12 @@ function mustQuery<T extends Element>(selector: string): T {
 }
 
 const settingsPanel = mustQuery<HTMLDivElement>('#settings-panel');
-const quickstartContainer = mustQuery<HTMLDivElement>('#quickstart');
+const galleryView = mustQuery<HTMLElement>('#gallery-view');
+const brandLink = mustQuery<HTMLAnchorElement>('#brand-link');
+const backToGalleryLink = mustQuery<HTMLAnchorElement>('#back-to-gallery');
+const previewFallback = mustQuery<HTMLDivElement>('#preview-fallback');
+const mobileSeedButton = mustQuery<HTMLButtonElement>('#mobile-seed-button');
+const mobilePrintButton = mustQuery<HTMLButtonElement>('#mobile-print-button');
 const warningsContainer = mustQuery<HTMLDivElement>('#warnings');
 const previewFrame = mustQuery<HTMLIFrameElement>('#preview');
 const downloadButton = mustQuery<HTMLButtonElement>('#download-button');
@@ -46,14 +51,66 @@ const copyLinkStatus = mustQuery<HTMLSpanElement>('#copy-link-status');
 const seedRandomizeButton = mustQuery<HTMLButtonElement>('#seed-randomize-button');
 const resetButton = mustQuery<HTMLButtonElement>('#reset-button');
 
-// En länk ska återskapa exakt samma blad: URL:en tar företräde (delad länk),
-// annars återanvänds senaste sparade inställningar från den här webbläsaren.
-const initialState = decodeState(window.location.search) ?? loadState() ?? createDefaultState();
+type View = 'gallery' | 'editor';
 
-const form = mountForm(settingsPanel, initialState);
+// En delad länk öppnar bladet direkt; utan länk börjar man i galleriet.
+const sharedState = decodeState(window.location.search);
+let view: View = sharedState ? 'editor' : 'gallery';
+
+const form = mountForm(settingsPanel, sharedState ?? loadState() ?? createDefaultState());
 const preview = mountPreview(previewFrame);
 
-mountQuickstart(quickstartContainer, PRESETS, (preset) => form.setState(preset.build()));
+// Mobilwebbläsare (framför allt Chrome på Android) kan inte visa en PDF inuti
+// sidan — där visas en förklaring i stället för en tom ruta.
+const canPreviewPdf = navigator.pdfViewerEnabled !== false;
+previewFrame.hidden = !canPreviewPdf;
+previewFallback.hidden = canPreviewPdf;
+
+function stateUrl(state: AppState): string {
+  return `${window.location.pathname}?${encodeState(state).toString()}`;
+}
+
+function showView(next: View): void {
+  view = next;
+  document.body.dataset.view = next;
+  window.scrollTo(0, 0);
+  if (next === 'editor') {
+    void regenerate(form.getState());
+  }
+}
+
+function openEditor(state: AppState): void {
+  window.history.pushState(null, '', stateUrl(state));
+  showView('editor');
+  form.setState(state);
+}
+
+function openGallery(): void {
+  window.history.pushState(null, '', window.location.pathname);
+  showView('gallery');
+}
+
+mountGallery(galleryView, PRESETS, {
+  onSelect: (preset) => openEditor(preset.build()),
+  onCustom: () => openEditor(loadState() ?? createDefaultState()),
+});
+
+for (const link of [brandLink, backToGalleryLink]) {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    openGallery();
+  });
+}
+
+window.addEventListener('popstate', () => {
+  const state = decodeState(window.location.search);
+  if (state) {
+    showView('editor');
+    form.setState(state);
+  } else {
+    showView('gallery');
+  }
+});
 
 /**
  * pdf/render.ts drar med sig jsPDF, som ensam står för merparten av appens
@@ -89,6 +146,11 @@ function escapeHtml(text: string): string {
 }
 
 async function regenerate(state: AppState): Promise<void> {
+  if (view !== 'editor') return;
+  if (!canPreviewPdf) {
+    renderWarnings(currentWarnings(state));
+    return;
+  }
   const render = await loadRenderModule();
 
   if (state.sheetType === 'clock') {
@@ -187,9 +249,30 @@ let copyLinkStatusTimeoutId: number | undefined;
  * med mellansteg — bara den senaste, delbara länken behövs.
  */
 function persistState(state: AppState): void {
+  if (view !== 'editor') return;
   saveState(state);
-  const url = `${window.location.pathname}?${encodeState(state).toString()}`;
-  window.history.replaceState(null, '', url);
+  window.history.replaceState(null, '', stateUrl(state));
+}
+
+function currentWarnings(state: AppState): string[] {
+  switch (state.sheetType) {
+    case 'clock':
+      return validateClockConfig(state.clock).warnings;
+    case 'fraction':
+      return validateFractionConfig(state.fraction).warnings;
+    case 'geometry':
+      return validateGeometryConfig(state.geometry).warnings;
+    case 'pattern':
+      return validatePatternConfig(state.pattern).warnings;
+    case 'equation':
+      return validateEquationConfig(state.equation).warnings;
+    case 'measurement':
+      return validateMeasurementConfig(state.measurement).warnings;
+    case 'decimal':
+      return validateDecimalConfig(state.decimal).warnings;
+    case 'arithmetic':
+      return validateConfig(state.generator).warnings;
+  }
 }
 
 async function buildCurrentPdf(): Promise<jsPDF> {
@@ -268,9 +351,11 @@ async function handleDownload(): Promise<void> {
   doc.save(`${filename}.pdf`);
 }
 
-printButton.addEventListener('click', () => {
-  void handlePrint();
-});
+for (const button of [printButton, mobilePrintButton]) {
+  button.addEventListener('click', () => {
+    void handlePrint();
+  });
+}
 
 async function handlePrint(): Promise<void> {
   const doc = await buildCurrentPdf();
@@ -303,13 +388,15 @@ function showCopyLinkStatus(message: string): void {
   }, 2500);
 }
 
-seedRandomizeButton.addEventListener('click', () => form.randomizeSeed());
+for (const button of [seedRandomizeButton, mobileSeedButton]) {
+  button.addEventListener('click', () => form.randomizeSeed());
+}
 
 resetButton.addEventListener('click', () => form.setState(createDefaultState()));
 
 form.onChange((state) => void regenerate(state));
 form.onChange(persistState);
-void regenerate(form.getState());
+showView(view);
 persistState(form.getState());
 
 // Registrerar service workern (public/sw.js) så appen fungerar offline efter

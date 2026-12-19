@@ -44,6 +44,17 @@ export interface AppState {
   document: Omit<DocumentConfig, 'seed'>;
 }
 
+export const SHEET_TYPE_LABELS: Record<SheetType, string> = {
+  arithmetic: 'Räkna (+ − × ÷)',
+  clock: 'Klockan',
+  fraction: 'Bråk',
+  geometry: 'Geometri',
+  pattern: 'Talmönster',
+  equation: 'Ekvationer',
+  measurement: 'Mätning',
+  decimal: 'Decimaltal',
+};
+
 export function toDocumentConfig(state: AppState): DocumentConfig {
   const seed =
     state.sheetType === 'clock'

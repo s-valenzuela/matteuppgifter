@@ -3,19 +3,29 @@ import { computeDefaultInstructions, createDefaultState, type AppState } from '.
 export interface Preset {
   id: string;
   label: string;
+  /** Årskurser bladet passar för, se GRADE_LABELS. */
+  grades: Grade[];
+  description: string;
+  /** Två exempelrader till bladets miniatyr i galleriet. */
+  sample: string[];
   build: () => AppState;
-  /** Visas direkt i snabbstartsraden, utan att öppna "Fler snabbstartsval".
-   * En handfull (helst en per bladtyp) så att alla sju bladtyperna syns med
-   * en gång utan att raden svämmar över — resten göms bakom expandern, se
-   * mountForm i ui/form.ts. */
-  featured?: boolean;
 }
+
+export type Grade = 'F-1' | '2-3' | '4-6';
+
+export const GRADE_LABELS: Record<Grade, string> = {
+  'F-1': 'F–1',
+  '2-3': '2–3',
+  '4-6': '4–6',
+};
 
 export const PRESETS: Preset[] = [
   {
     id: 'add-0-10',
+    grades: ['F-1'],
+    description: 'Plus med tal upp till 10.',
+    sample: ['3 + 5 = ___', '7 + 2 = ___'],
     label: 'Addition 0–10',
-    featured: true,
     build: () => {
       const state = createDefaultState();
       state.generator.operations = {
@@ -31,7 +41,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'add-sub-no-ten-crossing',
-    label: 'Add./sub. utan tiotalsövergång',
+    grades: ['2-3'],
+    description: 'Plus och minus där man aldrig behöver växla.',
+    sample: ['23 + 14 = ___', '47 − 25 = ___'],
+    label: 'Plus och minus utan tiotalsövergång',
     build: () => {
       const state = createDefaultState();
       state.generator.operations = {
@@ -52,6 +65,9 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'multiplication-tables',
+    grades: ['2-3', '4-6'],
+    description: 'Hela gångertabellen 1–10.',
+    sample: ['6 × 7 = ___', '9 × 4 = ___'],
     label: 'Multiplikationstabeller',
     build: () => {
       const state = createDefaultState();
@@ -72,6 +88,9 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'mixed-0-100',
+    grades: ['4-6'],
+    description: 'Alla fyra räknesätten blandade.',
+    sample: ['64 + 27 = ___', '56 ÷ 8 = ___'],
     label: 'Blandat 0–100',
     build: () => {
       const state = createDefaultState();
@@ -88,8 +107,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'clock-hour-half',
-    label: 'Klockan hel & halv',
-    featured: true,
+    grades: ['F-1'],
+    description: 'Läs av klockan, hel och halv timme.',
+    sample: ['Halv tre', 'Klockan sju'],
+    label: 'Klockan – hel och halv',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'clock';
@@ -101,7 +122,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'clock-quarter',
-    label: 'Klockan kvart',
+    grades: ['2-3'],
+    description: 'Läs av klockan med kvart över och kvart i.',
+    sample: ['Kvart över fyra', 'Kvart i nio'],
+    label: 'Klockan – kvart',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'clock';
@@ -113,7 +137,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'clock-five',
-    label: 'Klockan alla minuter',
+    grades: ['2-3', '4-6'],
+    description: 'Läs av klockan på fem minuter när.',
+    sample: ['Tjugo över två', 'Fem i halv sex'],
+    label: 'Klockan – alla minuter',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'clock';
@@ -125,8 +152,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'fraction-circle',
-    label: 'Bråk cirkel',
-    featured: true,
+    grades: ['2-3'],
+    description: 'Skriv vilket bråk som är färglagt.',
+    sample: ['Hur stor del är färglagd?', 'Svar: ___ / ___'],
+    label: 'Bråk – läs av',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -141,7 +170,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'fraction-shade',
-    label: 'Bråk färglägg',
+    grades: ['2-3', '4-6'],
+    description: 'Färglägg rätt del av figuren.',
+    sample: ['Färglägg 2/3', 'Färglägg 3/4'],
+    label: 'Bråk – färglägg',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -156,8 +188,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'geometry-area',
-    label: 'Area rektangel',
-    featured: true,
+    grades: ['4-6'],
+    description: 'Räkna ut arean av rektanglar.',
+    sample: ['6 cm × 4 cm', 'Area = ___ cm²'],
+    label: 'Area – rektangel',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -171,7 +205,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'geometry-perimeter-mixed',
-    label: 'Omkrets blandat',
+    grades: ['4-6'],
+    description: 'Omkrets av rektanglar, trianglar och cirklar.',
+    sample: ['Omkrets = ___ cm', 'Omkrets = ___ cm'],
+    label: 'Omkrets – blandade figurer',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -185,8 +222,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'pattern-ascending',
+    grades: ['F-1', '2-3'],
+    description: 'Fyll i talen som saknas i följden.',
+    sample: ['2, 4, 6, ___, 10', '5, 10, ___, 20'],
     label: 'Talföljder uppåt',
-    featured: true,
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'pattern';
@@ -199,6 +238,9 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'pattern-mixed',
+    grades: ['2-3', '4-6'],
+    description: 'Talföljder uppåt och nedåt.',
+    sample: ['30, 27, ___, 21', '3, 8, 13, ___'],
     label: 'Talföljder blandat',
     build: () => {
       const state = createDefaultState();
@@ -212,8 +254,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'equation-add-sub',
-    label: 'Ekvationer + och −',
-    featured: true,
+    grades: ['4-6'],
+    description: 'Hitta x i enkla ekvationer.',
+    sample: ['x + 5 = 12', '18 − x = 11'],
+    label: 'Ekvationer – plus och minus',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -227,7 +271,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'equation-all-operations',
-    label: 'Ekvationer alla räknesätt',
+    grades: ['4-6'],
+    description: 'Ekvationer med alla fyra räknesätten.',
+    sample: ['4 · x = 28', 'x ÷ 3 = 6'],
+    label: 'Ekvationer – alla räknesätt',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -241,7 +288,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'equation-word-medium',
-    label: 'Textuppgifter medel',
+    grades: ['4-6'],
+    description: 'Textuppgifter som löses i två steg.',
+    sample: ['Alex hade ett antal kronor…', 'Hur många från början?'],
+    label: 'Textuppgifter – medel',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -255,7 +305,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'equation-word-hard',
-    label: 'Textuppgifter svår',
+    grades: ['4-6'],
+    description: 'Textuppgifter där en summa delas med bråk.',
+    sample: ['Mira, Leo och Sara delar…', 'Hur mycket får Sara?'],
+    label: 'Textuppgifter – svår',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -269,8 +322,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'measurement-length',
-    label: 'Enhetsbyten längd',
-    featured: true,
+    grades: ['4-6'],
+    description: 'Byt mellan mm, cm, dm, m och km.',
+    sample: ['3,5 m = ___ cm', '40 mm = ___ cm'],
+    label: 'Enhetsbyten – längd',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -283,7 +338,10 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'measurement-mixed',
-    label: 'Enhetsbyten blandat',
+    grades: ['4-6'],
+    description: 'Längd, vikt, volym och tid blandat.',
+    sample: ['2 kg = ___ hg', '3 dl = ___ cl'],
+    label: 'Enhetsbyten – blandat',
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -294,12 +352,19 @@ export const PRESETS: Preset[] = [
       return state;
     },
   },
-];
-
-/** Nivå-chips: sätter samma talområde på alla fyra räknesätt, oavsett om de är aktiverade. */
-export const LEVEL_PRESETS: { label: string; min: number; max: number }[] = [
-  { label: '0–10', min: 0, max: 10 },
-  { label: '0–20', min: 0, max: 20 },
-  { label: '10–20', min: 10, max: 20 },
-  { label: '0–100', min: 0, max: 100 },
+  {
+    id: 'decimal-mul-div',
+    grades: ['4-6'],
+    description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',
+    sample: ['8 × 0,25 = ___', '3 ÷ 0,5 = ___'],
+    label: 'Decimaltal gånger och delat',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'decimal';
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Decimaltal — gånger och delat';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
 ];
