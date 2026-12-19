@@ -728,8 +728,16 @@ interface CenteredPromptOptions {
  * Delad av klockans "Klockan är ____" och geometrins "Area = ____ cm²".
  */
 function drawCenteredPromptWithBlank(doc: jsPDF, options: CenteredPromptOptions): void {
-  const { centerX, baselineY, prompt, suffix = '', answerStyle, maxWidthMm, basePt, promptSlotWidthMm } =
-    options;
+  const {
+    centerX,
+    baselineY,
+    prompt,
+    suffix = '',
+    answerStyle,
+    maxWidthMm,
+    basePt,
+    promptSlotWidthMm,
+  } = options;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(basePt);
 
@@ -1795,10 +1803,19 @@ export function renderEquationSheetToPdf(
   const promptSlotWidthMm = computeEquationPromptSlotWidthMm(doc, problems, config.fontSizePt);
   const answerSlotWidthMm = computeEquationAnswerSlotWidthMm(doc, problems, config.fontSizePt);
 
-  renderEquationSection(doc, problems, layout, config, equationOptions, promptSlotWidthMm, answerSlotWidthMm, {
-    showAnswers: false,
-    sectionLabel: null,
-  });
+  renderEquationSection(
+    doc,
+    problems,
+    layout,
+    config,
+    equationOptions,
+    promptSlotWidthMm,
+    answerSlotWidthMm,
+    {
+      showAnswers: false,
+      sectionLabel: null,
+    },
+  );
 
   if (config.includeAnswerKey) {
     doc.addPage();
