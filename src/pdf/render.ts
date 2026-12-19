@@ -42,6 +42,7 @@ import {
   GEOMETRY_FIGURE_LABEL_GAP_MM,
   HEADER_EXTRA_LINE_MM,
   MM_PER_PT,
+  PATTERN_FONT_SCALE,
   VERTICAL_BOX_GAP_FACTOR,
   VERTICAL_BOX_HEIGHT_FACTOR,
   VERTICAL_LINE_STEP_FACTOR,
@@ -1516,16 +1517,8 @@ function computePatternMetrics(
   return { fontSizePt: effectiveFontSizePt, termWidthMm, separatorWidthMm };
 }
 
-/**
- * Luft mellan varje term i en talföljd, t.ex. "2  ->  4  ->  6  ->  __  ->  10".
- * En pil i stället för ett kommatecken gör tydligare att talen hör ihop som
- * en följd (man följer pilarna) och inte bara är en lista av tal, utan att
- * avslöja själva steget mellan dem. Byggd av "-" och ">" (inte U+2192) —
- * jsPDF:s inbyggda Helvetica-typsnitt använder WinAnsi-kodning där en riktig
- * pil saknas, se motsvarande kommentar om minustecknet i OPERATION_SYMBOLS
- * (format.ts).
- */
-const PATTERN_SEPARATOR = '  ->  ';
+/** Luft mellan varje term i en talföljd, t.ex. "2   4   6   __   10". */
+const PATTERN_SEPARATOR = '   ';
 
 export function renderPatternSheetToPdf(
   problems: PatternProblem[],
@@ -1550,7 +1543,7 @@ export function renderPatternSheetToPdf(
   const metrics = computePatternMetrics(
     doc,
     problems,
-    config.fontSizePt,
+    config.fontSizePt * PATTERN_FONT_SCALE,
     patternOptions.termCount,
     layout.columnWidthMm - GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM,
   );
@@ -1606,8 +1599,8 @@ function renderPatternSection(
 /**
  * Ritar termCount termer i följd, var och en högerjusterad inom en
  * gemensam, lika bred kolumn (metrics.termWidthMm) — samma teknik som
- * drawGridProblem använder för operand A/B, så att pilarna mellan termerna
- * hamnar på samma x-position rad efter rad oavsett hur många siffror en
+ * drawGridProblem använder för operand A/B, så att mellanrummen mellan
+ * termerna hamnar på samma x-position rad efter rad oavsett hur många siffror en
  * enskild term råkar ha. Hela raden centreras i kolumnen (layoutColumnWidthMm)
  * i stället för att växa från vänsterkanten, så att talföljden ser ut som en
  * sammanhållen enhet mitt i rutan. Dolda termer (problem.hiddenIndices) ritas
