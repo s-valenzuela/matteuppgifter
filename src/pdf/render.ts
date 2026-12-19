@@ -1454,10 +1454,12 @@ function drawGeometryProblem(
 export type PatternDocumentOptions = Pick<PatternGeneratorConfig, 'termCount'>;
 
 /**
- * Hur brett varje termkolumn behöver vara — max antal siffertecken för just
- * det indexet över ALLA uppgifter i dokumentet, så att termerna (och
- * kommatecknen mellan dem) hamnar på samma x-position rad efter rad, samma
- * princip som computeOperandDigitCounts/ProblemMetrics för räknesättsbladet.
+ * Hur bred varje termkolumn behöver vara — EN gemensam bredd för alla
+ * termer i hela dokumentet (max antal siffertecken över alla uppgifter och
+ * positioner), inte en bredd per index. Det gör att alla tal (och tomrum)
+ * tar upp exakt lika stor plats, så följden läses som en rad likvärdiga
+ * rutor i stället för tal med olika bredd, samma princip som
+ * computeOperandDigitCounts/ProblemMetrics för räknesättsbladet.
  *
  * `fontSizePt` kan vara MINDRE än dokumentets valda teckenstorlek: till
  * skillnad från klockans/bråkets/geometrins figur (som alltid klämmer till
@@ -1470,7 +1472,7 @@ export type PatternDocumentOptions = Pick<PatternGeneratorConfig, 'termCount'>;
  */
 interface PatternMetrics {
   fontSizePt: number;
-  termWidthsMm: number[];
+  termWidthMm: number;
   separatorWidthMm: number;
 }
 
@@ -1481,41 +1483,49 @@ function computePatternMetrics(
   termCount: number,
   maxWidthMm: number,
 ): PatternMetrics {
-  const measure = (pt: number): { termWidthsMm: number[]; separatorWidthMm: number } => {
+  const measure = (pt: number): { termWidthMm: number; separatorWidthMm: number } => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(pt);
     const digitWidthMm = doc.getTextWidth('0');
-    const digitCounts = new Array<number>(termCount).fill(1);
+    let maxDigitCount = 1;
     for (const problem of problems) {
-      problem.terms.forEach((term, i) => {
-        digitCounts[i] = Math.max(digitCounts[i], String(term).length);
-      });
+      for (const term of problem.terms) {
+        maxDigitCount = Math.max(maxDigitCount, String(term).length);
+      }
     }
     return {
-      termWidthsMm: digitCounts.map((count) => count * digitWidthMm),
+      termWidthMm: maxDigitCount * digitWidthMm,
       separatorWidthMm: doc.getTextWidth(PATTERN_SEPARATOR),
     };
   };
 
-  let { termWidthsMm, separatorWidthMm } = measure(fontSizePt);
-  const naturalWidthMm = (widths: number[], sepWidth: number): number =>
-    widths.reduce((sum, w) => sum + w, 0) + (termCount - 1) * sepWidth;
+  let { termWidthMm, separatorWidthMm } = measure(fontSizePt);
+  const naturalWidthMm = (termWidth: number, sepWidth: number): number =>
+    termWidth * termCount + (termCount - 1) * sepWidth;
 
   let effectiveFontSizePt = fontSizePt;
-  const totalWidthMm = naturalWidthMm(termWidthsMm, separatorWidthMm);
+  const totalWidthMm = naturalWidthMm(termWidthMm, separatorWidthMm);
   if (totalWidthMm > maxWidthMm) {
     effectiveFontSizePt = Math.max(
       fontSizePt * (maxWidthMm / totalWidthMm),
       MIN_CLOCK_LABEL_FONT_PT,
     );
-    ({ termWidthsMm, separatorWidthMm } = measure(effectiveFontSizePt));
+    ({ termWidthMm, separatorWidthMm } = measure(effectiveFontSizePt));
   }
 
-  return { fontSizePt: effectiveFontSizePt, termWidthsMm, separatorWidthMm };
+  return { fontSizePt: effectiveFontSizePt, termWidthMm, separatorWidthMm };
 }
 
-/** Luft mellan varje term i en talföljd, t.ex. "2, 4, 6, __, 10". */
-const PATTERN_SEPARATOR = ', ';
+/**
+ * Luft mellan varje term i en talföljd, t.ex. "2  ->  4  ->  6  ->  __  ->  10".
+ * En pil i stället för ett kommatecken gör tydligare att talen hör ihop som
+ * en följd (man följer pilarna) och inte bara är en lista av tal, utan att
+ * avslöja själva steget mellan dem. Byggd av "-" och ">" (inte U+2192) —
+ * jsPDF:s inbyggda Helvetica-typsnitt använder WinAnsi-kodning där en riktig
+ * pil saknas, se motsvarande kommentar om minustecknet i OPERATION_SYMBOLS
+ * (format.ts).
+ */
+const PATTERN_SEPARATOR = '  ->  ';
 
 export function renderPatternSheetToPdf(
   problems: PatternProblem[],
@@ -1578,7 +1588,15 @@ function renderPatternSection(
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
-        drawPatternProblem(doc, problems[position.index], position, config, showAnswers, metrics);
+        drawPatternProblem(
+          doc,
+          problems[position.index],
+          position,
+          layout.columnWidthMm,
+          config,
+          showAnswers,
+          metrics,
+        );
       }
     }
     drawFooter(doc, page, layout.pageCount, config);
@@ -1586,17 +1604,21 @@ function renderPatternSection(
 }
 
 /**
- * Ritar termCount termer i följd, högerjusterade var och en inom sin egen
- * fasta kolumnbredd (metrics.termWidthsMm[i]) — samma teknik som
- * drawGridProblem använder för operand A/B, så att kommatecknen hamnar på
- * samma x-position rad efter rad oavsett hur många siffror en enskild term
- * råkar ha. Dolda termer (problem.hiddenIndices) ritas som en tom plats med
- * drawOperandBlank, precis som "Saknat tal"-läget i drawGridProblem.
+ * Ritar termCount termer i följd, var och en högerjusterad inom en
+ * gemensam, lika bred kolumn (metrics.termWidthMm) — samma teknik som
+ * drawGridProblem använder för operand A/B, så att pilarna mellan termerna
+ * hamnar på samma x-position rad efter rad oavsett hur många siffror en
+ * enskild term råkar ha. Hela raden centreras i kolumnen (layoutColumnWidthMm)
+ * i stället för att växa från vänsterkanten, så att talföljden ser ut som en
+ * sammanhållen enhet mitt i rutan. Dolda termer (problem.hiddenIndices) ritas
+ * som en tom plats med drawOperandBlank, precis som "Saknat tal"-läget i
+ * drawGridProblem.
  */
 function drawPatternProblem(
   doc: jsPDF,
   problem: PatternProblem,
   position: CellPosition,
+  layoutColumnWidthMm: number,
   config: DocumentConfig,
   showAnswers: boolean,
   metrics: PatternMetrics,
@@ -1605,10 +1627,12 @@ function drawPatternProblem(
   doc.setFontSize(metrics.fontSizePt);
 
   const separatorWidth = metrics.separatorWidthMm;
-  let x = position.xMm;
+  const termCount = problem.terms.length;
+  const rowWidthMm = metrics.termWidthMm * termCount + separatorWidth * Math.max(0, termCount - 1);
+  let x = position.xMm + (layoutColumnWidthMm - rowWidthMm) / 2;
 
   problem.terms.forEach((term, index) => {
-    const slotWidthMm = metrics.termWidthsMm[index];
+    const slotWidthMm = metrics.termWidthMm;
     const rightEdgeX = x + slotWidthMm;
     const isHidden = !showAnswers && problem.hiddenIndices.includes(index);
 
