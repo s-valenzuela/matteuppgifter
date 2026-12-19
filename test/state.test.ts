@@ -18,39 +18,43 @@ describe('computeDefaultInstructions', () => {
     expect(computeDefaultInstructions(state)).not.toBe('');
   });
 
-  it('klocka: en icke-tom instruktion per riktning, utom "mixed"', () => {
+  it('klocka: en icke-tom instruktion per riktning, tom när valen kräver olika', () => {
     const state = createDefaultState();
     state.sheetType = 'clock';
 
     for (const direction of ['read', 'draw', 'digital', 'digitalDraw'] as const) {
-      state.clock.direction = direction;
+      state.clock.directions = [direction];
       expect(computeDefaultInstructions(state)).not.toBe('');
     }
 
-    state.clock.direction = 'mixed';
+    state.clock.directions = ['read', 'draw', 'digital', 'digitalDraw'];
     expect(computeDefaultInstructions(state)).toBe('');
+
+    // Båda ritvarianterna har samma instruktion, så den behålls.
+    state.clock.directions = ['draw', 'digitalDraw'];
+    expect(computeDefaultInstructions(state)).toBe('Rita visarna.');
   });
 
   it('klocka: "draw" och "digitalDraw" ger samma instruktion ("Rita visarna.")', () => {
     const state = createDefaultState();
     state.sheetType = 'clock';
 
-    state.clock.direction = 'draw';
+    state.clock.directions = ['draw'];
     const drawInstruction = computeDefaultInstructions(state);
-    state.clock.direction = 'digitalDraw';
+    state.clock.directions = ['digitalDraw'];
     expect(computeDefaultInstructions(state)).toBe(drawInstruction);
   });
 
-  it('bråk: en icke-tom instruktion per riktning, utom "mixed"', () => {
+  it('bråk: en icke-tom instruktion per riktning, tom när flera är valda', () => {
     const state = createDefaultState();
     state.sheetType = 'fraction';
 
     for (const direction of ['identify', 'shade', 'identifyPercent', 'toPercent'] as const) {
-      state.fraction.direction = direction;
+      state.fraction.directions = [direction];
       expect(computeDefaultInstructions(state)).not.toBe('');
     }
 
-    state.fraction.direction = 'mixed';
+    state.fraction.directions = ['identify', 'shade'];
     expect(computeDefaultInstructions(state)).toBe('');
   });
 
@@ -60,7 +64,7 @@ describe('computeDefaultInstructions', () => {
 
     const byDirection = (['identify', 'shade', 'identifyPercent', 'toPercent'] as const).map(
       (direction) => {
-        state.fraction.direction = direction;
+        state.fraction.directions = [direction];
         return computeDefaultInstructions(state);
       },
     );

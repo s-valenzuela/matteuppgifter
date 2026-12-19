@@ -1,12 +1,10 @@
 import type {
   FractionDirection,
-  FractionDirectionMode,
   FractionGeneratorConfig,
   FractionProblem,
   FractionShape,
-  FractionShapeMode,
 } from '../types';
-import { mulberry32, pick, randomInt, type Rng } from './rng';
+import { mulberry32, orderedSelection, pick, pickChoice, randomInt } from './rng';
 
 /** Tak på omdragningsförsök innan generatorn ger upp och accepterar kandidaten den har. */
 const MAX_ATTEMPTS = 500;
@@ -19,14 +17,13 @@ const MAX_ATTEMPTS = 500;
 export const FRACTION_DENOMINATORS: readonly number[] = [2, 3, 4, 5, 6, 8, 10, 12];
 
 /** Hur många unika (form, täljare, nämnare)-kombinationer de ikryssade
- * nämnarna och den valda formen rymmer. 'mixed' form räknas som två
- * (cirkel och stapel), precis som 'mixed' riktning i clock.ts inte påverkar
- * poolstorleken (riktning är bara en rendering av samma tal). */
+ * nämnarna och formerna rymmer. Uppgiftstypen påverkar inte poolstorleken
+ * (den är bara en rendering av samma tal). */
 export function fractionPoolSize(
   denominators: readonly number[],
-  shape: FractionShapeMode,
+  shapes: readonly FractionShape[],
 ): number {
-  const shapeCount = shape === 'mixed' ? 2 : 1;
+  const shapeCount = orderedSelection(shapes, FRACTION_SHAPES).length;
   const properFractionsPerDenominator = denominators.reduce((sum, d) => sum + (d - 1), 0);
   return shapeCount * properFractionsPerDenominator;
 }
@@ -39,9 +36,11 @@ export function generateFractionProblems(config: FractionGeneratorConfig): Fract
   const rng = mulberry32(config.seed);
   const seen = config.avoidDuplicates ? new Set<string>() : undefined;
 
+  const shapes = orderedSelection(config.shapes, FRACTION_SHAPES);
+  const directions = orderedSelection(config.directions, FRACTION_DIRECTIONS);
   const problems: FractionProblem[] = [];
   for (let i = 0; i < config.count; i++) {
-    let shape = resolveShape(config.shape, rng);
+    let shape = pickChoice(rng, shapes);
     let denominator = pick(rng, config.denominators);
     let numerator = randomInt(rng, 1, denominator - 1);
 
@@ -50,7 +49,7 @@ export function generateFractionProblems(config: FractionGeneratorConfig): Fract
       // Samma "fyll på med upprepningar i stället för att hänga"-princip som
       // core/clock.ts och core/generate.ts.
       while (seen.has(fractionKey(shape, numerator, denominator)) && attempt < MAX_ATTEMPTS) {
-        shape = resolveShape(config.shape, rng);
+        shape = pickChoice(rng, shapes);
         denominator = pick(rng, config.denominators);
         numerator = randomInt(rng, 1, denominator - 1);
         attempt++;
@@ -62,7 +61,7 @@ export function generateFractionProblems(config: FractionGeneratorConfig): Fract
       numerator,
       denominator,
       shape,
-      direction: resolveDirection(config.direction, rng),
+      direction: pickChoice(rng, directions),
     });
   }
 
@@ -73,17 +72,13 @@ function fractionKey(shape: FractionShape, numerator: number, denominator: numbe
   return `${shape}:${numerator}/${denominator}`;
 }
 
-function resolveShape(mode: FractionShapeMode, rng: Rng): FractionShape {
-  return mode === 'mixed' ? pick(rng, ['circle', 'bar']) : mode;
-}
+export const FRACTION_SHAPES: readonly FractionShape[] = ['circle', 'bar'];
 
-/** 'mixed' slumpar bara mellan de figurbaserade riktningarna — 'toPercent'
- * saknar figur helt och har därför en annan, tätare sidlayout
- * ('fractionText' i layout.ts). Att blanda in 'toPercent' bland de andra
- * skulle antingen slösa bort dess vinst (om sidan ändå reserverar plats för
- * en figur som ibland inte ritas) eller kräva per-uppgift-layout, som
- * layout.ts inte stödjer (en sida har en enda layoutMode) — se
- * renderFractionSheetToPdf. */
-function resolveDirection(mode: FractionDirectionMode, rng: Rng): FractionDirection {
-  return mode === 'mixed' ? pick(rng, ['identify', 'shade', 'identifyPercent']) : mode;
-}
+/** Ordningen spelar roll: gamla länkars "Blandat" motsvarar de tre första i
+ * just den här ordningen, se decodeFractionDirections i state/urlState.ts. */
+export const FRACTION_DIRECTIONS: readonly FractionDirection[] = [
+  'identify',
+  'shade',
+  'identifyPercent',
+  'toPercent',
+];

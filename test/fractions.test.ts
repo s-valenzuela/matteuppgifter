@@ -9,8 +9,8 @@ import type { FractionGeneratorConfig } from '../src/types';
 function fractionConfig(overrides: Partial<FractionGeneratorConfig> = {}): FractionGeneratorConfig {
   return {
     denominators: [...FRACTION_DENOMINATORS],
-    shape: 'mixed',
-    direction: 'identify',
+    shapes: ['circle', 'bar'],
+    directions: ['identify'],
     showPercent: false,
     count: 20,
     avoidDuplicates: false,
@@ -21,18 +21,18 @@ function fractionConfig(overrides: Partial<FractionGeneratorConfig> = {}): Fract
 
 describe('fractionPoolSize', () => {
   it('räknar antal äkta bråk (nämnare − 1) för en enda nämnare', () => {
-    expect(fractionPoolSize([2], 'circle')).toBe(1);
-    expect(fractionPoolSize([4], 'circle')).toBe(3);
-    expect(fractionPoolSize([12], 'circle')).toBe(11);
+    expect(fractionPoolSize([2], ['circle'])).toBe(1);
+    expect(fractionPoolSize([4], ['circle'])).toBe(3);
+    expect(fractionPoolSize([12], ['circle'])).toBe(11);
   });
 
   it('summerar över flera nämnare', () => {
-    expect(fractionPoolSize([2, 3, 4], 'circle')).toBe(1 + 2 + 3);
+    expect(fractionPoolSize([2, 3, 4], ['circle'])).toBe(1 + 2 + 3);
   });
 
-  it('dubblar poolen för "mixed" form (cirkel och stapel räknas var för sig)', () => {
-    expect(fractionPoolSize([2, 3, 4], 'mixed')).toBe(2 * (1 + 2 + 3));
-    expect(fractionPoolSize([2, 3, 4], 'circle')).toBe(fractionPoolSize([2, 3, 4], 'bar'));
+  it('dubblar poolen när båda formerna är valda (cirkel och stapel räknas var för sig)', () => {
+    expect(fractionPoolSize([2, 3, 4], ['circle', 'bar'])).toBe(2 * (1 + 2 + 3));
+    expect(fractionPoolSize([2, 3, 4], ['circle'])).toBe(fractionPoolSize([2, 3, 4], ['bar']));
   });
 });
 
@@ -90,49 +90,51 @@ describe('generateFractionProblems', () => {
   it('fyller på med upprepningar i stället för att hänga när poolen är för liten', () => {
     // Nämnare 2 med en enda form rymmer bara 1 unikt bråk.
     const problems = generateFractionProblems(
-      fractionConfig({ denominators: [2], shape: 'circle', count: 50, avoidDuplicates: true }),
+      fractionConfig({ denominators: [2], shapes: ['circle'], count: 50, avoidDuplicates: true }),
     );
     expect(problems).toHaveLength(50);
   });
 
   it('ger alltid form "circle" när shape är "circle"', () => {
-    for (const p of generateFractionProblems(fractionConfig({ shape: 'circle', count: 40 }))) {
+    for (const p of generateFractionProblems(fractionConfig({ shapes: ['circle'], count: 40 }))) {
       expect(p.shape).toBe('circle');
     }
   });
 
   it('ger alltid form "bar" när shape är "bar"', () => {
-    for (const p of generateFractionProblems(fractionConfig({ shape: 'bar', count: 40 }))) {
+    for (const p of generateFractionProblems(fractionConfig({ shapes: ['bar'], count: 40 }))) {
       expect(p.shape).toBe('bar');
     }
   });
 
   it('ger båda formerna när shape är "mixed"', () => {
     const shapes = new Set(
-      generateFractionProblems(fractionConfig({ shape: 'mixed', count: 40, seed: 7 })).map(
-        (p) => p.shape,
-      ),
+      generateFractionProblems(
+        fractionConfig({ shapes: ['circle', 'bar'], count: 40, seed: 7 }),
+      ).map((p) => p.shape),
     );
     expect(shapes).toEqual(new Set(['circle', 'bar']));
   });
 
   it('ger alltid direction "identify" när direction är "identify"', () => {
     for (const p of generateFractionProblems(
-      fractionConfig({ direction: 'identify', count: 40 }),
+      fractionConfig({ directions: ['identify'], count: 40 }),
     )) {
       expect(p.direction).toBe('identify');
     }
   });
 
   it('ger alltid direction "shade" när direction är "shade"', () => {
-    for (const p of generateFractionProblems(fractionConfig({ direction: 'shade', count: 40 }))) {
+    for (const p of generateFractionProblems(
+      fractionConfig({ directions: ['shade'], count: 40 }),
+    )) {
       expect(p.direction).toBe('shade');
     }
   });
 
   it('ger alltid direction "identifyPercent" när direction är "identifyPercent"', () => {
     for (const p of generateFractionProblems(
-      fractionConfig({ direction: 'identifyPercent', count: 40 }),
+      fractionConfig({ directions: ['identifyPercent'], count: 40 }),
     )) {
       expect(p.direction).toBe('identifyPercent');
     }
@@ -140,7 +142,7 @@ describe('generateFractionProblems', () => {
 
   it('ger alltid direction "toPercent" när direction är "toPercent"', () => {
     for (const p of generateFractionProblems(
-      fractionConfig({ direction: 'toPercent', count: 40 }),
+      fractionConfig({ directions: ['toPercent'], count: 40 }),
     )) {
       expect(p.direction).toBe('toPercent');
     }
@@ -148,9 +150,13 @@ describe('generateFractionProblems', () => {
 
   it('ger de tre figurbaserade riktningarna (inte "toPercent") när direction är "mixed"', () => {
     const directions = new Set(
-      generateFractionProblems(fractionConfig({ direction: 'mixed', count: 40, seed: 7 })).map(
-        (p) => p.direction,
-      ),
+      generateFractionProblems(
+        fractionConfig({
+          directions: ['identify', 'shade', 'identifyPercent'],
+          count: 40,
+          seed: 7,
+        }),
+      ).map((p) => p.direction),
     );
     expect(directions).toEqual(new Set(['identify', 'shade', 'identifyPercent']));
   });

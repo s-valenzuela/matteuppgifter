@@ -1,14 +1,12 @@
 import type {
   GeometryGeneratorConfig,
   GeometryMeasure,
-  GeometryMeasureMode,
   GeometryProblem,
   GeometryShape,
-  GeometryShapeMode,
   Range,
 } from '../types';
 import { formatDecimal1 } from './numberFormat';
-import { mulberry32, pick, randomInt, type Rng } from './rng';
+import { mulberry32, orderedSelection, pick, pickChoice, randomInt, type Rng } from './rng';
 
 /** Tak på omdragningsförsök innan generatorn ger upp och accepterar kandidaten den har. */
 const MAX_ATTEMPTS = 500;
@@ -42,8 +40,8 @@ export const PYTHAGOREAN_TRIPLES: readonly (readonly [number, number, number])[]
   [20, 21, 29],
 ];
 
-const GEOMETRY_SHAPES: readonly GeometryShape[] = ['rectangle', 'triangle', 'circle'];
-const GEOMETRY_MEASURES: readonly GeometryMeasure[] = ['area', 'perimeter'];
+export const GEOMETRY_SHAPES: readonly GeometryShape[] = ['rectangle', 'triangle', 'circle'];
+export const GEOMETRY_MEASURES: readonly GeometryMeasure[] = ['area', 'perimeter'];
 
 export function generateGeometryProblems(config: GeometryGeneratorConfig): GeometryProblem[] {
   if (config.count <= 0) {
@@ -76,8 +74,8 @@ export function generateGeometryProblems(config: GeometryGeneratorConfig): Geome
 }
 
 function createProblem(config: GeometryGeneratorConfig, range: Range, rng: Rng): GeometryProblem {
-  const shape = resolveShape(config.shape, rng);
-  const measure = resolveMeasure(config.measure, rng);
+  const shape = pickChoice(rng, orderedSelection(config.shapes, GEOMETRY_SHAPES));
+  const measure = pickChoice(rng, orderedSelection(config.measures, GEOMETRY_MEASURES));
 
   switch (shape) {
     case 'rectangle':
@@ -134,14 +132,6 @@ function normalizeSideRange(range: Range): Range {
   return { min, max };
 }
 
-function resolveShape(mode: GeometryShapeMode, rng: Rng): GeometryShape {
-  return mode === 'mixed' ? pick(rng, GEOMETRY_SHAPES) : mode;
-}
-
-function resolveMeasure(mode: GeometryMeasureMode, rng: Rng): GeometryMeasure {
-  return mode === 'mixed' ? pick(rng, GEOMETRY_MEASURES) : mode;
-}
-
 function geometryKey(problem: GeometryProblem): string {
   switch (problem.shape) {
     case 'rectangle':
@@ -163,10 +153,8 @@ function geometryKey(problem: GeometryProblem): string {
 export function geometryPoolSize(config: GeometryGeneratorConfig): number {
   const { min, max } = normalizeSideRange(config.sideRange);
   const size = max - min + 1;
-  const shapes: readonly GeometryShape[] =
-    config.shape === 'mixed' ? GEOMETRY_SHAPES : [config.shape];
-  const measures: readonly GeometryMeasure[] =
-    config.measure === 'mixed' ? GEOMETRY_MEASURES : [config.measure];
+  const shapes = orderedSelection(config.shapes, GEOMETRY_SHAPES);
+  const measures = orderedSelection(config.measures, GEOMETRY_MEASURES);
 
   let total = 0;
   for (const shape of shapes) {
@@ -225,7 +213,7 @@ export function geometryUnit(measure: GeometryMeasure): string {
 }
 
 /** Etiketten framför svarsfältet, t.ex. "Area = " — behövs särskilt i
- * 'mixed'-läget, där uppgifterna växlar mellan area och omkrets. */
+ * när både area och omkrets är valda och uppgifterna växlar. */
 export function geometryMeasureLabel(measure: GeometryMeasure): string {
   return measure === 'area' ? 'Area' : 'Omkrets';
 }

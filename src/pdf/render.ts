@@ -799,12 +799,12 @@ function drawClockDigitalPrompt(
  */
 /** Den del av FractionGeneratorConfig som faktiskt behövs för att RITA ett
  * bråkblad — count/avoidDuplicates/seed styr bara genereringen, se
- * core/fractions.ts. `direction` behövs (utöver per-uppgift på
+ * core/fractions.ts. `directions` behövs (utöver per-uppgift på
  * FractionProblem) för att avgöra vilken layoutMode hela sidan ska använda
- * INNAN uppgifterna finns, se renderFractionSheetToPdf — 'toPercent' saknar
- * figur och använder 'fractionText' i stället för 'fraction'. Samma mönster
+ * INNAN uppgifterna finns, se renderFractionSheetToPdf — bara 'toPercent'
+ * saknar figur och använder då 'fractionText' i stället för 'fraction'. Samma mönster
  * som ClockDocumentOptions i övrigt. */
-export type FractionDocumentOptions = Pick<FractionGeneratorConfig, 'showPercent' | 'direction'>;
+export type FractionDocumentOptions = Pick<FractionGeneratorConfig, 'showPercent' | 'directions'>;
 
 export function renderFractionSheetToPdf(
   problems: FractionProblem[],
@@ -812,11 +812,14 @@ export function renderFractionSheetToPdf(
   fractionOptions: FractionDocumentOptions,
 ): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  // 'toPercent' slumpas aldrig fram av 'mixed' (se resolveDirection i
-  // core/fractions.ts), så om den valts är den den ENDA riktningen på hela
-  // sidan — annars är 'fraction' alltid rätt, oavsett om enskilda uppgifter
-  // råkar bli 'identify'/'shade'/'identifyPercent' via 'mixed'.
-  const layoutMode = fractionOptions.direction === 'toPercent' ? 'fractionText' : 'fraction';
+  // Den lägre 'fractionText'-raden räcker bara när INGEN uppgift har figur.
+  // Blandas 'toPercent' med figuruppgifter används figurlayouten för hela
+  // sidan — drawFractionProblem ritar 'toPercent' utan figur per uppgift.
+  const layoutMode =
+    fractionOptions.directions.length > 0 &&
+    fractionOptions.directions.every((d) => d === 'toPercent')
+      ? 'fractionText'
+      : 'fraction';
   const layout = computeGridLayout({
     problemCount: problems.length,
     fontSizePt: config.fontSizePt,
@@ -970,7 +973,7 @@ function drawFractionProblem(
 }
 
 /**
- * 'toPercent' — helt utan figur (se resolveDirection i core/fractions.ts):
+ * 'toPercent' — helt utan figur (se FRACTION_DIRECTIONS i core/fractions.ts):
  * bråket ritas uppställt precis som facit/"shade" alltid gör, och eleven
  * skriver om det till procent till höger om strecket i stället för att
  * läsa av en färglagd figur. Radhöjden är layoutMode 'fractionText' i
@@ -1380,7 +1383,7 @@ function renderGeometrySection(
 /**
  * Figuren (med sina mått) överst, svarsraden under: "Area = ____ cm²", eller
  * med svaret ifyllt i facit. Etiketten skrivs ut även när bara ett mått är
- * valt — i 'mixed'-läget växlar uppgifterna mellan area och omkrets, och då
+ * valt — är båda valda växlar uppgifterna mellan area och omkrets, och då
  * måste varje uppgift säga vilket den frågar efter.
  *
  * position.yMm är (liksom i de andra layouterna) baslinjen för radens sista
@@ -1641,15 +1644,20 @@ function formatEquationLeftSide(problem: EquationProblem): string {
 
 /**
  * Ekvationsblad delar sidhuvud/sidfot och sidbrytningslogik med de andra
- * renderXToPdf-funktionerna. Uppgiftsformatet beror på direction:
+ * renderXToPdf-funktionerna. Uppgiftsformatet beror på varje uppgifts direction:
  * 'symbolic' — en centrerad rad "x + 5 = 12   x = ____", se
  * drawEquationSymbolicProblem. 'word' — en radbruten textuppgift plus en
  * egen "Svar: ..."-rad, se drawEquationWordProblem. Det är den enda delen av
  * EquationGeneratorConfig som behöver finnas kvar vid ritningen (resten
  * påverkar bara genereringen), därav EquationDocumentOptions — samma mönster
- * som ClockDocumentOptions/PatternDocumentOptions.
+ * som ClockDocumentOptions/PatternDocumentOptions. Ingår textuppgifter
+ * används textuppgifternas (högre) radhöjd för hela sidan, även för de
+ * symboliska raderna.
  */
-export type EquationDocumentOptions = Pick<EquationGeneratorConfig, 'direction' | 'wordDifficulty'>;
+export type EquationDocumentOptions = Pick<
+  EquationGeneratorConfig,
+  'directions' | 'wordDifficulty'
+>;
 
 /** 'equationWord'/'equationWordMedium'/'equationWordHard' beroende på
  * svårighetsgrad, se EQUATION_WORD_MAX_LINES_BY_DIFFICULTY nedan för samma
@@ -1682,10 +1690,9 @@ export function renderEquationSheetToPdf(
     problemCount: problems.length,
     fontSizePt: config.fontSizePt,
     columns: config.columns,
-    layout:
-      equationOptions.direction === 'word'
-        ? equationWordLayoutMode(equationOptions.wordDifficulty)
-        : 'equation',
+    layout: equationOptions.directions.includes('word')
+      ? equationWordLayoutMode(equationOptions.wordDifficulty)
+      : 'equation',
     metrics: layoutMetricsFor(config, problems.length),
   });
 
@@ -1728,7 +1735,7 @@ function renderEquationSection(
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
-        if (equationOptions.direction === 'word') {
+        if (problems[position.index].direction === 'word') {
           drawEquationWordProblem(
             doc,
             problems[position.index],

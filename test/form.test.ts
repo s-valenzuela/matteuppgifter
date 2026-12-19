@@ -119,7 +119,7 @@ describe('ekvationer: nivåerna Lätt, Medel och Svår', () => {
     const { $, form } = mount('equation');
     $<HTMLButtonElement>('#level-medium').click();
     expect(form.getState().equation.wordDifficulty).toBe('medium');
-    expect(form.getState().equation.direction).toBe('word');
+    expect(form.getState().equation.directions).toEqual(['word']);
     expect($<HTMLElement>('#equation-direction-field').hidden).toBe(true);
 
     $<HTMLButtonElement>('#level-easy').click();
@@ -150,5 +150,57 @@ describe('ekvationer: nivåerna Lätt, Medel och Svår', () => {
     for (const problem of generateEquationProblems({ ...hard, count: 5, seed: 1 })) {
       expect(problem.word.answerLine).toMatch(/\d+\/\d+ av pengarna/);
     }
+  });
+});
+
+describe('flera uppgiftstyper per blad', () => {
+  function toggle(el: HTMLInputElement) {
+    el.checked = !el.checked;
+    el.dispatchEvent(new Event('change'));
+  }
+
+  it('bråk: kan kryssa i både "Läs av figuren" och "Färglägg figuren"', () => {
+    const { $, form } = mount('fraction', (state) => {
+      state.document.header.instructions = 'Skriv bråket.';
+    });
+    expect($<HTMLInputElement>('#fraction-dir-identify').checked).toBe(true);
+    toggle($<HTMLInputElement>('#fraction-dir-shade'));
+    expect(form.getState().fraction.directions).toEqual(['identify', 'shade']);
+    // Instruktionen följer bara med så länge den är gemensam för de valda typerna.
+    expect(form.getState().document.header.instructions).toBe('');
+    toggle($<HTMLInputElement>('#fraction-dir-identify'));
+    expect(form.getState().document.header.instructions).toBe('Färglägg figuren.');
+  });
+
+  it('går inte att kryssa ur den sista uppgiftstypen', () => {
+    const { $, form } = mount('clock');
+    const read = $<HTMLInputElement>('#clock-dir-read');
+    toggle(read);
+    expect(read.checked).toBe(true);
+    expect(form.getState().clock.directions).toEqual(['read']);
+  });
+
+  it('visar enhetsval för alla valda storheter', () => {
+    const { $ } = mount('measurement');
+    expect($<HTMLElement>('#measurement-units-time').hidden).toBe(true);
+    toggle($<HTMLInputElement>('#measurement-quantity-time'));
+    expect($<HTMLElement>('#measurement-units-time').hidden).toBe(false);
+    expect($<HTMLElement>('#measurement-units-length').hidden).toBe(false);
+  });
+
+  it('döljer "Form" bara när ingen vald bråkuppgift har figur', () => {
+    const { $ } = mount('fraction', (state) => {
+      state.fraction.directions = ['toPercent'];
+    });
+    expect($<HTMLElement>('#fraction-shape-field').hidden).toBe(true);
+    toggle($<HTMLInputElement>('#fraction-dir-shade'));
+    expect($<HTMLElement>('#fraction-shape-field').hidden).toBe(false);
+  });
+
+  it('ekvationer: döljer negativa tal när textuppgifter ingår', () => {
+    const { $ } = mount('equation');
+    expect($<HTMLElement>('#equation-allowNegative-field').hidden).toBe(false);
+    toggle($<HTMLInputElement>('#equation-dir-word'));
+    expect($<HTMLElement>('#equation-allowNegative-field').hidden).toBe(true);
   });
 });

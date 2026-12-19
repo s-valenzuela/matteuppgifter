@@ -2,11 +2,10 @@ import type {
   MeasurementGeneratorConfig,
   MeasurementProblem,
   MeasurementQuantity,
-  MeasurementQuantityMode,
   Range,
 } from '../types';
 import { formatDecimal1 } from './numberFormat';
-import { mulberry32, pick, randomInt, type Rng } from './rng';
+import { mulberry32, orderedSelection, pickChoice, randomInt, type Rng } from './rng';
 
 /** Tak på omdragningsförsök innan generatorn ger upp och accepterar kandidaten den har. */
 const MAX_ATTEMPTS = 500;
@@ -91,14 +90,14 @@ export function generateMeasurementProblems(
 
   const problems: MeasurementProblem[] = [];
   for (let i = 0; i < config.count; i++) {
-    let problem = createProblem(config.quantity, usable, range, rng);
+    let problem = createProblem(usable, range, rng);
 
     if (seen) {
       let attempt = 0;
       // Samma "fyll på med upprepningar i stället för att hänga"-princip som
       // core/geometry.ts och core/patterns.ts.
       while (seen.has(measurementKey(problem)) && attempt < MAX_ATTEMPTS) {
-        problem = createProblem(config.quantity, usable, range, rng);
+        problem = createProblem(usable, range, rng);
         attempt++;
       }
       seen.add(measurementKey(problem));
@@ -121,7 +120,7 @@ export function generateMeasurementProblems(
 function resolveUsableQuantities(
   config: MeasurementGeneratorConfig,
 ): Partial<Record<MeasurementQuantity, readonly UnitDef[]>> {
-  const wanted = config.quantity === 'mixed' ? MEASUREMENT_QUANTITIES : [config.quantity];
+  const wanted = orderedSelection(config.quantities, MEASUREMENT_QUANTITIES);
   const result: Partial<Record<MeasurementQuantity, readonly UnitDef[]>> = {};
   for (const quantity of wanted) {
     const allowed = new Set(config.units[quantity]);
@@ -146,12 +145,11 @@ function resolveUsableQuantities(
  * så det finns aldrig något att runda där.
  */
 function createProblem(
-  mode: MeasurementQuantityMode,
   usable: Partial<Record<MeasurementQuantity, readonly UnitDef[]>>,
   range: Range,
   rng: Rng,
 ): MeasurementProblem {
-  const quantity = resolveQuantity(mode, usable, rng);
+  const quantity = pickChoice(rng, Object.keys(usable) as MeasurementQuantity[]);
   const units = usable[quantity]!;
   const pairIndex = randomInt(rng, 0, units.length - 2);
   const fineUnit = units[pairIndex];
@@ -179,16 +177,6 @@ function createProblem(
     toUnit: fineUnit.symbol,
     answerText: formatDecimal1(answerValue),
   };
-}
-
-function resolveQuantity(
-  mode: MeasurementQuantityMode,
-  usable: Partial<Record<MeasurementQuantity, readonly UnitDef[]>>,
-  rng: Rng,
-): MeasurementQuantity {
-  return mode === 'mixed'
-    ? pick(rng, Object.keys(usable) as MeasurementQuantity[])
-    : (mode as MeasurementQuantity);
 }
 
 function measurementKey(problem: MeasurementProblem): string {

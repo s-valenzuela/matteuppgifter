@@ -37,7 +37,7 @@ import { baseConfig, opConfig } from './helpers';
 function baseClockConfig(overrides: Partial<ClockGeneratorConfig> = {}): ClockGeneratorConfig {
   return {
     steps: ['hour', 'half', 'quarter', 'five'],
-    direction: 'read',
+    directions: ['read'],
     showNumerals: true,
     showMinuteTicks: false,
     count: 12,
@@ -52,8 +52,8 @@ function baseFractionConfig(
 ): FractionGeneratorConfig {
   return {
     denominators: [...FRACTION_DENOMINATORS],
-    shape: 'mixed',
-    direction: 'identify',
+    shapes: ['circle', 'bar'],
+    directions: ['identify'],
     showPercent: false,
     // 9, inte 12 som klockans motsvarighet — bråkfigurens två textrader
     // (täljare/streck/nämnare, se drawStackedFractionText) gör varje rad
@@ -347,11 +347,17 @@ describe('renderClockSheetToPdf', () => {
   });
 
   it('fungerar för alla riktningar, svarsstilar och minutgrupper, med facit, utan att kasta fel', () => {
-    for (const direction of ['read', 'draw', 'digital', 'digitalDraw', 'mixed'] as const) {
+    for (const directions of [
+      ['read'],
+      ['draw'],
+      ['digital'],
+      ['digitalDraw'],
+      ['read', 'draw', 'digital', 'digitalDraw'],
+    ] as const) {
       for (const answerStyle of ['blank', 'line', 'box'] as const) {
         for (const steps of [['hour'], ['half'], ['quarter'], ['five']] as const) {
           const problems = generateClockProblems(
-            baseClockConfig({ direction, steps: [...steps], count: 20 }),
+            baseClockConfig({ directions: [...directions], steps: [...steps], count: 20 }),
           );
           const doc = renderClockSheetToPdf(
             problems,
@@ -385,7 +391,7 @@ describe('renderFractionSheetToPdf', () => {
   ): FractionDocumentOptions {
     return {
       showPercent: false,
-      direction: 'identify',
+      directions: ['identify'],
       ...overrides,
     };
   }
@@ -442,18 +448,28 @@ describe('renderFractionSheetToPdf', () => {
   });
 
   it('fungerar för alla figurbaserade riktningar, former, svarsstilar, nämnare och procentvisning, med facit, utan att kasta fel', () => {
-    for (const direction of ['identify', 'shade', 'identifyPercent', 'mixed'] as const) {
-      for (const shape of ['circle', 'bar', 'mixed'] as const) {
+    for (const directions of [
+      ['identify'],
+      ['shade'],
+      ['identifyPercent'],
+      ['identify', 'shade', 'identifyPercent'],
+    ] as const) {
+      for (const shapes of [['circle'], ['bar'], ['circle', 'bar']] as const) {
         for (const answerStyle of ['blank', 'line', 'box'] as const) {
           for (const showPercent of [true, false]) {
             for (const denominators of [[2], [3], [4], [5, 6], [8, 10, 12]]) {
               const problems = generateFractionProblems(
-                baseFractionConfig({ direction, shape, denominators, count: 20 }),
+                baseFractionConfig({
+                  directions: [...directions],
+                  shapes: [...shapes],
+                  denominators,
+                  count: 20,
+                }),
               );
               const doc = renderFractionSheetToPdf(
                 problems,
                 baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-                fractionOptions({ showPercent, direction }),
+                fractionOptions({ showPercent, directions: [...directions] }),
               );
               expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
             }
@@ -468,12 +484,12 @@ describe('renderFractionSheetToPdf', () => {
       for (const answerStyle of ['blank', 'line', 'box'] as const) {
         for (const denominators of [[2], [3], [4], [5, 6], [8, 10, 12]]) {
           const problems = generateFractionProblems(
-            baseFractionConfig({ direction: 'toPercent', denominators, count: 20 }),
+            baseFractionConfig({ directions: ['toPercent'], denominators, count: 20 }),
           );
           const doc = renderFractionSheetToPdf(
             problems,
             baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-            fractionOptions({ direction: 'toPercent' }),
+            fractionOptions({ directions: ['toPercent'] }),
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -482,7 +498,7 @@ describe('renderFractionSheetToPdf', () => {
 
     it('använder layoutMode "fractionText" (tätare, ingen figur reserverad)', () => {
       const problems = generateFractionProblems(
-        baseFractionConfig({ direction: 'toPercent', count: 60, avoidDuplicates: false }),
+        baseFractionConfig({ directions: ['toPercent'], count: 60, avoidDuplicates: false }),
       );
       const config = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
       const layout = computeGridLayout({
@@ -495,7 +511,7 @@ describe('renderFractionSheetToPdf', () => {
       const doc = renderFractionSheetToPdf(
         problems,
         config,
-        fractionOptions({ direction: 'toPercent' }),
+        fractionOptions({ directions: ['toPercent'] }),
       );
       expect(doc.getNumberOfPages()).toBe(layout.pageCount);
     });
@@ -547,7 +563,7 @@ describe('header.instructions och exampleFirst', () => {
         render: (config) =>
           renderFractionSheetToPdf(fractionProblems, config, {
             showPercent: false,
-            direction: 'identify',
+            directions: ['identify'],
           }).getNumberOfPages(),
       },
     ];
@@ -624,7 +640,7 @@ describe('header.instructions och exampleFirst', () => {
     });
     const fractionDoc = renderFractionSheetToPdf(fractionProblems, config, {
       showPercent: false,
-      direction: 'shade',
+      directions: ['shade'],
     });
 
     for (const doc of [arithmeticDoc, clockDoc, fractionDoc]) {
@@ -654,7 +670,7 @@ describe('header.instructions och exampleFirst', () => {
     expect(
       renderFractionSheetToPdf([], config, {
         showPercent: false,
-        direction: 'identify',
+        directions: ['identify'],
       }).getNumberOfPages(),
     ).toBe(1);
   });
@@ -671,8 +687,8 @@ describe('renderGeometrySheetToPdf', () => {
     overrides: Partial<GeometryGeneratorConfig> = {},
   ): GeometryGeneratorConfig {
     return {
-      shape: 'mixed',
-      measure: 'mixed',
+      shapes: ['rectangle', 'triangle', 'circle'],
+      measures: ['area', 'perimeter'],
       sideRange: { min: 2, max: 10 },
       showUnits: true,
       count: 9,
@@ -734,12 +750,22 @@ describe('renderGeometrySheetToPdf', () => {
   });
 
   it('fungerar för alla figurer, mått, svarsstilar och enhetsval, med facit, utan att kasta fel', () => {
-    for (const shape of ['rectangle', 'triangle', 'circle', 'mixed'] as const) {
-      for (const measure of ['area', 'perimeter', 'mixed'] as const) {
+    for (const shapes of [
+      ['rectangle'],
+      ['triangle'],
+      ['circle'],
+      ['rectangle', 'triangle', 'circle'],
+    ] as const) {
+      for (const measures of [['area'], ['perimeter'], ['area', 'perimeter']] as const) {
         for (const answerStyle of ['blank', 'line', 'box'] as const) {
           for (const showUnits of [true, false]) {
             const problems = generateGeometryProblems(
-              baseGeometryConfig({ shape, measure, showUnits, count: 12 }),
+              baseGeometryConfig({
+                shapes: [...shapes],
+                measures: [...measures],
+                showUnits,
+                count: 12,
+              }),
             );
             const doc = renderGeometrySheetToPdf(
               problems,
@@ -916,7 +942,7 @@ describe('renderEquationSheetToPdf', () => {
       operations: { add: true, sub: true, mul: true, div: true },
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
       count: 9,
       avoidDuplicates: true,
@@ -928,7 +954,7 @@ describe('renderEquationSheetToPdf', () => {
   it('genererar en icke-tom PDF för ett litet ekvationsblad', () => {
     const problems = generateEquationProblems(baseEquationConfig());
     const doc = renderEquationSheetToPdf(problems, baseDocumentConfig(), {
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
     });
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
@@ -937,7 +963,7 @@ describe('renderEquationSheetToPdf', () => {
 
   it('lämnar en enda tom sida med bara rubriken när inga uppgifter finns', () => {
     const doc = renderEquationSheetToPdf([], baseDocumentConfig(), {
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
     });
     expect(doc.getNumberOfPages()).toBe(1);
@@ -956,7 +982,7 @@ describe('renderEquationSheetToPdf', () => {
     });
 
     const doc = renderEquationSheetToPdf(problems, config, {
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
     });
     expect(doc.getNumberOfPages()).toBe(layout.pageCount);
@@ -975,13 +1001,13 @@ describe('renderEquationSheetToPdf', () => {
     });
 
     const withoutKey = renderEquationSheetToPdf(problems, config, {
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
     });
     const withKey = renderEquationSheetToPdf(
       problems,
       { ...config, includeAnswerKey: true },
-      { direction: 'symbolic', wordDifficulty: 'easy' },
+      { directions: ['symbolic'], wordDifficulty: 'easy' },
     );
 
     expect(withoutKey.getNumberOfPages()).toBe(layout.pageCount);
@@ -1000,7 +1026,7 @@ describe('renderEquationSheetToPdf', () => {
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-            { direction: 'symbolic', wordDifficulty: 'easy' },
+            { directions: ['symbolic'], wordDifficulty: 'easy' },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -1015,7 +1041,7 @@ describe('renderEquationSheetToPdf', () => {
         const doc = renderEquationSheetToPdf(
           problems,
           baseDocumentConfig({ columns, fontSizePt }),
-          { direction: 'symbolic', wordDifficulty: 'easy' },
+          { directions: ['symbolic'], wordDifficulty: 'easy' },
         );
         expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
       }
@@ -1035,7 +1061,7 @@ describe('renderEquationSheetToPdf', () => {
       },
     });
     const doc = renderEquationSheetToPdf(problems, config, {
-      direction: 'symbolic',
+      directions: ['symbolic'],
       wordDifficulty: 'easy',
     });
     expect(doc.getNumberOfPages()).toBe(2);
@@ -1049,12 +1075,12 @@ describe('renderEquationSheetToPdf', () => {
           const operations = { add: false, sub: false, mul: false, div: false };
           operations[op] = true;
           const problems = generateEquationProblems(
-            baseEquationConfig({ operations, direction: 'word', count: 12 }),
+            baseEquationConfig({ operations, directions: ['word'], count: 12 }),
           );
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-            { direction: 'word', wordDifficulty: 'easy' },
+            { directions: ['word'], wordDifficulty: 'easy' },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -1063,7 +1089,7 @@ describe('renderEquationSheetToPdf', () => {
 
     it('matchar sidantalet från layout-beräkningen för "equationWord"-läget', () => {
       const problems = generateEquationProblems(
-        baseEquationConfig({ direction: 'word', count: 40, avoidDuplicates: false }),
+        baseEquationConfig({ directions: ['word'], count: 40, avoidDuplicates: false }),
       );
       const config = baseDocumentConfig({ columns: 2, fontSizePt: 14 });
       const layout = computeGridLayout({
@@ -1074,7 +1100,7 @@ describe('renderEquationSheetToPdf', () => {
       });
 
       const doc = renderEquationSheetToPdf(problems, config, {
-        direction: 'word',
+        directions: ['word'],
         wordDifficulty: 'easy',
       });
       expect(doc.getNumberOfPages()).toBe(layout.pageCount);
@@ -1082,14 +1108,14 @@ describe('renderEquationSheetToPdf', () => {
 
     it('fungerar för smala kolumner och extrema teckenstorlekar (långa textrader) utan att kasta fel', () => {
       const problems = generateEquationProblems(
-        baseEquationConfig({ direction: 'word', count: 12 }),
+        baseEquationConfig({ directions: ['word'], count: 12 }),
       );
       for (const columns of [1, 2, 3, 6] as const) {
         for (const fontSizePt of [10, 14, 24, 32]) {
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ columns, fontSizePt }),
-            { direction: 'word', wordDifficulty: 'easy' },
+            { directions: ['word'], wordDifficulty: 'easy' },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -1101,13 +1127,13 @@ describe('renderEquationSheetToPdf', () => {
     for (const wordDifficulty of ['medium', 'hard'] as const) {
       it(`genererar en icke-tom PDF för wordDifficulty "${wordDifficulty}", med facit, utan att kasta fel`, () => {
         const problems = generateEquationProblems(
-          baseEquationConfig({ direction: 'word', wordDifficulty, count: 12 }),
+          baseEquationConfig({ directions: ['word'], wordDifficulty, count: 12 }),
         );
         for (const answerStyle of ['blank', 'line', 'box'] as const) {
           const doc = renderEquationSheetToPdf(
             problems,
             baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
-            { direction: 'word', wordDifficulty },
+            { directions: ['word'], wordDifficulty },
           );
           expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
         }
@@ -1116,7 +1142,7 @@ describe('renderEquationSheetToPdf', () => {
       it(`matchar sidantalet från layout-beräkningen för wordDifficulty "${wordDifficulty}"`, () => {
         const problems = generateEquationProblems(
           baseEquationConfig({
-            direction: 'word',
+            directions: ['word'],
             wordDifficulty,
             count: 40,
             avoidDuplicates: false,
@@ -1131,7 +1157,7 @@ describe('renderEquationSheetToPdf', () => {
         });
 
         const doc = renderEquationSheetToPdf(problems, config, {
-          direction: 'word',
+          directions: ['word'],
           wordDifficulty,
         });
         expect(doc.getNumberOfPages()).toBe(layout.pageCount);
@@ -1139,14 +1165,14 @@ describe('renderEquationSheetToPdf', () => {
 
       it(`fungerar för smala kolumner och extrema teckenstorlekar för wordDifficulty "${wordDifficulty}" utan att kasta fel`, () => {
         const problems = generateEquationProblems(
-          baseEquationConfig({ direction: 'word', wordDifficulty, count: 12 }),
+          baseEquationConfig({ directions: ['word'], wordDifficulty, count: 12 }),
         );
         for (const columns of [1, 2, 3, 6] as const) {
           for (const fontSizePt of [10, 14, 24, 32]) {
             const doc = renderEquationSheetToPdf(
               problems,
               baseDocumentConfig({ columns, fontSizePt }),
-              { direction: 'word', wordDifficulty },
+              { directions: ['word'], wordDifficulty },
             );
             expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
           }
@@ -1161,7 +1187,7 @@ describe('renderMeasurementSheetToPdf', () => {
     overrides: Partial<MeasurementGeneratorConfig> = {},
   ): MeasurementGeneratorConfig {
     return {
-      quantity: 'mixed',
+      quantities: ['length', 'mass', 'volume', 'time'],
       units: {
         length: [...MEASUREMENT_UNITS.length],
         mass: [...MEASUREMENT_UNITS.mass],
@@ -1224,10 +1250,16 @@ describe('renderMeasurementSheetToPdf', () => {
   });
 
   it('fungerar för alla storheter och svarsstilar, med facit, utan att kasta fel', () => {
-    for (const quantity of ['length', 'mass', 'volume', 'time', 'mixed'] as const) {
+    for (const quantities of [
+      ['length'],
+      ['mass'],
+      ['volume'],
+      ['time'],
+      ['length', 'mass', 'volume', 'time'],
+    ] as const) {
       for (const answerStyle of ['blank', 'line', 'box'] as const) {
         const problems = generateMeasurementProblems(
-          baseMeasurementConfig({ quantity, count: 12 }),
+          baseMeasurementConfig({ quantities: [...quantities], count: 12 }),
         );
         const doc = renderMeasurementSheetToPdf(
           problems,
