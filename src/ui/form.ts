@@ -20,7 +20,12 @@ import type {
   SheetType,
 } from '../types';
 import { applyLevel, detectLevel, LEVEL_LABELS, LEVELS, levelHint } from './levels';
-import { computeDefaultInstructions, SHEET_TYPE_LABELS, type AppState } from './state';
+import {
+  computeDefaultInstructions,
+  computeDefaultTitle,
+  SHEET_TYPE_LABELS,
+  type AppState,
+} from './state';
 
 const OPERATION_LABELS: Record<Operation, string> = {
   add: 'Addition (+)',
@@ -504,19 +509,25 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   }
 
   /**
-   * Uppdaterar header.instructions till det nya standardvärdet, men BARA om
-   * fältet fortfarande stod på det GAMLA standardvärdet — annars skulle en
-   * användares egen, handskrivna instruktionstext skrivas över varje gång
-   * bladtyp eller riktning ändras. `change` ska vara den funktion som faktiskt
-   * utför state-ändringen (sheetType/clockDirection/fractionDirection/
-   * missingNumber) — standardvärdet räknas ut både före och efter den.
+   * Uppdaterar header.instructions och header.title till sina nya
+   * standardvärden, men BARA om fälten fortfarande stod på de GAMLA
+   * standardvärdena — annars skulle en användares egen, handskrivna rubrik
+   * eller instruktionstext skrivas över varje gång bladtyp eller riktning
+   * ändras. `change` ska vara den funktion som faktiskt utför
+   * state-ändringen (sheetType/clockDirection/fractionDirection/
+   * missingNumber) — standardvärdena räknas ut både före och efter den.
    */
   function updateInstructionsIfDefault(change: () => void): void {
-    const previousDefault = computeDefaultInstructions(state);
-    const hadDefault = state.document.header.instructions === previousDefault;
+    const previousInstructions = computeDefaultInstructions(state);
+    const hadDefaultInstructions = state.document.header.instructions === previousInstructions;
+    const previousTitle = computeDefaultTitle(state);
+    const hadDefaultTitle = state.document.header.title === previousTitle;
     change();
-    if (hadDefault) {
+    if (hadDefaultInstructions) {
       state.document.header.instructions = computeDefaultInstructions(state);
+    }
+    if (hadDefaultTitle) {
+      state.document.header.title = computeDefaultTitle(state);
     }
   }
 

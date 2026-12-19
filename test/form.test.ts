@@ -32,6 +32,25 @@ describe('formulärets grundval', () => {
     expect($<HTMLElement>('#basic-fraction').hidden).toBe(false);
   });
 
+  it('uppdaterar rubriken till bladtypens standardrubrik när man byter bladtyp', () => {
+    const { $, form } = mount();
+    const select = $<HTMLSelectElement>('#sheet-type');
+    select.value = 'fraction';
+    select.dispatchEvent(new Event('change'));
+    expect(form.getState().document.header.title).toBe('Bråk');
+    expect($<HTMLInputElement>('#title').value).toBe('Bråk');
+  });
+
+  it('skriver inte över en egen, handskriven rubrik när man byter bladtyp', () => {
+    const { $, form } = mount('arithmetic', (state) => {
+      state.document.header.title = 'Veckans läxa';
+    });
+    const select = $<HTMLSelectElement>('#sheet-type');
+    select.value = 'fraction';
+    select.dispatchEvent(new Event('change'));
+    expect(form.getState().document.header.title).toBe('Veckans läxa');
+  });
+
   it('markerar nivån som motsvarar inställningarna', () => {
     const { $ } = mount();
     expect($('#level-medium').getAttribute('aria-checked')).toBe('true');
