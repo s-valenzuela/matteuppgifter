@@ -216,12 +216,12 @@ export function decodeState(search: string): AppState | null {
     fallback.fraction.shapes,
   );
   // Gamla länkars "Blandat" slumpade bara mellan figuruppgifterna, aldrig
-  // 'toPercent' — se FRACTION_DIRECTIONS i core/fractions.ts.
+  // 'toPercent'/'ofNumber' — se FRACTION_DIRECTIONS i core/fractions.ts.
   state.fraction.directions = decodeChoices(
     params.get('fdir'),
     FRACTION_DIRECTIONS,
     fallback.fraction.directions,
-    FRACTION_DIRECTIONS.filter((d) => d !== 'toPercent'),
+    FRACTION_DIRECTIONS.filter((d) => d !== 'toPercent' && d !== 'ofNumber'),
   );
   state.fraction.showPercent = boolOr(params.get('fpct'), fallback.fraction.showPercent);
   state.fraction.count = intOr(params.get('fn'), fallback.fraction.count);

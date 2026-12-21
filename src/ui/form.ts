@@ -90,6 +90,7 @@ const FRACTION_DIRECTION_LABELS: Record<FractionDirection, string> = {
   shade: 'Färglägg figuren (givet bråk)',
   identifyPercent: 'Läs av figuren (skriv procent)',
   toPercent: 'Bråk till procent (utan figur, för äldre elever)',
+  ofNumber: 'Bråkdel av tal (t.ex. 2/5 av 240, utan figur)',
 };
 
 const GEOMETRY_SHAPE_LABELS: Record<GeometryShape, string> = {
@@ -419,14 +420,17 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       el.checked = state.fraction.denominators.includes(d);
     }
     fractionShowPercentEl.checked = state.fraction.showPercent;
-    // "Form" är meningslös när ingen vald uppgift har figur, och "Visa
-    // procent" är meningslös när procent redan ÄR svaret i alla valda
-    // uppgifter (identifyPercent/toPercent) — se FRACTION_DIRECTION_LABELS
-    // och drawFractionProblem i pdf/render.ts.
+    // "Form" är meningslös när ingen vald uppgift har figur
+    // (toPercent/ofNumber), och "Visa procent" är meningslös när procent
+    // redan ÄR svaret i alla valda uppgifter (identifyPercent/toPercent) —
+    // eller när ingen vald uppgift visar bråket som siffror alls (ofNumber)
+    // — se FRACTION_DIRECTION_LABELS och drawFractionProblem i pdf/render.ts.
     const fractionDirections = state.fraction.directions;
-    fractionShapeField.hidden = fractionDirections.every((d) => d === 'toPercent');
+    fractionShapeField.hidden = fractionDirections.every(
+      (d) => d === 'toPercent' || d === 'ofNumber',
+    );
     fractionShowPercentField.hidden = fractionDirections.every(
-      (d) => d === 'toPercent' || d === 'identifyPercent',
+      (d) => d === 'toPercent' || d === 'identifyPercent' || d === 'ofNumber',
     );
 
     geometryMinEl.value = String(state.geometry.sideRange.min);

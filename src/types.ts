@@ -167,11 +167,14 @@ export type FractionShape = 'circle' | 'bar';
  * eleven skriver bråkets andel i procent i stället för som bråk (t.ex. en
  * halvfärgad cirkel → "50 %"). 'toPercent' — helt utan figur: bråket ges som
  * text och eleven räknar om det till procent, för äldre elever som inte
- * längre behöver den visuella crutchen. Flera kan väljas samtidigt, se
- * FractionGeneratorConfig.directions; bara om 'toPercent' är ENSAM används
- * den tätare 'fractionText'-layouten (se renderFractionSheetToPdf).
+ * längre behöver den visuella crutchen. 'ofNumber' — också helt utan figur:
+ * bråket ges tillsammans med ett tal och eleven räknar ut bråkdelen av talet
+ * (t.ex. "2/5 av 240 = ___"), se FractionProblem.wholeNumber. Flera kan
+ * väljas samtidigt, se FractionGeneratorConfig.directions; bara om alla
+ * valda är 'toPercent'/'ofNumber' (ingen behöver en figur) används den
+ * tätare 'fractionText'-layouten (se renderFractionSheetToPdf).
  */
-export type FractionDirection = 'identify' | 'shade' | 'identifyPercent' | 'toPercent';
+export type FractionDirection = 'identify' | 'shade' | 'identifyPercent' | 'toPercent' | 'ofNumber';
 
 export interface FractionProblem {
   /** 1 till denominator−1 (äkta bråk — aldrig 0 eller hela figuren). */
@@ -179,6 +182,10 @@ export interface FractionProblem {
   denominator: number;
   shape: FractionShape;
   direction: FractionDirection;
+  /** Bara satt för direction 'ofNumber' — talet bråkdelen ska räknas ut av.
+   * Alltid en multipel av denominator, så att svaret blir ett jämnt heltal,
+   * se generateFractionProblems i core/fractions.ts. */
+  wholeNumber?: number;
 }
 
 export interface FractionGeneratorConfig {

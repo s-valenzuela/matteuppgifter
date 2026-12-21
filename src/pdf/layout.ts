@@ -154,10 +154,11 @@ export const FRACTION_BLANK_STACK_GAP_MM = 10;
 const FRACTION_BLANK_BOX_REACH_ABOVE_MM = 5;
 /**
  * Uppskattat antal tecken i den längsta rimliga raden i 'fractionText'-läget
- * (utan figur), t.ex. "12/12 = 100 %" — se ESTIMATED_CHARS_PER_PROBLEM för
- * samma princip i det vågräta räknesättsläget.
+ * (utan figur), t.ex. "12/12 = 100 %" ('toPercent') eller "11/12 av 480 =
+ * 440" ('ofNumber') — se ESTIMATED_CHARS_PER_PROBLEM för samma princip i det
+ * vågräta räknesättsläget.
  */
-const ESTIMATED_CHARS_PER_PROBLEM_FRACTION_TEXT = 13;
+const ESTIMATED_CHARS_PER_PROBLEM_FRACTION_TEXT = 18;
 
 /**
  * Uppskattat antal tecken i den längsta rimliga ekvationsraden, t.ex.
