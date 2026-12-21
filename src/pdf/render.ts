@@ -707,6 +707,15 @@ interface CenteredPromptOptions {
   answerStyle: DocumentConfig['answerStyle'];
   maxWidthMm: number;
   basePt: number;
+  /**
+   * Om satt reserveras denna bredd (uppmätt vid basePt) åt prompten,
+   * högerjusterad mot tomrummet, i stället för promptens egen bredd — så att
+   * tomrummet hamnar på exakt samma x-position oavsett hur lång prompten är.
+   * Används av ekvationsblad (se EQUATION_PROMPT_SLOT i drawEquationSymbolicProblem)
+   * för att få "x = ____" att hamna rakt under varandra trots att vänsterledet
+   * ("x + 5", "12 - x", ...) varierar i längd.
+   */
+  promptSlotWidthMm?: number;
 }
 
 /**
@@ -719,7 +728,16 @@ interface CenteredPromptOptions {
  * Delad av klockans "Klockan är ____" och geometrins "Area = ____ cm²".
  */
 function drawCenteredPromptWithBlank(doc: jsPDF, options: CenteredPromptOptions): void {
-  const { centerX, baselineY, prompt, suffix = '', answerStyle, maxWidthMm, basePt } = options;
+  const {
+    centerX,
+    baselineY,
+    prompt,
+    suffix = '',
+    answerStyle,
+    maxWidthMm,
+    basePt,
+    promptSlotWidthMm,
+  } = options;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(basePt);
 
@@ -734,17 +752,30 @@ function drawCenteredPromptWithBlank(doc: jsPDF, options: CenteredPromptOptions)
     suffixWidth: suffix ? doc.getTextWidth(suffix) : 0,
   });
 
+  // slotWidthAtBasePt är reserverad bredd mätt vid basePt (antingen den
+  // explicit angivna promptSlotWidthMm eller promptens egen bredd). Krymps
+  // fontstorleken nedan skalas den om i samma proportion, så att den
+  // fortfarande representerar samma "antal tecken bred" plats.
   let { promptWidth, blankWidth, suffixWidth } = measure();
-  let totalWidth = promptWidth + blankWidth + suffixWidth;
+  const slotWidthAtBasePt = promptSlotWidthMm ?? promptWidth;
+  let totalWidth = slotWidthAtBasePt + blankWidth + suffixWidth;
+  let fontSizePt = basePt;
   if (totalWidth > maxWidthMm) {
-    doc.setFontSize(Math.max(basePt * (maxWidthMm / totalWidth), MIN_CLOCK_LABEL_FONT_PT));
+    fontSizePt = Math.max(basePt * (maxWidthMm / totalWidth), MIN_CLOCK_LABEL_FONT_PT);
+    doc.setFontSize(fontSizePt);
     ({ promptWidth, blankWidth, suffixWidth } = measure());
-    totalWidth = promptWidth + blankWidth + suffixWidth;
   }
 
+  const scale = fontSizePt / basePt;
+  const slotWidth = slotWidthAtBasePt * scale;
+  totalWidth = slotWidth + blankWidth + suffixWidth;
+
   const startX = centerX - totalWidth / 2;
-  doc.text(prompt, startX, baselineY);
-  const blankStartX = startX + promptWidth;
+  // Prompten högerjusteras mot slottets slut (= tomrummets start) i stället
+  // för att alltid börja vid startX, så att tomrummet hamnar på samma plats
+  // oavsett promptens egen bredd.
+  doc.text(prompt, startX + (slotWidth - promptWidth), baselineY);
+  const blankStartX = startX + slotWidth;
 
   switch (answerStyle) {
     case 'blank':
@@ -1697,6 +1728,56 @@ const EQUATION_WORD_MAX_LINES_BY_DIFFICULTY: Record<EquationWordDifficulty, numb
   hard: EQUATION_WORD_HARD_QUESTION_MAX_LINES,
 };
 
+/**
+ * Bredden (vid config.fontSizePt) av det längsta "vänsterled = resultat   x = "
+ * bland alla symboliska uppgifter på bladet. Samma tal används för varenda
+ * rad (se promptSlotWidthMm i drawEquationSymbolicProblem) så att "x = ____"
+ * hamnar på exakt samma x-position oavsett hur kort eller långt just den
+ * radens vänsterled/resultat råkar vara — ekvationerna "tar lika mycket
+ * plats" och kolumnens svarsfält linjerar rakt under varandra.
+ */
+function computeEquationPromptSlotWidthMm(
+  doc: jsPDF,
+  problems: EquationProblem[],
+  basePt: number,
+): number {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+  let maxWidth = 0;
+  for (const problem of problems) {
+    if (problem.direction === 'word') {
+      continue;
+    }
+    const prompt = `${formatEquationLeftSide(problem)} = ${problem.result}   x = `;
+    maxWidth = Math.max(maxWidth, doc.getTextWidth(prompt));
+  }
+  return maxWidth;
+}
+
+/**
+ * Samma idé som computeEquationPromptSlotWidthMm, men för facitets svarstal
+ * (x:s värde) i stället för vänsterledet — så att "x = <svar>" i facit
+ * centreras utifrån en konstant total bredd (promptSlotWidthMm +
+ * answerSlotWidthMm) och därmed hamnar på samma x-position rad för rad, i
+ * stället för att flytta sig med antalet siffror i just det svaret.
+ */
+function computeEquationAnswerSlotWidthMm(
+  doc: jsPDF,
+  problems: EquationProblem[],
+  basePt: number,
+): number {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+  let maxWidth = 0;
+  for (const problem of problems) {
+    if (problem.direction === 'word') {
+      continue;
+    }
+    maxWidth = Math.max(maxWidth, doc.getTextWidth(String(equationAnswer(problem))));
+  }
+  return maxWidth;
+}
+
 export function renderEquationSheetToPdf(
   problems: EquationProblem[],
   config: DocumentConfig,
@@ -1719,17 +1800,38 @@ export function renderEquationSheetToPdf(
     return doc;
   }
 
-  renderEquationSection(doc, problems, layout, config, equationOptions, {
-    showAnswers: false,
-    sectionLabel: null,
-  });
+  const promptSlotWidthMm = computeEquationPromptSlotWidthMm(doc, problems, config.fontSizePt);
+  const answerSlotWidthMm = computeEquationAnswerSlotWidthMm(doc, problems, config.fontSizePt);
+
+  renderEquationSection(
+    doc,
+    problems,
+    layout,
+    config,
+    equationOptions,
+    promptSlotWidthMm,
+    answerSlotWidthMm,
+    {
+      showAnswers: false,
+      sectionLabel: null,
+    },
+  );
 
   if (config.includeAnswerKey) {
     doc.addPage();
-    renderEquationSection(doc, problems, layout, config, equationOptions, {
-      showAnswers: true,
-      sectionLabel: 'Facit',
-    });
+    renderEquationSection(
+      doc,
+      problems,
+      layout,
+      config,
+      equationOptions,
+      promptSlotWidthMm,
+      answerSlotWidthMm,
+      {
+        showAnswers: true,
+        sectionLabel: 'Facit',
+      },
+    );
   }
 
   return doc;
@@ -1741,6 +1843,8 @@ function renderEquationSection(
   layout: GridLayout,
   config: DocumentConfig,
   equationOptions: EquationDocumentOptions,
+  promptSlotWidthMm: number,
+  answerSlotWidthMm: number,
   options: SectionOptions,
 ): void {
   for (let page = 0; page < layout.pageCount; page++) {
@@ -1770,6 +1874,8 @@ function renderEquationSection(
             layout,
             config,
             showAnswers,
+            promptSlotWidthMm,
+            answerSlotWidthMm,
           );
         }
       }
@@ -1780,9 +1886,11 @@ function renderEquationSection(
 
 /**
  * "x + 5 = 12   x = ____" (eller med svaret ifyllt i facit) — centrerad som
- * en helhet i kolumnen, precis som geometrins "Area = ____ cm²". Facit
- * skriver ut hela raden med x:s värde inifogat i stället för att gå via
- * drawCenteredPromptWithBlank, samma teknik som drawGeometryProblem.
+ * en helhet i kolumnen, precis som geometrins "Area = ____ cm²". Både den
+ * tomma och den ifyllda varianten reserverar samma promptSlotWidthMm (se
+ * computeEquationPromptSlotWidthMm) åt "vänsterled = resultat   x = ", så
+ * att "x = ____"/"x = <svar>" hamnar på samma x-position rad för rad även
+ * när vänsterledet varierar i längd.
  */
 function drawEquationSymbolicProblem(
   doc: jsPDF,
@@ -1791,19 +1899,25 @@ function drawEquationSymbolicProblem(
   layout: GridLayout,
   config: DocumentConfig,
   showAnswers: boolean,
+  promptSlotWidthMm: number,
+  answerSlotWidthMm: number,
 ): void {
   const centerX = position.xMm + layout.columnWidthMm / 2;
   const maxWidthMm = layout.columnWidthMm - EQUATION_LABEL_MAX_WIDTH_MARGIN_MM;
   const leftSide = formatEquationLeftSide(problem);
+  const prompt = `${leftSide} = ${problem.result}   x = `;
 
   if (showAnswers) {
-    drawFittedCenteredClockLabel(
+    drawEquationAnswerRow(
       doc,
-      `${leftSide} = ${problem.result}   x = ${equationAnswer(problem)}`,
+      prompt,
+      String(equationAnswer(problem)),
       centerX,
       position.yMm,
       maxWidthMm,
       config.fontSizePt,
+      promptSlotWidthMm,
+      answerSlotWidthMm,
     );
     return;
   }
@@ -1811,11 +1925,55 @@ function drawEquationSymbolicProblem(
   drawCenteredPromptWithBlank(doc, {
     centerX,
     baselineY: position.yMm,
-    prompt: `${leftSide} = ${problem.result}   x = `,
+    prompt,
     answerStyle: config.answerStyle,
     maxWidthMm,
     basePt: config.fontSizePt,
+    promptSlotWidthMm,
   });
+}
+
+/**
+ * Facit-varianten av drawCenteredPromptWithBlank: samma teknik (prompten
+ * högerjusteras mot slottets slut, se promptSlotWidthMm där) men skriver ut
+ * svarstexten direkt i stället för ett tomrum, eftersom facitraden inte ska
+ * ha någon ifyllbar plats. Centreringen görs mot den FASTA totalbredden
+ * promptSlotWidthMm + answerSlotWidthMm (längsta vänsterled respektive
+ * längsta svar på hela bladet, se computeEquationPromptSlotWidthMm/
+ * computeEquationAnswerSlotWidthMm) i stället för just den här radens egna
+ * bredder — annars skulle "x = <svar>" flytta sig i sidled beroende på hur
+ * många siffror det enskilda svaret råkar ha.
+ */
+function drawEquationAnswerRow(
+  doc: jsPDF,
+  prompt: string,
+  answerText: string,
+  centerX: number,
+  baselineY: number,
+  maxWidthMm: number,
+  basePt: number,
+  promptSlotWidthMm: number,
+  answerSlotWidthMm: number,
+): void {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+
+  let promptWidth = doc.getTextWidth(prompt);
+  let totalWidth = promptSlotWidthMm + answerSlotWidthMm;
+  let fontSizePt = basePt;
+  if (totalWidth > maxWidthMm) {
+    fontSizePt = Math.max(basePt * (maxWidthMm / totalWidth), MIN_CLOCK_LABEL_FONT_PT);
+    doc.setFontSize(fontSizePt);
+    promptWidth = doc.getTextWidth(prompt);
+  }
+
+  const scale = fontSizePt / basePt;
+  const slotWidth = promptSlotWidthMm * scale;
+  totalWidth = slotWidth + answerSlotWidthMm * scale;
+
+  const startX = centerX - totalWidth / 2;
+  doc.text(prompt, startX + (slotWidth - promptWidth), baselineY);
+  doc.text(answerText, startX + slotWidth, baselineY);
 }
 
 /**
