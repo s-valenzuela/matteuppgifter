@@ -49,7 +49,13 @@ describe('computeDefaultInstructions', () => {
     const state = createDefaultState();
     state.sheetType = 'fraction';
 
-    for (const direction of ['identify', 'shade', 'identifyPercent', 'toPercent'] as const) {
+    for (const direction of [
+      'identify',
+      'shade',
+      'identifyPercent',
+      'toPercent',
+      'ofNumber',
+    ] as const) {
       state.fraction.directions = [direction];
       expect(computeDefaultInstructions(state)).not.toBe('');
     }
@@ -62,12 +68,12 @@ describe('computeDefaultInstructions', () => {
     const state = createDefaultState();
     state.sheetType = 'fraction';
 
-    const byDirection = (['identify', 'shade', 'identifyPercent', 'toPercent'] as const).map(
-      (direction) => {
-        state.fraction.directions = [direction];
-        return computeDefaultInstructions(state);
-      },
-    );
+    const byDirection = (
+      ['identify', 'shade', 'identifyPercent', 'toPercent', 'ofNumber'] as const
+    ).map((direction) => {
+      state.fraction.directions = [direction];
+      return computeDefaultInstructions(state);
+    });
     expect(new Set(byDirection).size).toBe(byDirection.length);
   });
 });

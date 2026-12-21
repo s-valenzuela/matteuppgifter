@@ -844,12 +844,13 @@ export function renderFractionSheetToPdf(
   fractionOptions: FractionDocumentOptions,
 ): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  // Den lägre 'fractionText'-raden räcker bara när INGEN uppgift har figur.
-  // Blandas 'toPercent' med figuruppgifter används figurlayouten för hela
-  // sidan — drawFractionProblem ritar 'toPercent' utan figur per uppgift.
+  // Den lägre 'fractionText'-raden räcker bara när INGEN uppgift har figur
+  // ('toPercent'/'ofNumber'). Blandas de med figuruppgifter används
+  // figurlayouten för hela sidan — drawFractionProblem ritar dem ändå utan
+  // figur per uppgift.
   const layoutMode =
     fractionOptions.directions.length > 0 &&
-    fractionOptions.directions.every((d) => d === 'toPercent')
+    fractionOptions.directions.every((d) => d === 'toPercent' || d === 'ofNumber')
       ? 'fractionText'
       : 'fraction';
   const layout = computeGridLayout({
@@ -935,6 +936,11 @@ function drawFractionProblem(
     return;
   }
 
+  if (problem.direction === 'ofNumber') {
+    drawFractionOfNumberProblem(doc, problem, position, layout, config, showAnswers);
+    return;
+  }
+
   const size = layout.fractionSizeMm!;
   const centerX = position.xMm + layout.columnWidthMm / 2;
 
@@ -993,7 +999,7 @@ function drawFractionProblem(
       String(problem.denominator),
       config.fontSizePt,
       fractionOptions.showPercent
-        ? { text: formatFractionPercent(problem.numerator, problem.denominator) }
+        ? { kind: 'percent', text: formatFractionPercent(problem.numerator, problem.denominator) }
         : undefined,
       layout.columnWidthMm,
     );
@@ -1028,8 +1034,42 @@ function drawFractionToPercentProblem(
     String(problem.denominator),
     config.fontSizePt,
     showAnswers
-      ? { text: formatFractionPercent(problem.numerator, problem.denominator) }
-      : { answerStyle: config.answerStyle },
+      ? { kind: 'percent', text: formatFractionPercent(problem.numerator, problem.denominator) }
+      : { kind: 'percentBlank', answerStyle: config.answerStyle },
+    layout.columnWidthMm,
+  );
+}
+
+/**
+ * 'ofNumber' — precis som 'toPercent': bråket ritas uppställt utan figur,
+ * och till höger om strecket står "av {wholeNumber} = {svar}" i stället för
+ * "= {procent} %". Svaret är alltid ett jämnt heltal, se wholeNumber i
+ * core/fractions.ts.
+ */
+function drawFractionOfNumberProblem(
+  doc: jsPDF,
+  problem: FractionProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const wholeNumber = problem.wholeNumber!;
+  drawStackedFractionText(
+    doc,
+    centerX,
+    position.yMm,
+    String(problem.numerator),
+    String(problem.denominator),
+    config.fontSizePt,
+    showAnswers
+      ? {
+          kind: 'ofNumber',
+          wholeNumber,
+          answer: (problem.numerator * wholeNumber) / problem.denominator,
+        }
+      : { kind: 'ofNumberBlank', wholeNumber, answerStyle: config.answerStyle },
     layout.columnWidthMm,
   );
 }
@@ -1164,10 +1204,15 @@ function computeFractionBlankStackYs(baselineY: number): FractionStackYs {
 const FRACTION_PERCENT_MARGIN_MM = 2;
 
 /** Vad som (om något) ska stå till höger om bråkstrecket — kända siffror
- * (facit, eller "shade"-uppgiftens givna procent) eller en tomruta att
- * fylla i (obesvarad "toPercent"). undefined = inget alls (t.ex. "Visa
- * procent" avstängt för identify/shade), se drawFractionProblem. */
-type FractionPercentSuffix = { text: string } | { answerStyle: DocumentConfig['answerStyle'] };
+ * (facit, eller "shade"-uppgiftens givna procent, eller "ofNumber"s
+ * uträknade svar) eller en tomruta att fylla i (obesvarad "toPercent"/
+ * "ofNumber"). undefined = inget alls (t.ex. "Visa procent" avstängt för
+ * identify/shade), se drawFractionProblem. */
+type FractionSuffix =
+  | { kind: 'percent'; text: string }
+  | { kind: 'percentBlank'; answerStyle: DocumentConfig['answerStyle'] }
+  | { kind: 'ofNumber'; wholeNumber: number; answer: number }
+  | { kind: 'ofNumberBlank'; wholeNumber: number; answerStyle: DocumentConfig['answerStyle'] };
 
 function drawStackedFractionText(
   doc: jsPDF,
@@ -1176,7 +1221,7 @@ function drawStackedFractionText(
   numeratorText: string,
   denominatorText: string,
   fontSizePt: number,
-  percentSuffix?: FractionPercentSuffix,
+  suffix?: FractionSuffix,
   columnWidthMm?: number,
 ): void {
   doc.setFont('helvetica', 'normal');
@@ -1191,48 +1236,75 @@ function drawStackedFractionText(
     FRACTION_RULE_PADDING_MM;
   doc.line(centerX - ruleHalfWidth, ruleY, centerX + ruleHalfWidth, ruleY);
 
-  if (percentSuffix === undefined) return;
+  if (suffix === undefined) return;
 
-  if ('text' in percentSuffix) {
-    drawFractionPercentSuffix(
-      doc,
-      centerX,
-      ruleHalfWidth,
-      ruleY,
-      percentSuffix.text,
-      fontSizePt,
-      columnWidthMm,
-    );
-  } else {
-    drawFractionPercentBlankSuffix(
-      doc,
-      centerX,
-      ruleHalfWidth,
-      ruleY,
-      percentSuffix.answerStyle,
-      fontSizePt,
-    );
+  switch (suffix.kind) {
+    case 'percent':
+      drawFractionSuffixText(
+        doc,
+        centerX,
+        ruleHalfWidth,
+        ruleY,
+        ` = ${suffix.text}`,
+        fontSizePt,
+        columnWidthMm,
+      );
+      break;
+    case 'percentBlank':
+      drawFractionSuffixBlank(
+        doc,
+        centerX,
+        ruleHalfWidth,
+        ruleY,
+        ' = ',
+        ' %',
+        suffix.answerStyle,
+        fontSizePt,
+      );
+      break;
+    case 'ofNumber':
+      drawFractionSuffixText(
+        doc,
+        centerX,
+        ruleHalfWidth,
+        ruleY,
+        ` av ${suffix.wholeNumber} = ${suffix.answer}`,
+        fontSizePt,
+        columnWidthMm,
+      );
+      break;
+    case 'ofNumberBlank':
+      drawFractionSuffixBlank(
+        doc,
+        centerX,
+        ruleHalfWidth,
+        ruleY,
+        ` av ${suffix.wholeNumber} = `,
+        '',
+        suffix.answerStyle,
+        fontSizePt,
+      );
+      break;
   }
 }
 
 /**
- * Skriver "= 75 %" till höger om bråkstrecket, i höjd med strecket (i
- * stället för under nämnaren, som annars hade krävt extra radhöjd —
- * kolumnbredden har oftare ledigt utrymme i sidled, se drawFractionShape).
- * Krymper teckenstorleken (aldrig under MIN_CLOCK_LABEL_FONT_PT, samma
- * princip som drawFittedCenteredClockLabel) om den annars skulle sticka in i
- * nästa kolumn.
+ * Skriver en färdig text (t.ex. "= 75 %" eller "av 240 = 96") till höger om
+ * bråkstrecket, i höjd med strecket (i stället för under nämnaren, som
+ * annars hade krävt extra radhöjd — kolumnbredden har oftare ledigt utrymme
+ * i sidled, se drawFractionShape). Krymper teckenstorleken (aldrig under
+ * MIN_CLOCK_LABEL_FONT_PT, samma princip som drawFittedCenteredClockLabel)
+ * om den annars skulle sticka in i nästa kolumn.
  */
-function drawFractionPercentSuffix(
+function drawFractionSuffixText(
   doc: jsPDF,
   centerX: number,
   ruleHalfWidth: number,
   ruleY: number,
-  percentText: string,
+  suffix: string,
   basePt: number,
   columnWidthMm: number | undefined,
 ): void {
-  const suffix = ` = ${percentText}`;
   const startX = centerX + ruleHalfWidth;
   const maxWidthMm =
     columnWidthMm !== undefined
@@ -1251,17 +1323,20 @@ function drawFractionPercentSuffix(
 }
 
 /**
- * Tomrum i stället för procentsiffrorna (drawFractionPercentSuffix), i
- * väntan på facit — "toPercent" innan facit. Samma tre svarsstilar som
- * resten av dokumentet, positionerat på samma plats till höger om
- * bråkstrecket, med " %" skrivet ut direkt efter tomrummet så att eleven vet
- * vilken enhet som förväntas (samma princip som klockans "__:__").
+ * Tomrum i stället för svaret (drawFractionSuffixText), i väntan på facit —
+ * "toPercent"/"ofNumber" innan facit. Samma tre svarsstilar som resten av
+ * dokumentet, positionerat på samma plats till höger om bråkstrecket, med
+ * `afterBlank` (t.ex. " %") skrivet ut direkt efter tomrummet så att eleven
+ * vet vilken enhet som förväntas (samma princip som klockans "__:__") —
+ * "ofNumber" har ingen sådan enhet, så afterBlank är då en tom sträng.
  */
-function drawFractionPercentBlankSuffix(
+function drawFractionSuffixBlank(
   doc: jsPDF,
   centerX: number,
   ruleHalfWidth: number,
   ruleY: number,
+  beforeBlank: string,
+  afterBlank: string,
   answerStyle: DocumentConfig['answerStyle'],
   fontSizePt: number,
 ): void {
@@ -1269,10 +1344,9 @@ function drawFractionPercentBlankSuffix(
   doc.setFontSize(fontSizePt);
   const baselineY = ruleY + fontSizePt * MM_PER_PT * 0.32;
 
-  const prefix = ' = ';
   const startX = centerX + ruleHalfWidth;
-  doc.text(prefix, startX, baselineY);
-  const prefixWidth = doc.getTextWidth(prefix);
+  doc.text(beforeBlank, startX, baselineY);
+  const beforeWidth = doc.getTextWidth(beforeBlank);
 
   const blankWidth =
     answerStyle === 'box'
@@ -1280,10 +1354,12 @@ function drawFractionPercentBlankSuffix(
       : answerStyle === 'line'
         ? LINE_LENGTH_MM
         : doc.getTextWidth(FRACTION_BLANK_PLACEHOLDER);
-  const blankCenterX = startX + prefixWidth + blankWidth / 2;
+  const blankCenterX = startX + beforeWidth + blankWidth / 2;
   drawCenteredBlank(doc, blankCenterX, baselineY, answerStyle);
 
-  doc.text(' %', blankCenterX + blankWidth / 2, baselineY);
+  if (afterBlank) {
+    doc.text(afterBlank, blankCenterX + blankWidth / 2, baselineY);
+  }
 }
 
 function drawStackedFractionBlank(

@@ -148,6 +148,33 @@ describe('generateFractionProblems', () => {
     }
   });
 
+  it('ger alltid direction "ofNumber" när direction är "ofNumber"', () => {
+    for (const p of generateFractionProblems(
+      fractionConfig({ directions: ['ofNumber'], count: 40 }),
+    )) {
+      expect(p.direction).toBe('ofNumber');
+    }
+  });
+
+  it('"ofNumber" ger ett wholeNumber som är en multipel av nämnaren', () => {
+    const problems = generateFractionProblems(
+      fractionConfig({ directions: ['ofNumber'], count: 100 }),
+    );
+    for (const p of problems) {
+      expect(p.wholeNumber).toBeDefined();
+      expect(p.wholeNumber! % p.denominator).toBe(0);
+      expect((p.numerator * p.wholeNumber!) % p.denominator).toBe(0);
+    }
+  });
+
+  it('andra riktningar sätter inte wholeNumber', () => {
+    for (const p of generateFractionProblems(
+      fractionConfig({ directions: ['identify'], count: 20 }),
+    )) {
+      expect(p.wholeNumber).toBeUndefined();
+    }
+  });
+
   it('ger de tre figurbaserade riktningarna (inte "toPercent") när direction är "mixed"', () => {
     const directions = new Set(
       generateFractionProblems(

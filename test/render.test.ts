@@ -516,6 +516,68 @@ describe('renderFractionSheetToPdf', () => {
       expect(doc.getNumberOfPages()).toBe(layout.pageCount);
     });
   });
+
+  describe('"ofNumber" (bråkdel av tal, utan figur)', () => {
+    it('fungerar för alla svarsstilar och nämnare, med facit, utan att kasta fel', () => {
+      for (const answerStyle of ['blank', 'line', 'box'] as const) {
+        for (const denominators of [[2], [3], [4], [5, 6], [8, 10, 12]]) {
+          const problems = generateFractionProblems(
+            baseFractionConfig({ directions: ['ofNumber'], denominators, count: 20 }),
+          );
+          const doc = renderFractionSheetToPdf(
+            problems,
+            baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
+            fractionOptions({ directions: ['ofNumber'] }),
+          );
+          expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('använder layoutMode "fractionText" (tätare, ingen figur reserverad)', () => {
+      const problems = generateFractionProblems(
+        baseFractionConfig({ directions: ['ofNumber'], count: 60, avoidDuplicates: false }),
+      );
+      const config = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
+      const layout = computeGridLayout({
+        problemCount: problems.length,
+        fontSizePt: config.fontSizePt,
+        columns: config.columns,
+        layout: 'fractionText',
+      });
+
+      const doc = renderFractionSheetToPdf(
+        problems,
+        config,
+        fractionOptions({ directions: ['ofNumber'] }),
+      );
+      expect(doc.getNumberOfPages()).toBe(layout.pageCount);
+    });
+
+    it('blandat med en figurbaserad riktning faller tillbaka till layoutMode "fraction"', () => {
+      const problems = generateFractionProblems(
+        baseFractionConfig({
+          directions: ['identify', 'ofNumber'],
+          count: 60,
+          avoidDuplicates: false,
+        }),
+      );
+      const config = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
+      const layout = computeGridLayout({
+        problemCount: problems.length,
+        fontSizePt: config.fontSizePt,
+        columns: config.columns,
+        layout: 'fraction',
+      });
+
+      const doc = renderFractionSheetToPdf(
+        problems,
+        config,
+        fractionOptions({ directions: ['identify', 'ofNumber'] }),
+      );
+      expect(doc.getNumberOfPages()).toBe(layout.pageCount);
+    });
+  });
 });
 
 describe('header.instructions och exampleFirst', () => {

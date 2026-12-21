@@ -18,7 +18,9 @@ export const FRACTION_DENOMINATORS: readonly number[] = [2, 3, 4, 5, 6, 8, 10, 1
 
 /** Hur många unika (form, täljare, nämnare)-kombinationer de ikryssade
  * nämnarna och formerna rymmer. Uppgiftstypen påverkar inte poolstorleken
- * (den är bara en rendering av samma tal). */
+ * (den är bara en rendering av samma tal) — UTOM 'ofNumber', vars slumpade
+ * wholeNumber ger en betydligt större (här inte medräknad) pool; det gör
+ * uppskattningen konservativ för 'ofNumber' i stället för felaktig. */
 export function fractionPoolSize(
   denominators: readonly number[],
   shapes: readonly FractionShape[],
@@ -27,6 +29,12 @@ export function fractionPoolSize(
   const properFractionsPerDenominator = denominators.reduce((sum, d) => sum + (d - 1), 0);
   return shapeCount * properFractionsPerDenominator;
 }
+
+/** Hur stor multipel av nämnaren 'ofNumber'-uppgifternas tal slumpas som
+ * (2–40, se buildFractionCandidate) — ett jämnt heltalssvar kräver bara att
+ * talet är en multipel av nämnaren, multipeln styr hur stort talet blir. */
+const OF_NUMBER_MULTIPLIER_MIN = 2;
+const OF_NUMBER_MULTIPLIER_MAX = 40;
 
 export function generateFractionProblems(config: FractionGeneratorConfig): FractionProblem[] {
   if (config.count <= 0 || config.denominators.length === 0) {
@@ -57,12 +65,16 @@ export function generateFractionProblems(config: FractionGeneratorConfig): Fract
       seen.add(fractionKey(shape, numerator, denominator));
     }
 
-    problems.push({
-      numerator,
-      denominator,
-      shape,
-      direction: pickChoice(rng, directions),
-    });
+    const direction = pickChoice(rng, directions);
+    // 'ofNumber' slumpar dessutom ett tal att räkna bråkdelen av — en ny
+    // rng-konsumtion som bara sker när 'ofNumber' faktiskt är ikryssad, så
+    // gamla länkar (som aldrig innehåller 'ofNumber') återskapas identiskt.
+    const wholeNumber =
+      direction === 'ofNumber'
+        ? denominator * randomInt(rng, OF_NUMBER_MULTIPLIER_MIN, OF_NUMBER_MULTIPLIER_MAX)
+        : undefined;
+
+    problems.push({ numerator, denominator, shape, direction, wholeNumber });
   }
 
   return problems;
@@ -74,11 +86,12 @@ function fractionKey(shape: FractionShape, numerator: number, denominator: numbe
 
 export const FRACTION_SHAPES: readonly FractionShape[] = ['circle', 'bar'];
 
-/** Ordningen spelar roll: gamla länkars "Blandat" motsvarar de tre första i
+/** Ordningen spelar roll: gamla länkars "Blandat" motsvarar ett fast urval i
  * just den här ordningen, se decodeFractionDirections i state/urlState.ts. */
 export const FRACTION_DIRECTIONS: readonly FractionDirection[] = [
   'identify',
   'shade',
   'identifyPercent',
   'toPercent',
+  'ofNumber',
 ];
