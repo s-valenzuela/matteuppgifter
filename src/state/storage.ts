@@ -155,7 +155,11 @@ function normalizeState(state: AppState): AppState {
     // fanns — tolkas då som PÅ (gammalt beteende), inte fallbackens nya
     // standard AV, se motsvarande kommentar i state/urlState.ts.
     decimal: state.decimal
-      ? { ...fallback.decimal, ...state.decimal, allowDecimalAnswers: state.decimal.allowDecimalAnswers ?? true }
+      ? {
+          ...fallback.decimal,
+          ...state.decimal,
+          allowDecimalAnswers: state.decimal.allowDecimalAnswers ?? true,
+        }
       : fallback.decimal,
     document: {
       ...fallback.document,

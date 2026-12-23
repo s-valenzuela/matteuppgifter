@@ -282,7 +282,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   );
   const decimalMinEl = q<HTMLInputElement>(container, '#decimal-min');
   const decimalMaxEl = q<HTMLInputElement>(container, '#decimal-max');
-  const decimalAllowDecimalAnswersEl = q<HTMLInputElement>(container, '#decimal-allowDecimalAnswers');
+  const decimalAllowDecimalAnswersEl = q<HTMLInputElement>(
+    container,
+    '#decimal-allowDecimalAnswers',
+  );
 
   const countEl = q<HTMLInputElement>(container, '#count');
   const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
