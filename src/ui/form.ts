@@ -48,8 +48,6 @@ const OPERATION_SYMBOLS: Record<Operation, string> = {
 
 const SHEET_TYPES = Object.keys(SHEET_TYPE_LABELS) as SheetType[];
 
-const BETA_SHEET_TYPES: readonly SheetType[] = ['equation', 'measurement', 'decimal'];
-
 /** Rubriken på bladtypens egna extraval under "Fler inställningar". */
 const MORE_TYPE_LABELS: Record<SheetType, string> = {
   arithmetic: 'Fler val för räkna',
@@ -1149,8 +1147,7 @@ function renderTemplate(): string {
     .join('');
 
   const sheetTypeOptions = SHEET_TYPES.map(
-    (type) =>
-      `<option value="${type}">${SHEET_TYPE_LABELS[type]}${BETA_SHEET_TYPES.includes(type) ? ' (beta)' : ''}</option>`,
+    (type) => `<option value="${type}">${SHEET_TYPE_LABELS[type]}</option>`,
   ).join('');
 
   const levelButtons = LEVELS.map(
