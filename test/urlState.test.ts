@@ -510,6 +510,7 @@ describe('encodeState / decodeState', () => {
         wholeRange: { min: 3, max: 15 },
         count: 24,
         avoidDuplicates: false,
+        allowDecimalAnswers: true,
         seed: 555,
       };
 
@@ -524,6 +525,11 @@ describe('encodeState / decodeState', () => {
       expect(decoded?.decimal.operations).toEqual(fallback.decimal.operations);
       expect(decoded?.decimal.factors).toEqual(fallback.decimal.factors);
       expect(decoded?.decimal.wholeRange.min).toBe(fallback.decimal.wholeRange.min);
+    });
+
+    it('en länk utan dcallow (delad innan inställningen fanns) ger decimalsvar PÅ, inte standardens AV', () => {
+      const decoded = decodeState('?type=decimal&dcops=mul,div');
+      expect(decoded?.decimal.allowDecimalAnswers).toBe(true);
     });
 
     it('sätter footer-seeden från decimal.seed när sheetType är "decimal"', () => {

@@ -321,6 +321,11 @@ function createDefaultDecimalConfig(): DecimalGeneratorConfig {
     wholeRange: { min: 1, max: 12 },
     count: 12,
     avoidDuplicates: true,
+    // Standard: multiplikationens svar tvingas till ett heltal (t.ex. aldrig
+    // "7 × 0,25 = 1,75") — se core/decimals.ts. Gamla sparade/delade länkar
+    // utan detta fält ska dock fortsätta ge exakt samma blad som förut, se
+    // migreringen i state/urlState.ts resp. state/storage.ts.
+    allowDecimalAnswers: false,
     seed: randomSeed(),
   };
 }

@@ -11,6 +11,7 @@ function baseConfig(overrides: Partial<DecimalGeneratorConfig> = {}): DecimalGen
     wholeRange: { min: 1, max: 12 },
     count: 12,
     avoidDuplicates: true,
+    allowDecimalAnswers: true,
     seed: 1,
     ...overrides,
   };
@@ -133,6 +134,37 @@ describe('generateDecimalProblems', () => {
     );
     const keys = problems.map((p) => `${p.op}:${p.a}:${p.b}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('allowDecimalAnswers: false tvingar multiplikationens svar till ett rent heltal', () => {
+    const problems = generateDecimalProblems(
+      baseConfig({
+        operations: { mul: true, div: false },
+        factors: [...ALL_FACTOR_VALUES],
+        wholeRange: { min: 1, max: 40 },
+        count: 60,
+        avoidDuplicates: false,
+        allowDecimalAnswers: false,
+      }),
+    );
+    expect(problems.length).toBeGreaterThan(0);
+    for (const p of problems) {
+      expect(Number.isInteger(p.answer)).toBe(true);
+    }
+  });
+
+  it('allowDecimalAnswers: true tillåter decimalsvar vid multiplikation (gammalt beteende)', () => {
+    const problems = generateDecimalProblems(
+      baseConfig({
+        operations: { mul: true, div: false },
+        factors: [0.25],
+        wholeRange: { min: 1, max: 20 },
+        count: 60,
+        avoidDuplicates: false,
+        allowDecimalAnswers: true,
+      }),
+    );
+    expect(problems.some((p) => !Number.isInteger(p.answer))).toBe(true);
   });
 
   it('hänger inte när fler uppgifter begärs än poolen rymmer', () => {

@@ -156,6 +156,19 @@ describe('saveState / loadState', () => {
     expect(loaded?.decimal.factors).toEqual(createDefaultState().decimal.factors);
   });
 
+  it('fyller på decimal.allowDecimalAnswers som PÅ för ett sparat tillstånd från innan inställningen fanns', () => {
+    const legacyState = createDefaultState();
+    // @ts-expect-error simulerar JSON sparat innan allowDecimalAnswers fanns
+    delete legacyState.decimal.allowDecimalAnswers;
+    localStorage.setItem('matteuppgifter:state:v1', JSON.stringify(legacyState));
+
+    const loaded = loadState();
+    // Standarden för NYA blad är AV (heltalssvar), men ett tillstånd sparat
+    // innan inställningen fanns hade det gamla, obegränsade beteendet och
+    // ska fortsätta ge exakt samma blad, se state/storage.ts.
+    expect(loaded?.decimal.allowDecimalAnswers).toBe(true);
+  });
+
   it('fyller på measurement.units för ett tillstånd sparat innan enhetsvalet fanns', () => {
     const legacyState = createDefaultState();
     legacyState.measurement.quantities = ['mass'];

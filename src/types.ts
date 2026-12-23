@@ -436,6 +436,13 @@ export interface DecimalGeneratorConfig {
    * svar/kvot) — klampas till positiva heltal (minst 1), se
    * validateDecimalConfig. */
   wholeRange: Range;
+  /** Om AV (standard) tvingas multiplikationens hela tal till en multipel som
+   * gör svaret till ett rent heltal (t.ex. aldrig "7 × 0,25 = 1,75"), se
+   * core/decimals.ts. Divisionens svar är redan alltid ett heltal oavsett
+   * denna inställning. Saknas fältet i en gammal sparad/delad länk tolkas
+   * det som PÅ, så gamla länkar ger exakt samma blad som förut, se
+   * state/urlState.ts och state/storage.ts. */
+  allowDecimalAnswers: boolean;
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma räknesätt, tal och faktor) så länge poolen räcker till. */

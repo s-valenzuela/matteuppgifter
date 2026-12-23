@@ -282,6 +282,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   );
   const decimalMinEl = q<HTMLInputElement>(container, '#decimal-min');
   const decimalMaxEl = q<HTMLInputElement>(container, '#decimal-max');
+  const decimalAllowDecimalAnswersEl = q<HTMLInputElement>(container, '#decimal-allowDecimalAnswers');
 
   const countEl = q<HTMLInputElement>(container, '#count');
   const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
@@ -484,6 +485,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     }
     decimalMinEl.value = String(state.decimal.wholeRange.min);
     decimalMaxEl.value = String(state.decimal.wholeRange.max);
+    decimalAllowDecimalAnswersEl.checked = state.decimal.allowDecimalAnswers;
 
     const countable = activeCountable();
     countEl.value = String(countable.count);
@@ -903,6 +905,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       state.decimal.wholeRange.max = value;
       emitChange();
     }
+  });
+  decimalAllowDecimalAnswersEl.addEventListener('change', () => {
+    state.decimal.allowDecimalAnswers = decimalAllowDecimalAnswersEl.checked;
+    emitChange();
   });
 
   // "Antal uppgifter"/"Undvik dubbletter" är samma synliga fält för alla tre
@@ -1333,6 +1339,10 @@ function renderTemplate(): string {
               <label>Hela talet från <input type="number" id="decimal-min" min="1" step="1" /></label>
               <label>Till <input type="number" id="decimal-max" min="1" step="1" /></label>
             </div>
+            <label>
+              <input type="checkbox" id="decimal-allowDecimalAnswers" />
+              Tillåt decimalsvar (t.ex. "7 × 0,25 = 1,75") i stället för bara heltal
+            </label>
           </section>
         </div>
       </details>
