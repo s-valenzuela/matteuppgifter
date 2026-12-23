@@ -716,6 +716,17 @@ interface CenteredPromptOptions {
    * ("x + 5", "12 - x", ...) varierar i längd.
    */
   promptSlotWidthMm?: number;
+  /**
+   * Som promptSlotWidthMm, men för suffixet — reserverar en fast bredd
+   * (uppmätt vid basePt) i totalbredden som raden centreras utifrån, i
+   * stället för suffixets egen bredd. Suffixet självt skrivs fortfarande ut
+   * med sin riktiga bredd direkt efter tomrummet; det är bara centreringen
+   * som behöver den fasta bredden. Utan detta skulle tomrummet flytta sig i
+   * sidled när suffixet varierar i längd (t.ex. enhetsbytesbladets "cm"
+   * kontra "dl"), trots att promptSlotWidthMm håller prompten konstant.
+   * Används av enhetsbytesbladet, se computeMeasurementSuffixSlotWidthMm.
+   */
+  suffixSlotWidthMm?: number;
 }
 
 /**
@@ -737,6 +748,7 @@ function drawCenteredPromptWithBlank(doc: jsPDF, options: CenteredPromptOptions)
     maxWidthMm,
     basePt,
     promptSlotWidthMm,
+    suffixSlotWidthMm,
   } = options;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(basePt);
@@ -758,17 +770,19 @@ function drawCenteredPromptWithBlank(doc: jsPDF, options: CenteredPromptOptions)
   // fortfarande representerar samma "antal tecken bred" plats.
   let { promptWidth, blankWidth, suffixWidth } = measure();
   const slotWidthAtBasePt = promptSlotWidthMm ?? promptWidth;
-  let totalWidth = slotWidthAtBasePt + blankWidth + suffixWidth;
+  const suffixSlotWidthAtBasePt = suffixSlotWidthMm ?? suffixWidth;
+  let totalWidth = slotWidthAtBasePt + blankWidth + suffixSlotWidthAtBasePt;
   let fontSizePt = basePt;
   if (totalWidth > maxWidthMm) {
     fontSizePt = Math.max(basePt * (maxWidthMm / totalWidth), MIN_CLOCK_LABEL_FONT_PT);
     doc.setFontSize(fontSizePt);
-    ({ promptWidth, blankWidth, suffixWidth } = measure());
+    ({ promptWidth, blankWidth } = measure());
   }
 
   const scale = fontSizePt / basePt;
   const slotWidth = slotWidthAtBasePt * scale;
-  totalWidth = slotWidth + blankWidth + suffixWidth;
+  const suffixSlotWidth = suffixSlotWidthAtBasePt * scale;
+  totalWidth = slotWidth + blankWidth + suffixSlotWidth;
 
   const startX = centerX - totalWidth / 2;
   // Prompten högerjusteras mot slottets slut (= tomrummets start) i stället
@@ -1984,7 +1998,7 @@ function drawEquationSymbolicProblem(
   const prompt = `${leftSide} = ${problem.result}   x = `;
 
   if (showAnswers) {
-    drawEquationAnswerRow(
+    drawAlignedPromptAnswerRow(
       doc,
       prompt,
       String(equationAnswer(problem)),
@@ -2014,13 +2028,15 @@ function drawEquationSymbolicProblem(
  * högerjusteras mot slottets slut, se promptSlotWidthMm där) men skriver ut
  * svarstexten direkt i stället för ett tomrum, eftersom facitraden inte ska
  * ha någon ifyllbar plats. Centreringen görs mot den FASTA totalbredden
- * promptSlotWidthMm + answerSlotWidthMm (längsta vänsterled respektive
- * längsta svar på hela bladet, se computeEquationPromptSlotWidthMm/
- * computeEquationAnswerSlotWidthMm) i stället för just den här radens egna
- * bredder — annars skulle "x = <svar>" flytta sig i sidled beroende på hur
- * många siffror det enskilda svaret råkar ha.
+ * promptSlotWidthMm + answerSlotWidthMm (längsta vänsterled/prompt
+ * respektive längsta svarstext på hela bladet) i stället för just den här
+ * radens egna bredder — annars skulle svarsdelen flytta sig i sidled
+ * beroende på hur lång just den radens prompt eller svar råkar vara. Delad
+ * av ekvationsbladets "x = <svar>" (se computeEquationPromptSlotWidthMm/
+ * computeEquationAnswerSlotWidthMm) och enhetsbytesbladets "<svar> <enhet>"
+ * (se computeMeasurementPromptSlotWidthMm/computeMeasurementAnswerSlotWidthMm).
  */
-function drawEquationAnswerRow(
+function drawAlignedPromptAnswerRow(
   doc: jsPDF,
   prompt: string,
   answerText: string,
@@ -2148,6 +2164,74 @@ function drawEquationWordProblem(
  * geometrins/ekvationens svarsrad använder, delad här av samma skäl. */
 const MEASUREMENT_LABEL_MAX_WIDTH_MARGIN_MM = GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM;
 
+function measurementPrompt(problem: MeasurementProblem): string {
+  return `${problem.fromValue} ${problem.fromUnit} = `;
+}
+
+/**
+ * Bredden (vid config.fontSizePt) av det längsta "<värde> <enhet> = " bland
+ * alla uppgifter på bladet. Samma tal används för varenda rad (se
+ * promptSlotWidthMm i drawMeasurementProblem) så att tomrummet hamnar på
+ * exakt samma x-position oavsett hur långt just den radens tal/enhet råkar
+ * vara — precis som computeEquationPromptSlotWidthMm gör för ekvationernas
+ * vänsterled.
+ */
+function computeMeasurementPromptSlotWidthMm(
+  doc: jsPDF,
+  problems: MeasurementProblem[],
+  basePt: number,
+): number {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+  let maxWidth = 0;
+  for (const problem of problems) {
+    maxWidth = Math.max(maxWidth, doc.getTextWidth(measurementPrompt(problem)));
+  }
+  return maxWidth;
+}
+
+/**
+ * Samma idé som computeMeasurementPromptSlotWidthMm, men för suffixet
+ * (" <till-enhet>") — reserverar en fast bredd åt den delen av raden så att
+ * tomrummet inte flyttar sig i sidled när till-enheten varierar i längd
+ * (t.ex. "cm" kontra "dl"), se suffixSlotWidthMm i drawCenteredPromptWithBlank.
+ */
+function computeMeasurementSuffixSlotWidthMm(
+  doc: jsPDF,
+  problems: MeasurementProblem[],
+  basePt: number,
+): number {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+  let maxWidth = 0;
+  for (const problem of problems) {
+    maxWidth = Math.max(maxWidth, doc.getTextWidth(` ${problem.toUnit}`));
+  }
+  return maxWidth;
+}
+
+/**
+ * Samma idé som computeEquationAnswerSlotWidthMm, men för enhetsbytets
+ * "<svar> <till-enhet>" i stället för ekvationens rena svarstal — så att
+ * facitradens svarsdel centreras utifrån en konstant total bredd
+ * (promptSlotWidthMm + answerSlotWidthMm) och hamnar på samma x-position
+ * rad för rad, i stället för att flytta sig med hur långa just det svarets
+ * tal och enhet råkar vara.
+ */
+function computeMeasurementAnswerSlotWidthMm(
+  doc: jsPDF,
+  problems: MeasurementProblem[],
+  basePt: number,
+): number {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+  let maxWidth = 0;
+  for (const problem of problems) {
+    maxWidth = Math.max(maxWidth, doc.getTextWidth(`${problem.answerText} ${problem.toUnit}`));
+  }
+  return maxWidth;
+}
+
 /**
  * Enhetsbytesblad delar sidhuvud/sidfot och sidbrytningslogik med de andra
  * renderXToPdf-funktionerna, men har ett eget uppgiftsformat: en centrerad
@@ -2175,17 +2259,39 @@ export function renderMeasurementSheetToPdf(
     return doc;
   }
 
-  renderMeasurementSection(doc, problems, layout, config, {
-    showAnswers: false,
-    sectionLabel: null,
-  });
+  const promptSlotWidthMm = computeMeasurementPromptSlotWidthMm(doc, problems, config.fontSizePt);
+  const suffixSlotWidthMm = computeMeasurementSuffixSlotWidthMm(doc, problems, config.fontSizePt);
+  const answerSlotWidthMm = computeMeasurementAnswerSlotWidthMm(doc, problems, config.fontSizePt);
+
+  renderMeasurementSection(
+    doc,
+    problems,
+    layout,
+    config,
+    promptSlotWidthMm,
+    suffixSlotWidthMm,
+    answerSlotWidthMm,
+    {
+      showAnswers: false,
+      sectionLabel: null,
+    },
+  );
 
   if (config.includeAnswerKey) {
     doc.addPage();
-    renderMeasurementSection(doc, problems, layout, config, {
-      showAnswers: true,
-      sectionLabel: 'Facit',
-    });
+    renderMeasurementSection(
+      doc,
+      problems,
+      layout,
+      config,
+      promptSlotWidthMm,
+      suffixSlotWidthMm,
+      answerSlotWidthMm,
+      {
+        showAnswers: true,
+        sectionLabel: 'Facit',
+      },
+    );
   }
 
   return doc;
@@ -2196,6 +2302,9 @@ function renderMeasurementSection(
   problems: MeasurementProblem[],
   layout: GridLayout,
   config: DocumentConfig,
+  promptSlotWidthMm: number,
+  suffixSlotWidthMm: number,
+  answerSlotWidthMm: number,
   options: SectionOptions,
 ): void {
   for (let page = 0; page < layout.pageCount; page++) {
@@ -2214,6 +2323,9 @@ function renderMeasurementSection(
           layout,
           config,
           showAnswers,
+          promptSlotWidthMm,
+          suffixSlotWidthMm,
+          answerSlotWidthMm,
         );
       }
     }
@@ -2223,9 +2335,13 @@ function renderMeasurementSection(
 
 /**
  * "3,5 m = ____ cm" (eller med svaret ifyllt i facit) — centrerad som en
- * helhet i kolumnen, precis som ekvationens "x + 5 = 12   x = ____". Facit
- * skriver ut hela raden med svaret inifogat, samma teknik som
- * drawEquationSymbolicProblem.
+ * helhet i kolumnen, precis som ekvationens "x + 5 = 12   x = ____". Både
+ * den tomma och den ifyllda varianten reserverar samma promptSlotWidthMm/
+ * suffixSlotWidthMm/answerSlotWidthMm (se compute*-funktionerna ovan) åt
+ * "<värde> <enhet> = " respektive " <till-enhet>"/"<svar> <till-enhet>", så
+ * att tomrummet och facitsvaret hamnar på exakt samma x-position rad för
+ * rad även när talen/enheterna varierar i längd — uppgifterna tar därmed
+ * lika mycket plats i kolumnen.
  */
 function drawMeasurementProblem(
   doc: jsPDF,
@@ -2234,19 +2350,25 @@ function drawMeasurementProblem(
   layout: GridLayout,
   config: DocumentConfig,
   showAnswers: boolean,
+  promptSlotWidthMm: number,
+  suffixSlotWidthMm: number,
+  answerSlotWidthMm: number,
 ): void {
   const centerX = position.xMm + layout.columnWidthMm / 2;
   const maxWidthMm = layout.columnWidthMm - MEASUREMENT_LABEL_MAX_WIDTH_MARGIN_MM;
-  const prompt = `${problem.fromValue} ${problem.fromUnit} = `;
+  const prompt = measurementPrompt(problem);
 
   if (showAnswers) {
-    drawFittedCenteredClockLabel(
+    drawAlignedPromptAnswerRow(
       doc,
-      `${prompt}${problem.answerText} ${problem.toUnit}`,
+      prompt,
+      `${problem.answerText} ${problem.toUnit}`,
       centerX,
       position.yMm,
       maxWidthMm,
       config.fontSizePt,
+      promptSlotWidthMm,
+      answerSlotWidthMm,
     );
     return;
   }
@@ -2259,6 +2381,8 @@ function drawMeasurementProblem(
     answerStyle: config.answerStyle,
     maxWidthMm,
     basePt: config.fontSizePt,
+    promptSlotWidthMm,
+    suffixSlotWidthMm,
   });
 }
 
