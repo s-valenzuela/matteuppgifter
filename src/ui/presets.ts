@@ -539,6 +539,11 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut medelvärde, median och typvärde från en lista med tal.',
     sample: ['14, 16, 14, 18, 15', 'Vad är typvärdet?'],
     label: 'Statistik — medelvärde, median, typvärde',
+    nationalTest: {
+      note:
+        'Lägesmått (medelvärde, typvärde, median) förekommer i nationella provet, bland annat i ' +
+        'delprov E 2015.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'statistics';
@@ -554,6 +559,11 @@ export const PRESETS: Preset[] = [
     description: 'Läs av tabeller och stapeldiagram och svara på frågor om dem.',
     sample: ['Vilken kategori har flest?', 'Hur många är det totalt?'],
     label: 'Statistik — tabell och diagram',
+    nationalTest: {
+      note:
+        'Att läsa av och svara på frågor om tabeller och diagram förekommer i nationella provet, ' +
+        'bland annat i delprov E 2015.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'statistics';
