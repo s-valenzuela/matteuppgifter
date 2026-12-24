@@ -42,6 +42,7 @@ describe('encodeState / decodeState', () => {
       numberline: createDefaultState().numberline,
       coordinate: createDefaultState().coordinate,
       statistics: createDefaultState().statistics,
+      probability: createDefaultState().probability,
       document: {
         header: { title: 'Läxa vecka 3', showName: false, showDate: true, instructions: '' },
         fontSizePt: 20,
@@ -88,6 +89,7 @@ describe('encodeState / decodeState', () => {
       numberline: createDefaultState().numberline,
       coordinate: createDefaultState().coordinate,
       statistics: createDefaultState().statistics,
+      probability: createDefaultState().probability,
       document: {
         header: { title: 'Läxa vecka 3', showName: false, showDate: true, instructions: '' },
         fontSizePt: 20,

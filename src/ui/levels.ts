@@ -3,6 +3,7 @@ import type {
   CoordinateQuadrants,
   NumberLineFigure,
   Operation,
+  ProbabilityDirection,
   Range,
   SheetType,
   StatisticsDirection,
@@ -122,6 +123,22 @@ const STATISTICS_LEVELS: Record<Level, { directions: StatisticsDirection[]; valu
     valueRange: { min: 2, max: 30 },
   },
 };
+
+/** Lätt håller sig till tärning och påse (ingen figur att läsa av, och inga
+ * "INTE"-frågor eller lyckohjul ännu); Medel lägger till lyckohjulet; Svår
+ * lägger till kombinatoriken (den mest abstrakta uppgiftstypen — inget
+ * bråksvar, utan att räkna ut ett antal kombinationer). Talområdet (antal
+ * föremål i påsen/burken, antal val i kombinatoriken) växer i samma takt,
+ * se ProbabilityGeneratorConfig.valueRange. */
+const PROBABILITY_LEVELS: Record<Level, { directions: ProbabilityDirection[]; valueRange: Range }> =
+  {
+    easy: { directions: ['dice', 'bag'], valueRange: { min: 2, max: 6 } },
+    medium: { directions: ['dice', 'bag', 'spinner'], valueRange: { min: 2, max: 8 } },
+    hard: {
+      directions: ['dice', 'bag', 'spinner', 'combinatorics'],
+      valueRange: { min: 2, max: 10 },
+    },
+  };
 
 function sameRange(a: Range, b: Range): boolean {
   return a.min === b.min && a.max === b.max;
@@ -316,6 +333,24 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
         (level) =>
           sameSet(state.statistics.directions, STATISTICS_LEVELS[level].directions) &&
           sameRange(state.statistics.valueRange, STATISTICS_LEVELS[level].valueRange),
+      );
+    },
+  },
+  probability: {
+    hint: {
+      easy: 'Tärning och påse, färre föremål',
+      medium: 'Även lyckohjul',
+      hard: 'Även kombinatorik, fler föremål/val',
+    },
+    apply(state, level) {
+      state.probability.directions = [...PROBABILITY_LEVELS[level].directions];
+      state.probability.valueRange = { ...PROBABILITY_LEVELS[level].valueRange };
+    },
+    detect(state) {
+      return detectBy(
+        (level) =>
+          sameSet(state.probability.directions, PROBABILITY_LEVELS[level].directions) &&
+          sameRange(state.probability.valueRange, PROBABILITY_LEVELS[level].valueRange),
       );
     },
   },

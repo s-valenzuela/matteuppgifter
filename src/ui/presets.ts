@@ -564,6 +564,42 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'probability-dice-bag',
+    grades: ['4-6'],
+    description: 'Räkna ut sannolikheten vid tärningskast och dragning ur en påse.',
+    sample: ['Vad är sannolikheten att få en sexa?', 'Dra en röd kula ur påsen?'],
+    label: 'Sannolikhet — tärning och påse',
+    nationalTest: {
+      note: 'Sannolikhet (chansen för en viss händelse, uttryckt som bråk) förekommer återkommande i nationella provet.',
+    },
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'probability';
+      state.probability.directions = ['dice', 'bag'];
+      state.document.header.title = 'Sannolikhet — tärning och påse';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'probability-combinatorics',
+    grades: ['4-6'],
+    description: 'Räkna ut sannolikheten med lyckohjul och hur många kombinationer det finns.',
+    sample: ['Hur många kombinationer av tröja och byxor?', 'Var stannar pilen?'],
+    label: 'Sannolikhet — lyckohjul och kombinatorik',
+    nationalTest: {
+      note: 'Sannolikhet och enkel kombinatorik (hur många olika kombinationer två oberoende val ger) förekommer i nationella provet.',
+    },
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'probability';
+      state.probability.directions = ['spinner', 'combinatorics'];
+      state.document.header.title = 'Sannolikhet — lyckohjul och kombinatorik';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'decimal-mul-div',
     grades: ['4-6'],
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',

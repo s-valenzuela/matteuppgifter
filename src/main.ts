@@ -11,6 +11,7 @@ import { generateMeasurementProblems } from './core/measurement';
 import { generateNumberLineProblems } from './core/numberline';
 import { generatePatternProblems } from './core/patterns';
 import { generateStatisticsProblems } from './core/statistics';
+import { generateProbabilityProblems } from './core/probability';
 import {
   validateClockConfig,
   validateConfig,
@@ -22,6 +23,7 @@ import {
   validateMeasurementConfig,
   validateNumberLineConfig,
   validatePatternConfig,
+  validateProbabilityConfig,
   validateStatisticsConfig,
 } from './core/validate';
 import type * as RenderModule from './pdf/render';
@@ -277,6 +279,18 @@ async function regenerate(state: AppState): Promise<void> {
     return;
   }
 
+  if (state.sheetType === 'probability') {
+    const { config, warnings } = validateProbabilityConfig(state.probability);
+    renderWarnings(warnings);
+    preview.update(() =>
+      render.renderProbabilitySheetToPdf(
+        generateProbabilityProblems(config),
+        toDocumentConfig(state),
+      ),
+    );
+    return;
+  }
+
   const { config, warnings } = validateConfig(state.generator);
   renderWarnings(warnings);
   preview.update(() =>
@@ -319,6 +333,8 @@ function currentWarnings(state: AppState): string[] {
       return validateCoordinateConfig(state.coordinate).warnings;
     case 'statistics':
       return validateStatisticsConfig(state.statistics).warnings;
+    case 'probability':
+      return validateProbabilityConfig(state.probability).warnings;
     case 'arithmetic':
       return validateConfig(state.generator).warnings;
   }
@@ -397,6 +413,13 @@ async function buildCurrentPdf(): Promise<jsPDF> {
     const { config } = validateStatisticsConfig(state.statistics);
     return render.renderStatisticsSheetToPdf(
       generateStatisticsProblems(config),
+      toDocumentConfig(state),
+    );
+  }
+  if (state.sheetType === 'probability') {
+    const { config } = validateProbabilityConfig(state.probability);
+    return render.renderProbabilitySheetToPdf(
+      generateProbabilityProblems(config),
       toDocumentConfig(state),
     );
   }

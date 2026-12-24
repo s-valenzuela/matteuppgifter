@@ -7,6 +7,7 @@ import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import { LINE_MAX_OPTIONS } from '../core/numberline';
 import { STATISTICS_DIRECTIONS } from '../core/statistics';
+import { PROBABILITY_DIRECTIONS } from '../core/probability';
 import type {
   AnswerStyle,
   ClockDirection,
@@ -23,6 +24,7 @@ import type {
   MeasurementQuantity,
   NumberLineFigure,
   Operation,
+  ProbabilityDirection,
   SheetType,
   StatisticsDirection,
 } from '../types';
@@ -68,6 +70,7 @@ const MORE_TYPE_LABELS: Record<SheetType, string> = {
   numberline: 'Fler val för tallinje och hundraruta',
   coordinate: 'Fler val för koordinatsystem',
   statistics: 'Fler val för statistik',
+  probability: 'Fler val för sannolikhet',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -190,6 +193,13 @@ const STATISTICS_DIRECTION_LABELS: Record<StatisticsDirection, string> = {
   diagram: 'Stapeldiagram',
 };
 
+const PROBABILITY_DIRECTION_LABELS: Record<ProbabilityDirection, string> = {
+  dice: 'Tärning',
+  bag: 'Påse med kulor',
+  spinner: 'Lyckohjul',
+  combinatorics: 'Kombinatorik (hur många kombinationer)',
+};
+
 // Feather-ikon (MIT), inbäddad som inline-SVG istället för en extern ikonfil
 // eftersom appen inte har några andra tillgångar att ladda in.
 const EDIT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>`;
@@ -236,6 +246,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const numberLineSection = q<HTMLElement>(container, '#numberline-section');
   const coordinateSection = q<HTMLElement>(container, '#coordinate-section');
   const statisticsSection = q<HTMLElement>(container, '#statistics-section');
+  const probabilitySection = q<HTMLElement>(container, '#probability-section');
 
   const basicOpButtons = new Map(
     OPERATION_KEYS.map((key) => [key, q<HTMLButtonElement>(container, `#basic-op-${key}`)]),
@@ -352,6 +363,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const statisticsMinEl = q<HTMLInputElement>(container, '#statistics-min');
   const statisticsMaxEl = q<HTMLInputElement>(container, '#statistics-max');
 
+  const probabilityMinEl = q<HTMLInputElement>(container, '#probability-min');
+  const probabilityMaxEl = q<HTMLInputElement>(container, '#probability-max');
+
   const countEl = q<HTMLInputElement>(container, '#count');
   const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
   const countIncEl = q<HTMLButtonElement>(container, '#count-inc');
@@ -421,6 +435,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     return state.sheetType === 'statistics';
   }
 
+  function isProbability(): boolean {
+    return state.sheetType === 'probability';
+  }
+
   function isArithmetic(): boolean {
     return state.sheetType === 'arithmetic';
   }
@@ -441,6 +459,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     if (isNumberLine()) return state.numberline;
     if (isCoordinate()) return state.coordinate;
     if (isStatistics()) return state.statistics;
+    if (isProbability()) return state.probability;
     return state.generator;
   }
 
@@ -475,6 +494,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     numberLineSection.hidden = !isNumberLine();
     coordinateSection.hidden = !isCoordinate();
     statisticsSection.hidden = !isStatistics();
+    probabilitySection.hidden = !isProbability();
 
     for (const key of OPERATION_KEYS) {
       const cfg = state.generator.operations[key];
@@ -587,6 +607,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
 
     statisticsMinEl.value = String(state.statistics.valueRange.min);
     statisticsMaxEl.value = String(state.statistics.valueRange.max);
+
+    probabilityMinEl.value = String(state.probability.valueRange.min);
+    probabilityMaxEl.value = String(state.probability.valueRange.max);
 
     const countable = activeCountable();
     countEl.value = String(countable.count);
@@ -865,6 +888,12 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     () => state.statistics.directions,
     (values) => (state.statistics.directions = values),
   );
+  bindChoiceGroup(
+    'probability-dir',
+    PROBABILITY_DIRECTIONS,
+    () => state.probability.directions,
+    (values) => (state.probability.directions = values),
+  );
 
   clockShowNumeralsEl.addEventListener('change', () => {
     state.clock.showNumerals = clockShowNumeralsEl.checked;
@@ -1075,6 +1104,21 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     const value = Number(statisticsMaxEl.value);
     if (Number.isFinite(value)) {
       state.statistics.valueRange.max = value;
+      emitChange();
+    }
+  });
+
+  probabilityMinEl.addEventListener('input', () => {
+    const value = Number(probabilityMinEl.value);
+    if (Number.isFinite(value)) {
+      state.probability.valueRange.min = value;
+      emitChange();
+    }
+  });
+  probabilityMaxEl.addEventListener('input', () => {
+    const value = Number(probabilityMaxEl.value);
+    if (Number.isFinite(value)) {
+      state.probability.valueRange.max = value;
       emitChange();
     }
   });
@@ -1423,6 +1467,9 @@ function renderTemplate(): string {
       <div class="basic-type" id="basic-statistics">
         ${choiceGroupHtml('statistics-dir', 'Uppgifter', STATISTICS_DIRECTIONS, STATISTICS_DIRECTION_LABELS)}
       </div>
+      <div class="basic-type" id="basic-probability">
+        ${choiceGroupHtml('probability-dir', 'Uppgifter', PROBABILITY_DIRECTIONS, PROBABILITY_DIRECTION_LABELS)}
+      </div>
 
       <div class="count-row">
         <label for="count" class="toggle-title">Antal uppgifter</label>
@@ -1567,6 +1614,14 @@ function renderTemplate(): string {
               <label>Tal från <input type="number" id="statistics-min" min="0" step="1" /></label>
               <label>Till <input type="number" id="statistics-max" min="1" step="1" /></label>
             </div>
+          </section>
+
+          <section id="probability-section">
+            <div class="op-range">
+              <label>Antal föremål/val från <input type="number" id="probability-min" min="1" step="1" /></label>
+              <label>Till <input type="number" id="probability-max" min="2" step="1" /></label>
+            </div>
+            <p class="field-hint">Gäller påsens/burkens antal föremål och kombinatorikens antal val — tärningen och lyckohjulet är opåverkade.</p>
           </section>
         </div>
       </details>

@@ -20,6 +20,7 @@ import type {
   PatternGeneratorConfig,
   PatternProblem,
   Problem,
+  ProbabilityProblem,
   StatisticsProblem,
 } from '../types';
 import {
@@ -36,6 +37,8 @@ import { drawGeometryFigure } from './geometryFigure';
 import { drawNumberLineFigure } from './numberLineFigure';
 import { drawStatisticsFigure } from './statisticsFigure';
 import { isStatisticsTableProblem } from '../core/statistics';
+import { drawProbabilityFigure } from './probabilityFigure';
+import { isProbabilitySpinnerProblem } from '../core/probability';
 import {
   A4_METRICS,
   CLOCK_FACE_LABEL_GAP_MM,
@@ -53,6 +56,8 @@ import {
   MM_PER_PT,
   NUMBERLINE_FIGURE_LABEL_GAP_MM,
   PATTERN_FONT_SCALE,
+  PROBABILITY_FIGURE_LABEL_GAP_MM,
+  PROBABILITY_QUESTION_MAX_LINES,
   STATISTICS_FIGURE_LABEL_GAP_MM,
   STATISTICS_QUESTION_MAX_LINES,
   VERTICAL_BOX_GAP_FACTOR,
@@ -3167,5 +3172,150 @@ function figureBlockReserveMm(fontSizePt: number): number {
   return (
     STATISTICS_FIGURE_LABEL_GAP_MM +
     STATISTICS_QUESTION_MAX_LINES * fontSizeMm * VERTICAL_LINE_STEP_FACTOR
+  );
+}
+
+/**
+ * Sannolikhetsblad delar uppbyggnad med statistikbladet (se kommentaren vid
+ * renderStatisticsSheetToPdf): en frågetext (radbruten) och en svarsrad,
+ * med en figur (lyckohjulet) ovanför frågan för 'spinner'-uppgifter — de
+ * övriga tre uppgiftstyperna (dice/bag/combinatorics) har redan hela sin
+ * beskrivning sammanfogad i `questionText` vid genereringen (se
+ * core/probability.ts) och ritas därför helt utan figur.
+ */
+export function renderProbabilitySheetToPdf(
+  problems: ProbabilityProblem[],
+  config: DocumentConfig,
+): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const layout = computeGridLayout({
+    problemCount: problems.length,
+    fontSizePt: config.fontSizePt,
+    columns: config.columns,
+    layout: 'probability',
+    metrics: layoutMetricsFor(config, problems.length),
+  });
+
+  if (layout.pageCount === 0) {
+    drawHeader(doc, config, null, false);
+    drawFooter(doc, 0, 1, config);
+    return doc;
+  }
+
+  renderProbabilitySection(doc, problems, layout, config, {
+    showAnswers: false,
+    sectionLabel: null,
+  });
+
+  if (config.includeAnswerKey) {
+    doc.addPage();
+    renderProbabilitySection(doc, problems, layout, config, {
+      showAnswers: true,
+      sectionLabel: 'Facit',
+    });
+  }
+
+  return doc;
+}
+
+function renderProbabilitySection(
+  doc: jsPDF,
+  problems: ProbabilityProblem[],
+  layout: GridLayout,
+  config: DocumentConfig,
+  options: SectionOptions,
+): void {
+  for (let page = 0; page < layout.pageCount; page++) {
+    if (page > 0) {
+      doc.addPage();
+    }
+    const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
+    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    for (const position of layout.positions) {
+      if (position.page === page) {
+        const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
+        drawProbabilityProblem(
+          doc,
+          problems[position.index],
+          position,
+          layout,
+          config,
+          showAnswers,
+        );
+      }
+    }
+    drawFooter(doc, page, layout.pageCount, config);
+  }
+}
+
+const PROBABILITY_LABEL_MAX_WIDTH_MARGIN_MM = GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM;
+
+function drawProbabilityProblem(
+  doc: jsPDF,
+  problem: ProbabilityProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const maxWidthMm = layout.columnWidthMm - PROBABILITY_LABEL_MAX_WIDTH_MARGIN_MM;
+
+  if (isProbabilitySpinnerProblem(problem)) {
+    const figureSize = layout.probabilityFigureSizeMm!;
+    const figureTopY =
+      position.yMm - figureSize - probabilityFigureBlockReserveMm(config.fontSizePt);
+    drawProbabilityFigure(doc, problem, centerX, figureTopY, figureSize, config.fontSizePt);
+  }
+
+  const { lines, fontSizePt } = fitEquationWordLines(
+    doc,
+    problem.questionText,
+    maxWidthMm,
+    config.fontSizePt,
+    PROBABILITY_QUESTION_MAX_LINES,
+  );
+
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  const lineStepMm = fontSizeMm * VERTICAL_LINE_STEP_FACTOR;
+  const svarY = position.yMm;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+  for (let i = 0; i < lines.length; i++) {
+    const y = svarY - (lines.length - i) * lineStepMm;
+    doc.text(lines[i], centerX, y, { align: 'center' });
+  }
+
+  if (showAnswers) {
+    drawFittedCenteredClockLabel(
+      doc,
+      `Svar: ${problem.answer}`,
+      centerX,
+      svarY,
+      maxWidthMm,
+      fontSizePt,
+    );
+    return;
+  }
+
+  drawCenteredPromptWithBlank(doc, {
+    centerX,
+    baselineY: svarY,
+    prompt: 'Svar: ',
+    answerStyle: config.answerStyle,
+    maxWidthMm,
+    basePt: fontSizePt,
+  });
+}
+
+/** Avstånd mellan figurens nederkant och frågans ÖVERSTA rad — samma princip
+ * som figureBlockReserveMm (statistikbladet), fast med
+ * PROBABILITY_QUESTION_MAX_LINES. */
+function probabilityFigureBlockReserveMm(fontSizePt: number): number {
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  return (
+    PROBABILITY_FIGURE_LABEL_GAP_MM +
+    PROBABILITY_QUESTION_MAX_LINES * fontSizeMm * VERTICAL_LINE_STEP_FACTOR
   );
 }
