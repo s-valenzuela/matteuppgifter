@@ -5,6 +5,7 @@ import { orderedSelection } from './rng';
 import { fractionPoolSize, FRACTION_DENOMINATORS } from './fractions';
 import { geometryPoolSize } from './geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS, measurementPoolSize } from './measurement';
+import { LINE_MAX_OPTIONS, numberLinePoolSize } from './numberline';
 import { patternPoolSize } from './patterns';
 import type {
   ClockGeneratorConfig,
@@ -18,6 +19,7 @@ import type {
   GeometryGeneratorConfig,
   MeasurementGeneratorConfig,
   MeasurementQuantity,
+  NumberLineGeneratorConfig,
   Operation,
   OperationConfig,
   PatternGeneratorConfig,
@@ -46,6 +48,11 @@ export interface GeometryValidationResult {
 
 export interface PatternValidationResult {
   config: PatternGeneratorConfig;
+  warnings: string[];
+}
+
+export interface NumberLineValidationResult {
+  config: NumberLineGeneratorConfig;
   warnings: string[];
 }
 
@@ -247,6 +254,58 @@ export function validatePatternConfig(input: PatternGeneratorConfig): PatternVal
     if (poolSize < count) {
       warnings.push(
         `De valda inställningarna rymmer bara ca ${poolSize} unika talföljder, men ${count} ` +
+          'efterfrågas — uppgifter kommer att upprepas.',
+      );
+    }
+  }
+
+  return { config, warnings };
+}
+
+/** Motsvarigheten till validateGeometryConfig för tallinje-/hundrutablad —
+ * se kommentaren där. figures/operations faller tillbaka till tallinje
+ * respektive addition (samma princip som directions/shapes för bråkblad). */
+export function validateNumberLineConfig(
+  input: NumberLineGeneratorConfig,
+): NumberLineValidationResult {
+  const warnings: string[] = [];
+  const count = normalizeCount(input.count);
+  if (count !== input.count) {
+    warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
+  }
+
+  const figures = input.figures.length > 0 ? input.figures : ['line' as const];
+  if (figures !== input.figures) {
+    warnings.push('Minst en figur måste vara ikryssad — tallinje valdes automatiskt.');
+  }
+
+  const operations =
+    input.operations.add || input.operations.sub ? input.operations : { add: true, sub: false };
+  if (operations !== input.operations) {
+    warnings.push('Minst ett räknesätt måste vara ikryssat — addition valdes automatiskt.');
+  }
+
+  const lineMax = LINE_MAX_OPTIONS.includes(input.lineMax) ? input.lineMax : 20;
+  if (lineMax !== input.lineMax) {
+    warnings.push('Tallinjens längd justerades till 20 eller 30.');
+  }
+
+  const operandRange = normalizeRange(input.operandRange);
+
+  const config: NumberLineGeneratorConfig = {
+    ...input,
+    figures,
+    operations,
+    lineMax,
+    operandRange,
+    count,
+  };
+
+  if (input.avoidDuplicates && count > 0) {
+    const poolSize = numberLinePoolSize(config);
+    if (poolSize < count) {
+      warnings.push(
+        `De valda inställningarna rymmer bara ca ${poolSize} unika uppgifter, men ${count} ` +
           'efterfrågas — uppgifter kommer att upprepas.',
       );
     }

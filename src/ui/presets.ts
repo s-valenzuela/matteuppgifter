@@ -353,6 +353,39 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'numberline-ten-crossing',
+    grades: ['F-1'],
+    description: 'Räkna med tiotalsövergång med hjälp av en tallinje 0–20.',
+    sample: ['8 + 5 = ___', '13 − 6 = ___'],
+    label: 'Tallinje – tiotalsövergång',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'numberline';
+      state.numberline.figures = ['line'];
+      state.numberline.lineMax = 20;
+      state.numberline.operandRange = { min: 1, max: 9 };
+      state.document.header.title = 'Tallinje — tiotalsövergång';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'hundred-chart-ten-crossing',
+    grades: ['2-3'],
+    description: 'Räkna med tiotalsövergång med hjälp av hundrutan.',
+    sample: ['36 + 7 = ___', '52 − 8 = ___'],
+    label: 'Hundraruta – tiotalsövergång',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'numberline';
+      state.numberline.figures = ['chart'];
+      state.numberline.operandRange = { min: 1, max: 90 };
+      state.document.header.title = 'Hundraruta — tiotalsövergång';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'decimal-mul-div',
     grades: ['4-6'],
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',

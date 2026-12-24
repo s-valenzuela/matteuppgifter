@@ -14,6 +14,7 @@ import type {
   GeometryGeneratorConfig,
   GeometryProblem,
   MeasurementProblem,
+  NumberLineProblem,
   PatternGeneratorConfig,
   PatternProblem,
   Problem,
@@ -28,6 +29,7 @@ import { computeOperandDigitCounts, formatAnswer, OPERATION_SYMBOLS } from './fo
 import { drawClockFace } from './clockFace';
 import { drawFractionShape } from './fractionShape';
 import { drawGeometryFigure } from './geometryFigure';
+import { drawNumberLineFigure } from './numberLineFigure';
 import {
   A4_METRICS,
   CLOCK_FACE_LABEL_GAP_MM,
@@ -42,6 +44,7 @@ import {
   GEOMETRY_FIGURE_LABEL_GAP_MM,
   HEADER_EXTRA_LINE_MM,
   MM_PER_PT,
+  NUMBERLINE_FIGURE_LABEL_GAP_MM,
   PATTERN_FONT_SCALE,
   VERTICAL_BOX_GAP_FACTOR,
   VERTICAL_BOX_HEIGHT_FACTOR,
@@ -1557,6 +1560,120 @@ function drawGeometryProblem(
     baselineY: position.yMm,
     prompt: `${label} = `,
     suffix: unit,
+    answerStyle: config.answerStyle,
+    maxWidthMm,
+    basePt: config.fontSizePt,
+  });
+}
+
+/** Samma marginal som geometrins svarsrad, delad här av samma skäl, se
+ * drawNumberLineProblem. */
+const NUMBERLINE_LABEL_MAX_WIDTH_MARGIN_MM = GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM;
+
+/**
+ * Tallinje-/hundrutablad delar sidhuvud/sidfot och sidbrytningslogik med de
+ * andra renderXToPdf-funktionerna, men har ett eget uppgiftsformat: en
+ * tallinje eller hundraruta överst, med en svarsrad ("36 + 7 = ____") under —
+ * samma uppbyggnad som geometribladets måttsatta figur, se
+ * drawNumberLineProblem.
+ */
+export function renderNumberLineSheetToPdf(
+  problems: NumberLineProblem[],
+  config: DocumentConfig,
+): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const layout = computeGridLayout({
+    problemCount: problems.length,
+    fontSizePt: config.fontSizePt,
+    columns: config.columns,
+    layout: 'numberline',
+    metrics: layoutMetricsFor(config, problems.length),
+  });
+
+  if (layout.pageCount === 0) {
+    drawHeader(doc, config, null, false);
+    drawFooter(doc, 0, 1, config);
+    return doc;
+  }
+
+  renderNumberLineSection(doc, problems, layout, config, {
+    showAnswers: false,
+    sectionLabel: null,
+  });
+
+  if (config.includeAnswerKey) {
+    doc.addPage();
+    renderNumberLineSection(doc, problems, layout, config, {
+      showAnswers: true,
+      sectionLabel: 'Facit',
+    });
+  }
+
+  return doc;
+}
+
+function renderNumberLineSection(
+  doc: jsPDF,
+  problems: NumberLineProblem[],
+  layout: GridLayout,
+  config: DocumentConfig,
+  options: SectionOptions,
+): void {
+  for (let page = 0; page < layout.pageCount; page++) {
+    if (page > 0) {
+      doc.addPage();
+    }
+    const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
+    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    for (const position of layout.positions) {
+      if (position.page === page) {
+        const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
+        drawNumberLineProblem(doc, problems[position.index], position, layout, config, showAnswers);
+      }
+    }
+    drawFooter(doc, page, layout.pageCount, config);
+  }
+}
+
+/**
+ * Figuren (tallinje eller hundraruta) överst, svarsraden under: "36 + 7 =
+ * ____", eller med svaret ifyllt i facit — samma princip som
+ * drawGeometryProblem, inklusive hur position.yMm/figurrutans topp hänger
+ * ihop med layout.ts:s radhöjdsreservation.
+ */
+function drawNumberLineProblem(
+  doc: jsPDF,
+  problem: NumberLineProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const size = layout.numberLineFigureSizeMm!;
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const topY = position.yMm - NUMBERLINE_FIGURE_LABEL_GAP_MM - size;
+
+  drawNumberLineFigure(doc, problem, centerX, topY, size, config.fontSizePt, showAnswers);
+
+  const maxWidthMm = layout.columnWidthMm - NUMBERLINE_LABEL_MAX_WIDTH_MARGIN_MM;
+  const symbol = OPERATION_SYMBOLS[problem.op];
+
+  if (showAnswers) {
+    drawFittedCenteredClockLabel(
+      doc,
+      `${problem.a} ${symbol} ${problem.b} = ${problem.answer}`,
+      centerX,
+      position.yMm,
+      maxWidthMm,
+      config.fontSizePt,
+    );
+    return;
+  }
+
+  drawCenteredPromptWithBlank(doc, {
+    centerX,
+    baselineY: position.yMm,
+    prompt: `${problem.a} ${symbol} ${problem.b} = `,
     answerStyle: config.answerStyle,
     maxWidthMm,
     basePt: config.fontSizePt,

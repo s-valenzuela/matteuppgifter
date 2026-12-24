@@ -12,6 +12,7 @@ const SHEET_TYPES: SheetType[] = [
   'equation',
   'measurement',
   'decimal',
+  'numberline',
 ];
 
 describe('nivåer per bladtyp', () => {

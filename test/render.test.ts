@@ -6,6 +6,7 @@ import { generateProblems } from '../src/core/generate';
 import { generateEquationProblems } from '../src/core/equations';
 import { generateGeometryProblems } from '../src/core/geometry';
 import { generateMeasurementProblems, MEASUREMENT_UNITS } from '../src/core/measurement';
+import { generateNumberLineProblems } from '../src/core/numberline';
 import { generatePatternProblems } from '../src/core/patterns';
 import { A4_METRICS, computeGridLayout, computeHeaderHeightMm } from '../src/pdf/layout';
 import {
@@ -15,6 +16,7 @@ import {
   renderFractionSheetToPdf,
   renderGeometrySheetToPdf,
   renderMeasurementSheetToPdf,
+  renderNumberLineSheetToPdf,
   renderPatternSheetToPdf,
   renderProblemsToPdf,
   type ClockDocumentOptions,
@@ -30,6 +32,7 @@ import type {
   FractionGeneratorConfig,
   GeometryGeneratorConfig,
   MeasurementGeneratorConfig,
+  NumberLineGeneratorConfig,
   PatternGeneratorConfig,
 } from '../src/types';
 import { baseConfig, opConfig } from './helpers';
@@ -868,6 +871,115 @@ describe('renderGeometrySheetToPdf', () => {
       },
     });
     const doc = renderGeometrySheetToPdf(problems, config, geometryOptions());
+    expect(doc.getNumberOfPages()).toBe(2);
+    expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe('renderNumberLineSheetToPdf', () => {
+  function baseNumberLineConfig(
+    overrides: Partial<NumberLineGeneratorConfig> = {},
+  ): NumberLineGeneratorConfig {
+    return {
+      figures: ['line', 'chart'],
+      operations: { add: true, sub: true },
+      lineMax: 20,
+      operandRange: { min: 1, max: 9 },
+      count: 10,
+      avoidDuplicates: true,
+      seed: 1,
+      ...overrides,
+    };
+  }
+
+  it('genererar en icke-tom PDF för ett litet tallinje-/hundrutablad', () => {
+    const problems = generateNumberLineProblems(baseNumberLineConfig({ count: 3 }));
+    const doc = renderNumberLineSheetToPdf(problems, baseDocumentConfig());
+    expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it('lämnar en enda tom sida med bara rubriken när inga uppgifter finns', () => {
+    const doc = renderNumberLineSheetToPdf([], baseDocumentConfig());
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it('matchar sidantalet från layout-beräkningen för tallinje-/hundrutaläget', () => {
+    const problems = generateNumberLineProblems(
+      baseNumberLineConfig({ count: 60, avoidDuplicates: false }),
+    );
+    const config = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
+    const layout = computeGridLayout({
+      problemCount: problems.length,
+      fontSizePt: config.fontSizePt,
+      columns: config.columns,
+      layout: 'numberline',
+    });
+
+    const doc = renderNumberLineSheetToPdf(problems, config);
+    expect(doc.getNumberOfPages()).toBe(layout.pageCount);
+  });
+
+  it('lägger till facit-sidor sist när includeAnswerKey är satt', () => {
+    const problems = generateNumberLineProblems(
+      baseNumberLineConfig({ count: 60, avoidDuplicates: false }),
+    );
+    const config = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
+    const layout = computeGridLayout({
+      problemCount: problems.length,
+      fontSizePt: config.fontSizePt,
+      columns: config.columns,
+      layout: 'numberline',
+    });
+
+    const withoutKey = renderNumberLineSheetToPdf(problems, config);
+    const withKey = renderNumberLineSheetToPdf(problems, { ...config, includeAnswerKey: true });
+
+    expect(withoutKey.getNumberOfPages()).toBe(layout.pageCount);
+    expect(withKey.getNumberOfPages()).toBe(layout.pageCount * 2);
+  });
+
+  it('fungerar för alla figurer, räknesätt och svarsstilar, med facit, utan att kasta fel', () => {
+    for (const figures of [['line'], ['chart'], ['line', 'chart']] as const) {
+      for (const answerStyle of ['blank', 'line', 'box'] as const) {
+        const problems = generateNumberLineProblems(
+          baseNumberLineConfig({ figures: [...figures], count: 12 }),
+        );
+        const doc = renderNumberLineSheetToPdf(
+          problems,
+          baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
+        );
+        expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('fungerar för smala kolumner och extrema teckenstorlekar utan att kasta fel', () => {
+    const problems = generateNumberLineProblems(baseNumberLineConfig({ count: 12 }));
+    for (const columns of [1, 2, 4, 6] as const) {
+      for (const fontSizePt of [10, 14, 24, 32]) {
+        const doc = renderNumberLineSheetToPdf(
+          problems,
+          baseDocumentConfig({ columns, fontSizePt }),
+        );
+        expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('respekterar instruktionsrad och löst exempel, precis som de andra bladtyperna', () => {
+    const problems = generateNumberLineProblems(baseNumberLineConfig({ count: 3 }));
+    const config = baseDocumentConfig({
+      exampleFirst: true,
+      includeAnswerKey: true,
+      header: {
+        title: 'Matteuppgifter',
+        showName: true,
+        showDate: true,
+        instructions: 'Räkna med hjälp av tallinjen eller hundrutan.',
+      },
+    });
+    const doc = renderNumberLineSheetToPdf(problems, config);
     expect(doc.getNumberOfPages()).toBe(2);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
   });

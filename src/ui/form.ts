@@ -4,6 +4,7 @@ import { EQUATION_DIRECTIONS } from '../core/equations';
 import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
 import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
+import { LINE_MAX_OPTIONS } from '../core/numberline';
 import type {
   AnswerStyle,
   ClockDirection,
@@ -16,6 +17,7 @@ import type {
   GeometryMeasure,
   GeometryShape,
   MeasurementQuantity,
+  NumberLineFigure,
   Operation,
   SheetType,
 } from '../types';
@@ -58,6 +60,7 @@ const MORE_TYPE_LABELS: Record<SheetType, string> = {
   equation: 'Fler val för ekvationer',
   measurement: 'Fler val för mätning',
   decimal: 'Fler val för decimaltal',
+  numberline: 'Fler val för tallinje och hundraruta',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -142,6 +145,19 @@ function factorId(value: number): string {
   return String(value).replace('.', '_');
 }
 
+const NUMBERLINE_FIGURE_LABELS: Record<NumberLineFigure, string> = {
+  line: 'Tallinje',
+  chart: 'Hundraruta',
+};
+
+/** Räknesätten på tallinje-/hundrutabladet, samma OPERATION_LABELS-texter
+ * som räknesättsbladet men bara addition/subtraktion — se
+ * NumberLineGeneratorConfig.operations. */
+const NUMBERLINE_OPERATION_KEYS: readonly ('add' | 'sub')[] = ['add', 'sub'];
+
+/** Tallinjens valbara längder i formuläret, se LINE_MAX_OPTIONS i core/numberline.ts. */
+const NUMBERLINE_LINE_MAX_OPTIONS: readonly number[] = LINE_MAX_OPTIONS;
+
 // Feather-ikon (MIT), inbäddad som inline-SVG istället för en extern ikonfil
 // eftersom appen inte har några andra tillgångar att ladda in.
 const EDIT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>`;
@@ -185,6 +201,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const equationSection = q<HTMLElement>(container, '#equation-section');
   const measurementSection = q<HTMLElement>(container, '#measurement-section');
   const decimalSection = q<HTMLElement>(container, '#decimal-section');
+  const numberLineSection = q<HTMLElement>(container, '#numberline-section');
 
   const basicOpButtons = new Map(
     OPERATION_KEYS.map((key) => [key, q<HTMLButtonElement>(container, `#basic-op-${key}`)]),
@@ -285,6 +302,16 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     '#decimal-allowDecimalAnswers',
   );
 
+  const numberLineOperationEls = new Map(
+    NUMBERLINE_OPERATION_KEYS.map((key) => [
+      key,
+      q<HTMLInputElement>(container, `#numberline-op-${key}`),
+    ]),
+  );
+  const numberLineLineMaxEl = q<HTMLSelectElement>(container, '#numberline-lineMax');
+  const numberLineMinEl = q<HTMLInputElement>(container, '#numberline-min');
+  const numberLineMaxEl = q<HTMLInputElement>(container, '#numberline-max');
+
   const countEl = q<HTMLInputElement>(container, '#count');
   const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
   const countIncEl = q<HTMLButtonElement>(container, '#count-inc');
@@ -342,6 +369,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     return state.sheetType === 'decimal';
   }
 
+  function isNumberLine(): boolean {
+    return state.sheetType === 'numberline';
+  }
+
   function isArithmetic(): boolean {
     return state.sheetType === 'arithmetic';
   }
@@ -359,6 +390,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     if (isEquation()) return state.equation;
     if (isMeasurement()) return state.measurement;
     if (isDecimal()) return state.decimal;
+    if (isNumberLine()) return state.numberline;
     return state.generator;
   }
 
@@ -390,6 +422,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     equationSection.hidden = !isEquation();
     measurementSection.hidden = !isMeasurement();
     decimalSection.hidden = !isDecimal();
+    numberLineSection.hidden = !isNumberLine();
 
     for (const key of OPERATION_KEYS) {
       const cfg = state.generator.operations[key];
@@ -487,6 +520,13 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     decimalMinEl.value = String(state.decimal.wholeRange.min);
     decimalMaxEl.value = String(state.decimal.wholeRange.max);
     decimalAllowDecimalAnswersEl.checked = state.decimal.allowDecimalAnswers;
+
+    for (const [key, el] of numberLineOperationEls) {
+      el.checked = state.numberline.operations[key];
+    }
+    numberLineLineMaxEl.value = String(state.numberline.lineMax);
+    numberLineMinEl.value = String(state.numberline.operandRange.min);
+    numberLineMaxEl.value = String(state.numberline.operandRange.max);
 
     const countable = activeCountable();
     countEl.value = String(countable.count);
@@ -747,6 +787,12 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     () => state.measurement.quantities,
     (values) => (state.measurement.quantities = values),
   );
+  bindChoiceGroup<NumberLineFigure>(
+    'numberline-figure',
+    ['line', 'chart'],
+    () => state.numberline.figures,
+    (values) => (state.numberline.figures = values),
+  );
 
   clockShowNumeralsEl.addEventListener('change', () => {
     state.clock.showNumerals = clockShowNumeralsEl.checked;
@@ -912,6 +958,31 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     emitChange();
   });
 
+  for (const [key, el] of numberLineOperationEls) {
+    el.addEventListener('change', () => {
+      state.numberline.operations[key] = el.checked;
+      emitChange();
+    });
+  }
+  numberLineLineMaxEl.addEventListener('change', () => {
+    state.numberline.lineMax = Number(numberLineLineMaxEl.value);
+    emitChange();
+  });
+  numberLineMinEl.addEventListener('input', () => {
+    const value = Number(numberLineMinEl.value);
+    if (Number.isFinite(value)) {
+      state.numberline.operandRange.min = value;
+      emitChange();
+    }
+  });
+  numberLineMaxEl.addEventListener('input', () => {
+    const value = Number(numberLineMaxEl.value);
+    if (Number.isFinite(value)) {
+      state.numberline.operandRange.max = value;
+      emitChange();
+    }
+  });
+
   // "Antal uppgifter"/"Undvik dubbletter" är samma synliga fält för alla tre
   // bladtyper (se activeCountable ovan).
   countEl.addEventListener('input', () => {
@@ -1046,6 +1117,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       state.equation.seed = seed;
       state.measurement.seed = seed;
       state.decimal.seed = seed;
+      state.numberline.seed = seed;
       refreshFromState();
       emitChange();
     },
@@ -1136,6 +1208,14 @@ function renderTemplate(): string {
       `<label><input type="checkbox" id="decimal-op-${key}" /> ${OPERATION_LABELS[key]}</label>`,
   ).join('');
 
+  const numberLineOperationCheckboxes = NUMBERLINE_OPERATION_KEYS.map(
+    (key) =>
+      `<label><input type="checkbox" id="numberline-op-${key}" /> ${OPERATION_LABELS[key]}</label>`,
+  ).join('');
+  const numberLineLineMaxOptions = NUMBERLINE_LINE_MAX_OPTIONS.map(
+    (value) => `<option value="${value}">0–${value}</option>`,
+  ).join('');
+
   const decimalFactorGroupsHtml = (['tenths', 'fraction'] as const)
     .map((group) => {
       const checkboxes = DECIMAL_FACTORS.filter((f) => f.group === group)
@@ -1220,6 +1300,13 @@ function renderTemplate(): string {
         <div class="field">
           <span class="field-label">Räknesätt</span>
           <div class="check-row" id="decimal-operations">${decimalOperationCheckboxes}</div>
+        </div>
+      </div>
+      <div class="basic-type" id="basic-numberline">
+        ${choiceGroupHtml('numberline-figure', 'Figurer', ['line', 'chart'] as const, NUMBERLINE_FIGURE_LABELS)}
+        <div class="field">
+          <span class="field-label">Räknesätt</span>
+          <div class="check-row" id="numberline-operations">${numberLineOperationCheckboxes}</div>
         </div>
       </div>
 
@@ -1343,6 +1430,16 @@ function renderTemplate(): string {
               <input type="checkbox" id="decimal-allowDecimalAnswers" />
               Tillåt decimalsvar (t.ex. "7 × 0,25 = 1,75") i stället för bara heltal
             </label>
+          </section>
+
+          <section id="numberline-section">
+            <label>Tallinjens längd
+              <select id="numberline-lineMax">${numberLineLineMaxOptions}</select>
+            </label>
+            <div class="op-range">
+              <label>Starttal från <input type="number" id="numberline-min" min="0" step="1" /></label>
+              <label>Till <input type="number" id="numberline-max" min="0" step="1" /></label>
+            </div>
           </section>
         </div>
       </details>

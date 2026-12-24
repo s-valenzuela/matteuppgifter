@@ -1,4 +1,4 @@
-import type { ClockStep, Operation, Range, SheetType } from '../types';
+import type { ClockStep, NumberLineFigure, Operation, Range, SheetType } from '../types';
 import type { AppState } from './state';
 
 export type Level = 'easy' | 'medium' | 'hard';
@@ -76,6 +76,22 @@ const DECIMAL_RANGES: Record<Level, Range> = {
   easy: { min: 1, max: 5 },
   medium: { min: 1, max: 10 },
   hard: { min: 1, max: 20 },
+};
+
+/** Tallinjen är ensam på Lätt, och hundrutan tillkommer på Medel/Svår där
+ * talen blir för stora för en kort tallinje att rymma åskådligt. lineMax 10
+ * används aldrig (se LINE_MAX_OPTIONS) — en tallinje 0–10 kan inte rymma en
+ * äkta tiotalsövergång, bara en additionssumma som landar exakt på 10.
+ * operandRange vidgas på Svår så starttalen för addition också blir större
+ * (subtraktionens egen vidgning sköts redan av generatorn, se
+ * core/numberline.ts). */
+const NUMBERLINE_LEVELS: Record<
+  Level,
+  { figures: NumberLineFigure[]; lineMax: number; operandRange: Range }
+> = {
+  easy: { figures: ['line'], lineMax: 20, operandRange: { min: 1, max: 9 } },
+  medium: { figures: ['line', 'chart'], lineMax: 20, operandRange: { min: 1, max: 9 } },
+  hard: { figures: ['chart'], lineMax: 30, operandRange: { min: 1, max: 90 } },
 };
 
 function sameRange(a: Range, b: Range): boolean {
@@ -216,6 +232,26 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
     },
     detect(state) {
       return detectBy((level) => sameRange(state.decimal.wholeRange, DECIMAL_RANGES[level]));
+    },
+  },
+  numberline: {
+    hint: {
+      easy: 'Tallinje 0–20',
+      medium: 'Tallinje 0–20 och hundraruta',
+      hard: 'Hundraruta, tal upp till 100',
+    },
+    apply(state, level) {
+      state.numberline.figures = [...NUMBERLINE_LEVELS[level].figures];
+      state.numberline.lineMax = NUMBERLINE_LEVELS[level].lineMax;
+      state.numberline.operandRange = { ...NUMBERLINE_LEVELS[level].operandRange };
+    },
+    detect(state) {
+      return detectBy(
+        (level) =>
+          sameSet(state.numberline.figures, NUMBERLINE_LEVELS[level].figures) &&
+          state.numberline.lineMax === NUMBERLINE_LEVELS[level].lineMax &&
+          sameRange(state.numberline.operandRange, NUMBERLINE_LEVELS[level].operandRange),
+      );
     },
   },
 };
