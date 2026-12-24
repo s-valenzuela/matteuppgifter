@@ -5,7 +5,10 @@ import { SHEET_TYPE_LABELS } from './state';
 export interface GalleryFilter {
   grade: Grade | 'all';
   sheetType: SheetType | 'all';
-  nationalTestOnly: boolean;
+  /** 'all' visar alla blad. Ett årtal visar bara blad taggade för just det
+   * årets nationella prov (se Preset.nationalTest) — INTE "nationella
+   * provet" som en klump, eftersom olika år tränar olika färdigheter. */
+  nationalTestYear: number | 'all';
 }
 
 export interface GalleryEntry {
@@ -25,7 +28,8 @@ export function filterEntries(
     (entry) =>
       (filter.grade === 'all' || entry.preset.grades.includes(filter.grade)) &&
       (filter.sheetType === 'all' || entry.sheetType === filter.sheetType) &&
-      (!filter.nationalTestOnly || entry.preset.nationalTest !== undefined),
+      (filter.nationalTestYear === 'all' ||
+        (entry.preset.nationalTest?.some((t) => t.year === filter.nationalTestYear) ?? false)),
   );
 }
 
@@ -41,10 +45,13 @@ export function mountGallery(
   callbacks: GalleryCallbacks,
 ): void {
   const entries = toGalleryEntries(presets);
-  const filter: GalleryFilter = { grade: 'all', sheetType: 'all', nationalTestOnly: false };
+  const filter: GalleryFilter = { grade: 'all', sheetType: 'all', nationalTestYear: 'all' };
   const sheetTypesInUse = (Object.keys(SHEET_TYPE_LABELS) as SheetType[]).filter((type) =>
     entries.some((entry) => entry.sheetType === type),
   );
+  const nationalTestYearsInUse = Array.from(
+    new Set(entries.flatMap((entry) => entry.preset.nationalTest?.map((t) => t.year) ?? [])),
+  ).sort((a, b) => a - b);
 
   container.innerHTML = `
     <div class="gallery-intro">
@@ -81,9 +88,9 @@ export function mountGallery(
     ['all', 'Alla'],
     ...sheetTypesInUse.map((type): [SheetType, string] => [type, shortLabel(type)]),
   ];
-  const npOptions: ['all' | 'np', string][] = [
+  const npOptions: [string, string][] = [
     ['all', 'Alla'],
-    ['np', 'Tränar NP åk 6'],
+    ...nationalTestYearsInUse.map((year): [string, string] => [String(year), `NP ${year}`]),
   ];
 
   function renderChips<T extends string>(
@@ -124,8 +131,8 @@ export function mountGallery(
     renderChips(
       npRow,
       npOptions,
-      () => (filter.nationalTestOnly ? 'np' : 'all'),
-      (value) => (filter.nationalTestOnly = value === 'np'),
+      () => (filter.nationalTestYear === 'all' ? 'all' : String(filter.nationalTestYear)),
+      (value) => (filter.nationalTestYear = value === 'all' ? 'all' : Number(value)),
     );
 
     const customItem = document.createElement('li');
@@ -145,14 +152,6 @@ export function mountGallery(
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'gallery-card';
-
-      if (preset.nationalTest) {
-        const badge = document.createElement('span');
-        badge.className = 'gallery-card-badge';
-        badge.textContent = 'NP åk 6';
-        badge.title = `${preset.nationalTest.note} (${preset.nationalTest.years.join(', ')})`;
-        button.append(badge);
-      }
 
       const thumb = document.createElement('span');
       thumb.className = 'gallery-thumb';
@@ -179,6 +178,20 @@ export function mountGallery(
       meta.textContent = `Åk ${preset.grades.map((g) => GRADE_LABELS[g]).join(', ')} · ${preset.description}`;
 
       button.append(thumb, title, meta);
+
+      if (preset.nationalTest && preset.nationalTest.length > 0) {
+        const npPillRow = document.createElement('span');
+        npPillRow.className = 'gallery-card-np';
+        for (const { year, note } of preset.nationalTest) {
+          const pill = document.createElement('span');
+          pill.className = 'gallery-card-np-pill';
+          pill.textContent = `NP ${year}`;
+          pill.title = note;
+          npPillRow.append(pill);
+        }
+        button.append(npPillRow);
+      }
+
       button.addEventListener('click', () => callbacks.onSelect(preset));
       item.append(button);
       return item;
