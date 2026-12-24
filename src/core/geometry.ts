@@ -40,8 +40,43 @@ export const PYTHAGOREAN_TRIPLES: readonly (readonly [number, number, number])[]
   [20, 21, 29],
 ];
 
-export const GEOMETRY_SHAPES: readonly GeometryShape[] = ['rectangle', 'triangle', 'circle'];
-export const GEOMETRY_MEASURES: readonly GeometryMeasure[] = ['area', 'perimeter'];
+export const GEOMETRY_SHAPES: readonly GeometryShape[] = [
+  'rectangle',
+  'triangle',
+  'circle',
+  'angle',
+];
+export const GEOMETRY_MEASURES: readonly GeometryMeasure[] = [
+  'area',
+  'perimeter',
+  'angle',
+  'angleSum',
+];
+
+/** Vilka mått som är MENINGSFULLA för varje figur — 'angle' (mät en
+ * fristående vinkel) hör bara till shape 'angle', och 'angleSum' (triangelns
+ * tredje vinkel) bara till 'triangle'. Styr både vilken (figur, mått)-
+ * kombination createProblem kan slumpa fram och geometryPoolSize. */
+const VALID_MEASURES_FOR_SHAPE: Readonly<Record<GeometryShape, readonly GeometryMeasure[]>> = {
+  rectangle: ['area', 'perimeter'],
+  circle: ['area', 'perimeter'],
+  triangle: ['area', 'perimeter', 'angleSum'],
+  angle: ['angle'],
+};
+
+/** Talområde (grader) för den fristående vinkelfiguren och triangelns två
+ * kända vinklar — fast, till skillnad från sideRange, eftersom grader inte
+ * är ett mått man väljer skala på (en 170°-vinkel är lika läsbar som en
+ * 10°-vinkel, bara öppningen skiljer). Under 10° blir de två benen svåra att
+ * skilja från varandra i en liten figur. */
+const ANGLE_MIN_DEGREES = 10;
+const ANGLE_MAX_DEGREES = 170;
+
+/** Minsta vinkel för triangelns två KÄNDA vinklar — under 20° blir triangeln
+ * i praktiken en smal spets som är svår att rita läsbart, och den tredje
+ * (uträknade) vinkeln ska själv alltid bli minst 10°, se pickTriangleAngleSum. */
+const TRIANGLE_KNOWN_ANGLE_MIN = 20;
+const TRIANGLE_KNOWN_ANGLE1_MAX = 120;
 
 export function generateGeometryProblems(config: GeometryGeneratorConfig): GeometryProblem[] {
   if (config.count <= 0) {
@@ -73,9 +108,32 @@ export function generateGeometryProblems(config: GeometryGeneratorConfig): Geome
   return problems;
 }
 
+/** Alla (figur, mått)-par som BÅDE är valda i config OCH meningsfulla
+ * tillsammans — se VALID_MEASURES_FOR_SHAPE. Om det blir tomt (t.ex. bara
+ * 'cirkel' och 'vinkelsumma' ikryssade, en kombination som aldrig går ihop)
+ * faller den tillbaka på alla giltiga par för de valda figurerna, samma
+ * "hellre något än inget"-princip som orderedSelection. */
+function shapeMeasurePairs(
+  config: GeometryGeneratorConfig,
+): { shape: GeometryShape; measure: GeometryMeasure }[] {
+  const shapes = orderedSelection(config.shapes, GEOMETRY_SHAPES);
+  const selectedMeasures = orderedSelection(config.measures, GEOMETRY_MEASURES);
+
+  const pairs = shapes.flatMap((shape) =>
+    VALID_MEASURES_FOR_SHAPE[shape]
+      .filter((measure) => selectedMeasures.includes(measure))
+      .map((measure) => ({ shape, measure })),
+  );
+  if (pairs.length > 0) {
+    return pairs;
+  }
+  return shapes.flatMap((shape) =>
+    VALID_MEASURES_FOR_SHAPE[shape].map((measure) => ({ shape, measure })),
+  );
+}
+
 function createProblem(config: GeometryGeneratorConfig, range: Range, rng: Rng): GeometryProblem {
-  const shape = pickChoice(rng, orderedSelection(config.shapes, GEOMETRY_SHAPES));
-  const measure = pickChoice(rng, orderedSelection(config.measures, GEOMETRY_MEASURES));
+  const { shape, measure } = pickChoice(rng, shapeMeasurePairs(config));
 
   switch (shape) {
     case 'rectangle':
@@ -88,10 +146,35 @@ function createProblem(config: GeometryGeneratorConfig, range: Range, rng: Rng):
     case 'circle':
       return { shape, measure, radiusCm: randomInt(rng, range.min, range.max) };
     case 'triangle':
-      return measure === 'perimeter'
-        ? { shape, measure, sidesCm: pickTriangleSides(range, rng) }
-        : pickAreaTriangle(range, rng);
+      if (measure === 'perimeter') {
+        return { shape, measure, sidesCm: pickTriangleSides(range, rng) };
+      }
+      if (measure === 'angleSum') {
+        return pickTriangleAngleSum(rng);
+      }
+      return pickAreaTriangle(range, rng);
+    case 'angle':
+      return {
+        shape,
+        measure: 'angle',
+        degrees: randomInt(rng, ANGLE_MIN_DEGREES, ANGLE_MAX_DEGREES),
+      };
   }
+}
+
+/**
+ * De två KÄNDA vinklarna i en angleSum-triangel. angle1 slumpas fritt inom
+ * sitt område, och angle2 begränsas så att den tredje (180 - angle1 -
+ * angle2, svaret) aldrig blir mindre än TRIANGLE_KNOWN_ANGLE_MIN — annars
+ * skulle triangeln bli en orimligt smal spets.
+ */
+function pickTriangleAngleSum(
+  rng: Rng,
+): Extract<GeometryProblem, { shape: 'triangle'; measure: 'angleSum' }> {
+  const angle1Degrees = randomInt(rng, TRIANGLE_KNOWN_ANGLE_MIN, TRIANGLE_KNOWN_ANGLE1_MAX);
+  const maxAngle2 = 180 - TRIANGLE_KNOWN_ANGLE_MIN - angle1Degrees;
+  const angle2Degrees = randomInt(rng, TRIANGLE_KNOWN_ANGLE_MIN, maxAngle2);
+  return { shape: 'triangle', measure: 'angleSum', angle1Degrees, angle2Degrees };
 }
 
 /**
@@ -139,9 +222,15 @@ function geometryKey(problem: GeometryProblem): string {
     case 'circle':
       return `circle:${problem.measure}:${problem.radiusCm}`;
     case 'triangle':
-      return problem.measure === 'area'
-        ? `tri:area:${problem.baseCm}x${problem.heightCm}`
-        : `tri:perimeter:${problem.sidesCm.join('-')}`;
+      if (problem.measure === 'area') {
+        return `tri:area:${problem.baseCm}x${problem.heightCm}`;
+      }
+      if (problem.measure === 'angleSum') {
+        return `tri:angleSum:${problem.angle1Degrees}-${problem.angle2Degrees}`;
+      }
+      return `tri:perimeter:${problem.sidesCm.join('-')}`;
+    case 'angle':
+      return `angle:${problem.degrees}`;
   }
 }
 
@@ -153,31 +242,46 @@ function geometryKey(problem: GeometryProblem): string {
 export function geometryPoolSize(config: GeometryGeneratorConfig): number {
   const { min, max } = normalizeSideRange(config.sideRange);
   const size = max - min + 1;
-  const shapes = orderedSelection(config.shapes, GEOMETRY_SHAPES);
-  const measures = orderedSelection(config.measures, GEOMETRY_MEASURES);
 
   let total = 0;
-  for (const shape of shapes) {
-    for (const measure of measures) {
-      switch (shape) {
-        case 'rectangle':
-          // Bredd × höjd, men w×h och h×w räknas som samma figur vriden.
+  for (const { shape, measure } of shapeMeasurePairs(config)) {
+    switch (shape) {
+      case 'rectangle':
+        // Bredd × höjd, men w×h och h×w räknas som samma figur vriden.
+        total += Math.ceil((size * size) / 2);
+        break;
+      case 'circle':
+        total += size;
+        break;
+      case 'triangle':
+        if (measure === 'perimeter') {
+          total += PYTHAGOREAN_TRIPLES.reduce(
+            (sum, triple) => sum + Math.max(1, Math.floor(max / triple[2])),
+            0,
+          );
+        } else if (measure === 'angleSum') {
+          total += triangleAngleSumPoolSize();
+        } else {
           total += Math.ceil((size * size) / 2);
-          break;
-        case 'circle':
-          total += size;
-          break;
-        case 'triangle':
-          total +=
-            measure === 'perimeter'
-              ? PYTHAGOREAN_TRIPLES.reduce(
-                  (sum, triple) => sum + Math.max(1, Math.floor(max / triple[2])),
-                  0,
-                )
-              : Math.ceil((size * size) / 2);
-          break;
-      }
+        }
+        break;
+      case 'angle':
+        total += ANGLE_MAX_DEGREES - ANGLE_MIN_DEGREES + 1;
+        break;
     }
+  }
+  return total;
+}
+
+/** Hur många (angle1, angle2)-par pickTriangleAngleSum kan slumpa fram — för
+ * geometryPoolSize. Grader är ett fast, litet talområde (till skillnad från
+ * sideRange), så en enkel summering vid behov är billig nog, framför en
+ * sluten formel som bara skulle upprepa samma gräns-logik i annan form. */
+function triangleAngleSumPoolSize(): number {
+  let total = 0;
+  for (let angle1 = TRIANGLE_KNOWN_ANGLE_MIN; angle1 <= TRIANGLE_KNOWN_ANGLE1_MAX; angle1++) {
+    const maxAngle2 = 180 - TRIANGLE_KNOWN_ANGLE_MIN - angle1;
+    total += maxAngle2 - TRIANGLE_KNOWN_ANGLE_MIN + 1;
   }
   return total;
 }
@@ -195,9 +299,15 @@ export function geometryAnswer(problem: GeometryProblem): number {
         ? PI_APPROX * problem.radiusCm * problem.radiusCm
         : 2 * PI_APPROX * problem.radiusCm;
     case 'triangle':
-      return problem.measure === 'area'
-        ? (problem.baseCm * problem.heightCm) / 2
-        : problem.sidesCm[0] + problem.sidesCm[1] + problem.sidesCm[2];
+      if (problem.measure === 'area') {
+        return (problem.baseCm * problem.heightCm) / 2;
+      }
+      if (problem.measure === 'angleSum') {
+        return 180 - problem.angle1Degrees - problem.angle2Degrees;
+      }
+      return problem.sidesCm[0] + problem.sidesCm[1] + problem.sidesCm[2];
+    case 'angle':
+      return problem.degrees;
   }
 }
 
@@ -207,13 +317,31 @@ export function formatGeometryValue(value: number): string {
   return formatDecimal1(value);
 }
 
-/** Enheten svaret ska ha: cm för omkrets (en längd), cm² för area (en yta). */
+/** Enheten svaret ska ha: cm för omkrets (en längd), cm² för area (en yta),
+ * ° för de två vinkelmåtten. */
 export function geometryUnit(measure: GeometryMeasure): string {
-  return measure === 'area' ? 'cm²' : 'cm';
+  switch (measure) {
+    case 'area':
+      return 'cm²';
+    case 'perimeter':
+      return 'cm';
+    case 'angle':
+    case 'angleSum':
+      return '°';
+  }
 }
 
-/** Etiketten framför svarsfältet, t.ex. "Area = " — behövs särskilt i
- * när både area och omkrets är valda och uppgifterna växlar. */
+/** Etiketten framför svarsfältet, t.ex. "Area = " — behövs särskilt när
+ * flera mått är valda och uppgifterna växlar mellan dem. */
 export function geometryMeasureLabel(measure: GeometryMeasure): string {
-  return measure === 'area' ? 'Area' : 'Omkrets';
+  switch (measure) {
+    case 'area':
+      return 'Area';
+    case 'perimeter':
+      return 'Omkrets';
+    case 'angle':
+      return 'Vinkeln';
+    case 'angleSum':
+      return 'Den tredje vinkeln';
+  }
 }

@@ -221,6 +221,40 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'geometry-angle-measure',
+    grades: ['4-6'],
+    description: 'Mät vinklar med gradskiva.',
+    sample: ['Vinkeln = ___ °', 'Vinkeln = ___ °'],
+    label: 'Mät vinklar',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'geometry';
+      state.geometry.shapes = ['angle'];
+      state.geometry.measures = ['angle'];
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Mät vinklar';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'geometry-angle-sum',
+    grades: ['4-6'],
+    description: 'Räkna ut triangelns tredje vinkel.',
+    sample: ['Den tredje vinkeln = ___ °', 'Den tredje vinkeln = ___ °'],
+    label: 'Vinkelsumma i triangel',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'geometry';
+      state.geometry.shapes = ['triangle'];
+      state.geometry.measures = ['angleSum'];
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Vinkelsumma i triangel';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'pattern-ascending',
     grades: ['F-1', '2-3'],
     description: 'Fyll i talen som saknas i följden.',

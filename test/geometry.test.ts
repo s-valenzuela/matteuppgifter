@@ -28,9 +28,16 @@ const SHAPE_CHOICES = [
   ['rectangle'],
   ['triangle'],
   ['circle'],
-  ['rectangle', 'triangle', 'circle'],
+  ['angle'],
+  ['rectangle', 'triangle', 'circle', 'angle'],
 ] as const;
-const MEASURE_CHOICES = [['area'], ['perimeter'], ['area', 'perimeter']] as const;
+const MEASURE_CHOICES = [
+  ['area'],
+  ['perimeter'],
+  ['angle'],
+  ['angleSum'],
+  ['area', 'perimeter', 'angle', 'angleSum'],
+] as const;
 
 describe('generateGeometryProblems', () => {
   it('genererar begärt antal uppgifter', () => {
@@ -166,6 +173,49 @@ describe('triangelns mått', () => {
   });
 });
 
+describe('vinklar', () => {
+  it('den fristående vinkelfiguren håller sig inom 10–170 grader', () => {
+    const problems = generateGeometryProblems(
+      baseConfig({ shapes: ['angle'], measures: ['angle'], count: 60, avoidDuplicates: false }),
+    );
+    expect(problems.length).toBeGreaterThan(0);
+    for (const p of problems) {
+      if (p.shape !== 'angle') throw new Error('fel uppgiftstyp');
+      expect(Number.isInteger(p.degrees)).toBe(true);
+      expect(p.degrees).toBeGreaterThanOrEqual(10);
+      expect(p.degrees).toBeLessThanOrEqual(170);
+      expect(geometryAnswer(p)).toBe(p.degrees);
+    }
+  });
+
+  it('triangelns vinkelsumma: de två kända vinklarna lämnar alltid minst 10° åt den tredje', () => {
+    const problems = generateGeometryProblems(
+      baseConfig({
+        shapes: ['triangle'],
+        measures: ['angleSum'],
+        count: 80,
+        avoidDuplicates: false,
+      }),
+    );
+    expect(problems.length).toBeGreaterThan(0);
+    for (const p of problems) {
+      if (p.shape !== 'triangle' || p.measure !== 'angleSum') throw new Error('fel uppgiftstyp');
+      const third = geometryAnswer(p);
+      expect(p.angle1Degrees + p.angle2Degrees + third).toBe(180);
+      expect(third).toBeGreaterThanOrEqual(10);
+      expect([p.angle1Degrees, p.angle2Degrees].every(Number.isInteger)).toBe(true);
+    }
+  });
+
+  it('en ogiltig (figur, mått)-kombination (cirkel + vinkelsumma) faller tillbaka utan att hänga', () => {
+    const problems = generateGeometryProblems(
+      baseConfig({ shapes: ['circle'], measures: ['angleSum'], count: 10, avoidDuplicates: false }),
+    );
+    expect(problems).toHaveLength(10);
+    expect(problems.every((p) => p.shape === 'circle')).toBe(true);
+  });
+});
+
 describe('geometryAnswer', () => {
   it('räknar ut rektangelns area och omkrets', () => {
     expect(geometryAnswer({ shape: 'rectangle', measure: 'area', widthCm: 6, heightCm: 4 })).toBe(
@@ -193,6 +243,18 @@ describe('geometryAnswer', () => {
       62.8,
       10,
     );
+  });
+
+  it('räknar ut vinklarna', () => {
+    expect(geometryAnswer({ shape: 'angle', measure: 'angle', degrees: 42 })).toBe(42);
+    expect(
+      geometryAnswer({
+        shape: 'triangle',
+        measure: 'angleSum',
+        angle1Degrees: 40,
+        angle2Degrees: 70,
+      }),
+    ).toBe(70);
   });
 });
 
@@ -233,9 +295,16 @@ describe('geometryUnit / geometryMeasureLabel', () => {
     expect(geometryUnit('perimeter')).toBe('cm');
   });
 
+  it('båda vinkelmåtten får grader', () => {
+    expect(geometryUnit('angle')).toBe('°');
+    expect(geometryUnit('angleSum')).toBe('°');
+  });
+
   it('etiketten säger vad som efterfrågas', () => {
     expect(geometryMeasureLabel('area')).toBe('Area');
     expect(geometryMeasureLabel('perimeter')).toBe('Omkrets');
+    expect(geometryMeasureLabel('angle')).toBe('Vinkeln');
+    expect(geometryMeasureLabel('angleSum')).toBe('Den tredje vinkeln');
   });
 });
 
@@ -270,6 +339,14 @@ function dimensionsOf(problem: GeometryProblem): number[] {
     case 'circle':
       return [problem.radiusCm];
     case 'triangle':
-      return problem.measure === 'area' ? [problem.baseCm, problem.heightCm] : [...problem.sidesCm];
+      if (problem.measure === 'area') {
+        return [problem.baseCm, problem.heightCm];
+      }
+      if (problem.measure === 'angleSum') {
+        return [problem.angle1Degrees, problem.angle2Degrees];
+      }
+      return [...problem.sidesCm];
+    case 'angle':
+      return [problem.degrees];
   }
 }

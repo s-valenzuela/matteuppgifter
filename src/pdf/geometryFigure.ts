@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { GeometryProblem } from '../types';
 import { MM_PER_PT } from './layout';
+import { pointAt } from './trig';
 
 const OUTLINE_LINE_WIDTH_MM = 0.4;
 /** Höjdlinjen i areatriangeln — tunnare och streckad, så att den läses som en
@@ -9,6 +10,18 @@ const HELPER_LINE_WIDTH_MM = 0.25;
 const HELPER_DASH_MM = 1.2;
 /** Sidan på den lilla vinkelhaken som markerar den räta vinkeln. */
 const RIGHT_ANGLE_MARK_MM = 2.6;
+/** Hur stor del av vinkelns ben (armLength) bågen som markerar öppningen
+ * ritas vid — liten nog för att aldrig nudda benens ändpunkter, oavsett
+ * vinkelns gradtal. */
+const ANGLE_ARC_RADIUS_FACTOR = 0.22;
+/** Max gradtal per linjesegment när bågen approximeras som en polylinje —
+ * samma princip som SECTOR_SEGMENT_DEGREES i fractionShape.ts, men den
+ * konstanten är privat där, så en egen behövs här. */
+const ANGLE_ARC_SEGMENT_DEGREES = 6;
+/** Hur långt in mot triangelns tyngdpunkt vinkeletiketterna i
+ * angleSum-figuren flyttas från sitt hörn, som andel av avståndet dit — får
+ * dem att sitta tydligt INNANFÖR hörnet utan att krocka med sidorna. */
+const ANGLE_LABEL_INSET_FACTOR = 0.4;
 
 /**
  * Hur stor del av den tilldelade rutan själva figuren får uppta. Resten är
@@ -89,6 +102,8 @@ export function drawGeometryFigure(
           showUnits,
           labelFontPt,
         );
+      } else if (problem.measure === 'angleSum') {
+        drawAngleSumTriangleFigure(doc, problem, centerX, centerY, box, maxHeightMm, labelFontPt);
       } else {
         drawPerimeterTriangleFigure(
           doc,
@@ -101,6 +116,9 @@ export function drawGeometryFigure(
           labelFontPt,
         );
       }
+      return;
+    case 'angle':
+      drawAngleFigure(doc, problem, centerX, centerY, box, maxHeightMm);
       return;
   }
 }
@@ -374,4 +392,131 @@ function drawPerimeterTriangleFigure(
     midY + normalY * clearance,
     labelFontPt,
   );
+}
+
+/**
+ * Två raka ben från en gemensam spets, öppningen markerad med en liten båge
+ * — INGEN gradsiffra skrivs ut, varken i uppgift eller facit, för det är
+ * precis det eleven ska läsa av med en riktig gradskiva på utskriften.
+ * Vinkeln ritas därför till FAKTISK skala (till skillnad från
+ * angleSum-triangeln nedan, som bara är illustrativ) — annars skulle
+ * figuren motsäga gradskivan eleven lägger an mot den.
+ *
+ * Benen öppnar sig uppåt från spetsen, så båda alltid pekar uppåt eller
+ * sidledes, aldrig nedåt — spetsen är därmed alltid figurens NEDERKANT.
+ * Hur högt benen når ovanför spetsen (armLength × cos(halvvinkeln)) krymper
+ * dock kraftigt ju öppnare vinkeln är (en 170°-vinkel är nästan en rak
+ * linje), så spetsen placeras inte på ett fast avstånd från centerY utan
+ * förskjuts med halva den FAKTISKA höjden — annars skulle en trubbig vinkel
+ * hamna klämd mot botten av rutan medan en spetsig fyller den, i stället för
+ * att alla vinkelfigurer centreras likadant i sin ruta.
+ */
+function drawAngleFigure(
+  doc: jsPDF,
+  problem: Extract<GeometryProblem, { shape: 'angle' }>,
+  centerX: number,
+  centerY: number,
+  box: number,
+  maxHeightMm: number,
+): void {
+  const armLength = Math.min(box, maxHeightMm) / 2;
+  const halfDegrees = problem.degrees / 2;
+  const figureHeight = armLength * Math.cos((halfDegrees * Math.PI) / 180);
+
+  const vertexX = centerX;
+  const vertexY = centerY + figureHeight / 2;
+
+  const [leftX, leftY] = pointAt(vertexX, vertexY, armLength, -halfDegrees);
+  const [rightX, rightY] = pointAt(vertexX, vertexY, armLength, halfDegrees);
+  doc.line(vertexX, vertexY, leftX, leftY);
+  doc.line(vertexX, vertexY, rightX, rightY);
+
+  doc.setLineWidth(HELPER_LINE_WIDTH_MM);
+  drawArc(doc, vertexX, vertexY, armLength * ANGLE_ARC_RADIUS_FACTOR, -halfDegrees, halfDegrees);
+  doc.setLineWidth(OUTLINE_LINE_WIDTH_MM);
+}
+
+/** Streckad båge (ostruken sektor, se drawFilledSector i fractionShape.ts
+ * för samma polylinje-princip med fyllning) — markerar en vinkels öppning
+ * utan att fylla den. */
+function drawArc(
+  doc: jsPDF,
+  cx: number,
+  cy: number,
+  radius: number,
+  startDeg: number,
+  endDeg: number,
+): void {
+  const span = endDeg - startDeg;
+  const segments = Math.max(1, Math.ceil(span / ANGLE_ARC_SEGMENT_DEGREES));
+
+  const points: [number, number][] = [];
+  for (let i = 0; i <= segments; i++) {
+    points.push(pointAt(cx, cy, radius, startDeg + (span * i) / segments));
+  }
+
+  const deltas = points
+    .slice(1)
+    .map((point, i) => [point[0] - points[i][0], point[1] - points[i][1]]);
+  doc.lines(deltas, points[0][0], points[0][1], [1, 1], 'S', false);
+}
+
+/**
+ * Illustrativ (INTE skalenlig — se drawAngleFigure ovan för den distinktionen)
+ * triangel med de två KÄNDA vinklarna utsatta i grader vid sina hörn och ett
+ * "?" vid det tredje — samma "mått syns alltid, uträknat svar aldrig"-princip
+ * som bas/höjd på areatriangeln. En fast, måttlöst trubbig form (inte
+ * härledd ur de faktiska gradtalen) räcker gott: uppgiften är att räkna, inte
+ * att jämföra figurens proportioner mot vinklarna.
+ */
+function drawAngleSumTriangleFigure(
+  doc: jsPDF,
+  problem: Extract<GeometryProblem, { shape: 'triangle'; measure: 'angleSum' }>,
+  centerX: number,
+  centerY: number,
+  box: number,
+  maxHeightMm: number,
+  labelFontPt: number,
+): void {
+  const base = box;
+  const height = Math.min(maxHeightMm, box * 0.85);
+  const bottom = centerY + height / 2;
+  const left: [number, number] = [centerX - base / 2, bottom];
+  const right: [number, number] = [centerX + base / 2, bottom];
+  const apex: [number, number] = [left[0] + base * 0.4, bottom - height];
+
+  doc.lines(
+    [
+      [right[0] - left[0], right[1] - left[1]],
+      [apex[0] - right[0], apex[1] - right[1]],
+    ],
+    left[0],
+    left[1],
+    [1, 1],
+    'S',
+    true,
+  );
+
+  const centroidX = (left[0] + right[0] + apex[0]) / 3;
+  const centroidY = (left[1] + right[1] + apex[1]) / 3;
+  drawVertexAngleLabel(doc, left, centroidX, centroidY, `${problem.angle1Degrees}°`, labelFontPt);
+  drawVertexAngleLabel(doc, right, centroidX, centroidY, `${problem.angle2Degrees}°`, labelFontPt);
+  drawVertexAngleLabel(doc, apex, centroidX, centroidY, '?', labelFontPt);
+}
+
+/** Flyttar etiketten en bit från hörnet mot tyngdpunkten (ANGLE_LABEL_INSET_FACTOR)
+ * så att den hamnar innanför triangeln i stället för att skära dess sidor. */
+function drawVertexAngleLabel(
+  doc: jsPDF,
+  corner: [number, number],
+  centroidX: number,
+  centroidY: number,
+  text: string,
+  fontPt: number,
+): void {
+  const x = corner[0] + (centroidX - corner[0]) * ANGLE_LABEL_INSET_FACTOR;
+  const y = corner[1] + (centroidY - corner[1]) * ANGLE_LABEL_INSET_FACTOR;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontPt);
+  doc.text(text, x, y, { align: 'center', baseline: 'middle' });
 }
