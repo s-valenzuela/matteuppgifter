@@ -153,6 +153,7 @@ const FRACTION_INSTRUCTIONS: Record<FractionDirection, string> = {
   identifyPercent: 'Skriv hur många procent som är färglagt.',
   toPercent: 'Skriv i procentform.',
   ofNumber: 'Räkna ut bråkdelen av talet.',
+  percentOfNumber: 'Räkna ut procentandelen av talet.',
 };
 
 /** Den gemensamma instruktionen för de valda uppgiftstyperna, eller tom text

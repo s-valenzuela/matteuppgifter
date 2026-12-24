@@ -862,12 +862,14 @@ export function renderFractionSheetToPdf(
 ): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   // Den lägre 'fractionText'-raden räcker bara när INGEN uppgift har figur
-  // ('toPercent'/'ofNumber'). Blandas de med figuruppgifter används
-  // figurlayouten för hela sidan — drawFractionProblem ritar dem ändå utan
-  // figur per uppgift.
+  // ('toPercent'/'ofNumber'/'percentOfNumber'). Blandas de med
+  // figuruppgifter används figurlayouten för hela sidan — drawFractionProblem
+  // ritar dem ändå utan figur per uppgift.
   const layoutMode =
     fractionOptions.directions.length > 0 &&
-    fractionOptions.directions.every((d) => d === 'toPercent' || d === 'ofNumber')
+    fractionOptions.directions.every(
+      (d) => d === 'toPercent' || d === 'ofNumber' || d === 'percentOfNumber',
+    )
       ? 'fractionText'
       : 'fraction';
   const layout = computeGridLayout({
@@ -955,6 +957,11 @@ function drawFractionProblem(
 
   if (problem.direction === 'ofNumber') {
     drawFractionOfNumberProblem(doc, problem, position, layout, config, showAnswers);
+    return;
+  }
+
+  if (problem.direction === 'percentOfNumber') {
+    drawFractionPercentOfNumberProblem(doc, problem, position, layout, config, showAnswers);
     return;
   }
 
@@ -1089,6 +1096,50 @@ function drawFractionOfNumberProblem(
       : { kind: 'ofNumberBlank', wholeNumber, answerStyle: config.answerStyle },
     layout.columnWidthMm,
   );
+}
+
+/**
+ * 'percentOfNumber' — till skillnad från 'toPercent'/'ofNumber' finns inget
+ * uppställt bråk att visa (procent är redan given som text), så hela
+ * uppgiften skrivs som EN rad: "{percent} % av {wholeNumber} = {svar}", eller
+ * med en tomruta i stället för svaret. Centrerad i samma utrymme som
+ * drawFractionIdentifyPercentAnswer centrerar sin enda rad i (se
+ * fractionStackReachAboveMm) — radhöjden är densamma ('fractionText'), bara
+ * utan den stapling av täljare/nämnare som 'toPercent'/'ofNumber' ritar.
+ */
+function drawFractionPercentOfNumberProblem(
+  doc: jsPDF,
+  problem: FractionProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const baselineY = position.yMm - fractionStackReachAboveMm(config.fontSizePt * MM_PER_PT) / 2;
+  const percent = problem.percent!;
+  const wholeNumber = problem.wholeNumber!;
+  const prefix = `${percent} % av ${wholeNumber} = `;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(config.fontSizePt);
+
+  if (showAnswers) {
+    const answer = (percent * wholeNumber) / 100;
+    doc.text(`${prefix}${answer}`, centerX, baselineY, { align: 'center' });
+    return;
+  }
+
+  const blankWidth =
+    config.answerStyle === 'box'
+      ? BOX_SIZE_MM
+      : config.answerStyle === 'line'
+        ? LINE_LENGTH_MM
+        : doc.getTextWidth(FRACTION_BLANK_PLACEHOLDER);
+  const prefixWidth = doc.getTextWidth(prefix);
+  const startX = centerX - (prefixWidth + blankWidth) / 2;
+  doc.text(prefix, startX, baselineY);
+  drawCenteredBlank(doc, startX + prefixWidth + blankWidth / 2, baselineY, config.answerStyle);
 }
 
 /**

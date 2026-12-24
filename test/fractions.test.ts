@@ -175,6 +175,33 @@ describe('generateFractionProblems', () => {
     }
   });
 
+  it('ger alltid direction "percentOfNumber" när direction är "percentOfNumber"', () => {
+    for (const p of generateFractionProblems(
+      fractionConfig({ directions: ['percentOfNumber'], count: 40 }),
+    )) {
+      expect(p.direction).toBe('percentOfNumber');
+    }
+  });
+
+  it('"percentOfNumber" ger en procentandel och ett wholeNumber som alltid ger ett jämnt heltalssvar', () => {
+    const problems = generateFractionProblems(
+      fractionConfig({ directions: ['percentOfNumber'], count: 200 }),
+    );
+    for (const p of problems) {
+      expect(p.percent).toBeDefined();
+      expect(p.wholeNumber).toBeDefined();
+      expect((p.percent! * p.wholeNumber!) % 100).toBe(0);
+    }
+  });
+
+  it('andra riktningar sätter inte percent', () => {
+    for (const p of generateFractionProblems(
+      fractionConfig({ directions: ['identify'], count: 20 }),
+    )) {
+      expect(p.percent).toBeUndefined();
+    }
+  });
+
   it('ger de tre figurbaserade riktningarna (inte "toPercent") när direction är "mixed"', () => {
     const directions = new Set(
       generateFractionProblems(

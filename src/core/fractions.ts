@@ -36,6 +36,29 @@ export function fractionPoolSize(
 const OF_NUMBER_MULTIPLIER_MIN = 2;
 const OF_NUMBER_MULTIPLIER_MAX = 40;
 
+/** De procentandelar 'percentOfNumber'-uppgifter kan få — ett urval vanliga,
+ * "rimliga" procenttal för åk 5–6 (inte alla 1–99: t.ex. 33 % eller 67 %
+ * ger inget jämnt heltalssvar för rimligt små tal, se percentOfNumberUnit). */
+export const PERCENT_OF_NUMBER_VALUES: readonly number[] = [
+  5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90,
+];
+
+/** Hur stor multipel av percentOfNumberUnit(percent) 'percentOfNumber'-
+ * uppgifternas tal slumpas som — samma princip som OF_NUMBER_MULTIPLIER_*. */
+const PERCENT_OF_NUMBER_MULTIPLIER_MIN = 2;
+const PERCENT_OF_NUMBER_MULTIPLIER_MAX = 20;
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/** Minsta tal som ger ett jämnt heltalssvar för en given procentandel (talet
+ * måste vara en multipel av 100/gcd(percent, 100) för att percent/100*tal
+ * ska bli ett heltal). */
+function percentOfNumberUnit(percent: number): number {
+  return 100 / gcd(percent, 100);
+}
+
 export function generateFractionProblems(config: FractionGeneratorConfig): FractionProblem[] {
   if (config.count <= 0 || config.denominators.length === 0) {
     return [];
@@ -66,15 +89,22 @@ export function generateFractionProblems(config: FractionGeneratorConfig): Fract
     }
 
     const direction = pickChoice(rng, directions);
-    // 'ofNumber' slumpar dessutom ett tal att räkna bråkdelen av — en ny
-    // rng-konsumtion som bara sker när 'ofNumber' faktiskt är ikryssad, så
-    // gamla länkar (som aldrig innehåller 'ofNumber') återskapas identiskt.
+    // 'ofNumber' slumpar dessutom ett tal att räkna bråkdelen av, och
+    // 'percentOfNumber' en procentandel plus ett tal att räkna den av — nya
+    // rng-konsumtioner som bara sker när respektive direction faktiskt är
+    // ikryssad, så gamla länkar (som aldrig innehåller dem) återskapas
+    // identiskt.
+    const percent =
+      direction === 'percentOfNumber' ? pick(rng, PERCENT_OF_NUMBER_VALUES) : undefined;
     const wholeNumber =
       direction === 'ofNumber'
         ? denominator * randomInt(rng, OF_NUMBER_MULTIPLIER_MIN, OF_NUMBER_MULTIPLIER_MAX)
-        : undefined;
+        : direction === 'percentOfNumber'
+          ? percentOfNumberUnit(percent!) *
+            randomInt(rng, PERCENT_OF_NUMBER_MULTIPLIER_MIN, PERCENT_OF_NUMBER_MULTIPLIER_MAX)
+          : undefined;
 
-    problems.push({ numerator, denominator, shape, direction, wholeNumber });
+    problems.push({ numerator, denominator, shape, direction, wholeNumber, percent });
   }
 
   return problems;
@@ -94,4 +124,5 @@ export const FRACTION_DIRECTIONS: readonly FractionDirection[] = [
   'identifyPercent',
   'toPercent',
   'ofNumber',
+  'percentOfNumber',
 ];
