@@ -287,7 +287,7 @@ export function validateNumberLineConfig(
 
   const lineMax = LINE_MAX_OPTIONS.includes(input.lineMax) ? input.lineMax : 20;
   if (lineMax !== input.lineMax) {
-    warnings.push('Tallinjens längd justerades till 10, 20 eller 30.');
+    warnings.push('Tallinjens längd justerades till 20 eller 30.');
   }
 
   const operandRange = normalizeRange(input.operandRange);

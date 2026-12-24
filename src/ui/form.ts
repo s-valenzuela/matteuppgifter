@@ -4,6 +4,7 @@ import { EQUATION_DIRECTIONS } from '../core/equations';
 import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
 import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
+import { LINE_MAX_OPTIONS } from '../core/numberline';
 import type {
   AnswerStyle,
   ClockDirection,
@@ -154,8 +155,8 @@ const NUMBERLINE_FIGURE_LABELS: Record<NumberLineFigure, string> = {
  * NumberLineGeneratorConfig.operations. */
 const NUMBERLINE_OPERATION_KEYS: readonly ('add' | 'sub')[] = ['add', 'sub'];
 
-/** Tallinjens valbara längder, se LINE_MAX_OPTIONS i core/numberline.ts. */
-const NUMBERLINE_LINE_MAX_OPTIONS: readonly number[] = [10, 20, 30];
+/** Tallinjens valbara längder i formuläret, se LINE_MAX_OPTIONS i core/numberline.ts. */
+const NUMBERLINE_LINE_MAX_OPTIONS: readonly number[] = LINE_MAX_OPTIONS;
 
 // Feather-ikon (MIT), inbäddad som inline-SVG istället för en extern ikonfil
 // eftersom appen inte har några andra tillgångar att ladda in.

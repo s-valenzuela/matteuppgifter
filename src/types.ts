@@ -487,7 +487,7 @@ export interface NumberLineGeneratorConfig {
   /** Vilka räknesätt som får förekomma — minst ett bör vara ikryssat, se
    * validateNumberLineConfig. */
   operations: { add: boolean; sub: boolean };
-  /** Tallinjens längd (bara figure 'line') — 10, 20 eller 30, se
+  /** Tallinjens längd (bara figure 'line') — 20 eller 30, se
    * LINE_MAX_OPTIONS i core/numberline.ts. */
   lineMax: number;
   /** Talområde för starttalet (operand a). Klampas vid generering så att det

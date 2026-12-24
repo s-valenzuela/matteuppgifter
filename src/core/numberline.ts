@@ -14,8 +14,9 @@ const MAX_ATTEMPTS = 500;
 export const CHART_MAX = 100;
 
 /** Tillåtna längder för själva tallinjen (figure 'line'), se
- * NumberLineGeneratorConfig.lineMax. */
-export const LINE_MAX_OPTIONS = [10, 20, 30];
+ * NumberLineGeneratorConfig.lineMax. 10 är medvetet uteslutet — en tallinje
+ * 0–10 kan aldrig rymma en äkta tiotalsövergång (se createCandidate). */
+export const LINE_MAX_OPTIONS = [20, 30];
 
 export function generateNumberLineProblems(config: NumberLineGeneratorConfig): NumberLineProblem[] {
   const figures: NumberLineFigure[] = config.figures.length > 0 ? config.figures : ['line'];
@@ -96,13 +97,22 @@ function createCandidate(
 
   const min = Math.max(1, operandRange.min);
   const max = Math.max(min, Math.min(operandRange.max, maxValue - 1));
-  const a = randomInt(rng, min, max);
 
   if (op === 'add') {
+    const a = randomInt(rng, min, max);
     const b = randomInt(rng, 1, Math.max(1, maxValue - a));
     return { figure, op, a, b, answer: a + b, lineMax: figure === 'line' ? maxValue : undefined };
   }
 
+  // Subtraktion med tiotalsövergång kräver en tvåsiffrig minuend (minst en
+  // tia att låna från — se crossesTen). operandRange:s övre gräns är satt
+  // med adderingens ensiffriga starttal i åtanke (standard 1–9) och skulle
+  // annars göra ALLA subtraktionsuppgifter olösliga, så den vidgas här till
+  // figurens fulla talområde när den inte redan räcker till en tvåsiffrig
+  // minuend.
+  const subMax = Math.max(max, maxValue - 1);
+  const subMin = Math.min(Math.max(min, 10), subMax);
+  const a = randomInt(rng, subMin, subMax);
   const b = randomInt(rng, 1, Math.max(1, a));
   return { figure, op, a, b, answer: a - b, lineMax: figure === 'line' ? maxValue : undefined };
 }

@@ -52,6 +52,24 @@ describe('generateNumberLineProblems', () => {
     }
   });
 
+  it('subtraktion korsar faktiskt en tia (minuenden är tvåsiffrig)', () => {
+    // Regression: med standardintervallet operandRange 1–9 kunde a och b
+    // tidigare bli ensiffriga båda två, vilket gör en äkta tiotalsövergång
+    // matematiskt omöjlig vid subtraktion (se core/numberline.ts).
+    const problems = generateNumberLineProblems(
+      baseConfig({
+        figures: ['line'],
+        operations: { add: false, sub: true },
+        count: 30,
+        avoidDuplicates: false,
+      }),
+    );
+    expect(problems.length).toBeGreaterThan(0);
+    for (const p of problems) {
+      expect(p.a).toBeGreaterThanOrEqual(10);
+    }
+  });
+
   it('svaret stämmer med räknesättet', () => {
     const problems = generateNumberLineProblems(baseConfig({ count: 50, avoidDuplicates: false }));
     for (const p of problems) {
