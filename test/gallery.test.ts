@@ -6,11 +6,17 @@ describe('galleriets filter', () => {
   const entries = toGalleryEntries(PRESETS);
 
   it('visar alla blad utan filter', () => {
-    expect(filterEntries(entries, { grade: 'all', sheetType: 'all' })).toHaveLength(PRESETS.length);
+    expect(
+      filterEntries(entries, { grade: 'all', sheetType: 'all', nationalTestOnly: false }),
+    ).toHaveLength(PRESETS.length);
   });
 
   it('filtrerar på årskurs', () => {
-    const result = filterEntries(entries, { grade: 'F-1', sheetType: 'all' });
+    const result = filterEntries(entries, {
+      grade: 'F-1',
+      sheetType: 'all',
+      nationalTestOnly: false,
+    });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
       expect(entry.preset.grades).toContain('F-1');
@@ -18,7 +24,11 @@ describe('galleriets filter', () => {
   });
 
   it('filtrerar på område', () => {
-    const result = filterEntries(entries, { grade: 'all', sheetType: 'clock' });
+    const result = filterEntries(entries, {
+      grade: 'all',
+      sheetType: 'clock',
+      nationalTestOnly: false,
+    });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
       expect(entry.sheetType).toBe('clock');
@@ -26,9 +36,25 @@ describe('galleriets filter', () => {
   });
 
   it('kombinerar årskurs och område', () => {
-    const result = filterEntries(entries, { grade: '4-6', sheetType: 'equation' });
+    const result = filterEntries(entries, {
+      grade: '4-6',
+      sheetType: 'equation',
+      nationalTestOnly: false,
+    });
     expect(result.map((e) => e.preset.id)).toContain('equation-word-hard');
     expect(result.map((e) => e.preset.id)).not.toContain('clock-hour-half');
+  });
+
+  it('filtrerar på bara blad som tränar nationella provet', () => {
+    const result = filterEntries(entries, {
+      grade: 'all',
+      sheetType: 'all',
+      nationalTestOnly: true,
+    });
+    expect(result.length).toBeGreaterThan(0);
+    for (const entry of result) {
+      expect(entry.preset.nationalTest).toBeDefined();
+    }
   });
 
   it('varje blad har årskurs, beskrivning och två exempelrader', () => {
@@ -66,6 +92,35 @@ describe('mountGallery', () => {
     const { cards, onCustom } = setup();
     cards()[0].click();
     expect(onCustom).toHaveBeenCalled();
+  });
+
+  it('visar en NP-badge på blad som är taggade som nationella provet', () => {
+    const { container } = setup();
+    const tagged = PRESETS.find((p) => p.nationalTest)!;
+    const card = Array.from(container.querySelectorAll<HTMLButtonElement>('.gallery-card')).find(
+      (c) => c.querySelector('.gallery-card-title')?.textContent === tagged.label,
+    )!;
+    expect(card.querySelector('.gallery-card-badge')).not.toBeNull();
+  });
+
+  it('visar ingen NP-badge på blad som inte är taggade', () => {
+    const { container } = setup();
+    const untagged = PRESETS.find((p) => !p.nationalTest)!;
+    const card = Array.from(container.querySelectorAll<HTMLButtonElement>('.gallery-card')).find(
+      (c) => c.querySelector('.gallery-card-title')?.textContent === untagged.label,
+    )!;
+    expect(card.querySelector('.gallery-card-badge')).toBeNull();
+  });
+
+  it('filtrerar korten när man trycker på "Tränar NP åk 6"', () => {
+    const { container, cards } = setup();
+    const chip = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('#np-filter button'),
+    ).find((b) => b.textContent === 'Tränar NP åk 6')!;
+    chip.click();
+
+    const expected = PRESETS.filter((p) => p.nationalTest).length;
+    expect(cards()).toHaveLength(expected + 1);
   });
 
   it('filtrerar korten när man trycker på en årskurs', () => {
