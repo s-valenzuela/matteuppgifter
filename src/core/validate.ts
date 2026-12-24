@@ -1,4 +1,5 @@
 import { clockPoolSize } from './clock';
+import { coordinatePoolSize, GRID_MAX_OPTIONS } from './coordinates';
 import { DECIMAL_FACTORS, decimalPoolSize } from './decimals';
 import { EQUATION_DIRECTIONS, equationPoolSize } from './equations';
 import { orderedSelection } from './rng';
@@ -10,6 +11,7 @@ import { patternPoolSize } from './patterns';
 import type {
   ClockGeneratorConfig,
   ClockStep,
+  CoordinateGeneratorConfig,
   DecimalGeneratorConfig,
   DecimalOperation,
   EquationDirection,
@@ -53,6 +55,11 @@ export interface PatternValidationResult {
 
 export interface NumberLineValidationResult {
   config: NumberLineGeneratorConfig;
+  warnings: string[];
+}
+
+export interface CoordinateValidationResult {
+  config: CoordinateGeneratorConfig;
   warnings: string[];
 }
 
@@ -306,6 +313,43 @@ export function validateNumberLineConfig(
     if (poolSize < count) {
       warnings.push(
         `De valda inställningarna rymmer bara ca ${poolSize} unika uppgifter, men ${count} ` +
+          'efterfrågas — uppgifter kommer att upprepas.',
+      );
+    }
+  }
+
+  return { config, warnings };
+}
+
+/** Motsvarigheten till validateGeometryConfig för koordinatsystemblad — se
+ * kommentaren där. directions faller tillbaka till "Läs av" (samma princip
+ * som figures/operations för tallinje-/hundrutabladet). */
+export function validateCoordinateConfig(
+  input: CoordinateGeneratorConfig,
+): CoordinateValidationResult {
+  const warnings: string[] = [];
+  const count = normalizeCount(input.count);
+  if (count !== input.count) {
+    warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
+  }
+
+  const directions = input.directions.length > 0 ? input.directions : ['read' as const];
+  if (directions !== input.directions) {
+    warnings.push('Minst en uppgiftstyp måste vara ikryssad — "Läs av" valdes automatiskt.');
+  }
+
+  const gridMax = GRID_MAX_OPTIONS.includes(input.gridMax) ? input.gridMax : 10;
+  if (gridMax !== input.gridMax) {
+    warnings.push('Rutnätets storlek justerades till 5 eller 10.');
+  }
+
+  const config: CoordinateGeneratorConfig = { ...input, directions, gridMax, count };
+
+  if (input.avoidDuplicates && count > 0) {
+    const poolSize = coordinatePoolSize(config);
+    if (poolSize < count) {
+      warnings.push(
+        `De valda inställningarna rymmer bara ${poolSize} unika punkter, men ${count} ` +
           'efterfrågas — uppgifter kommer att upprepas.',
       );
     }

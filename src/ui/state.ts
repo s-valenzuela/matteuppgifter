@@ -4,6 +4,8 @@ import { MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   ClockDirection,
   ClockGeneratorConfig,
+  CoordinateDirection,
+  CoordinateGeneratorConfig,
   DecimalGeneratorConfig,
   DocumentConfig,
   EquationDirection,
@@ -43,6 +45,7 @@ export interface AppState {
   measurement: MeasurementGeneratorConfig;
   decimal: DecimalGeneratorConfig;
   numberline: NumberLineGeneratorConfig;
+  coordinate: CoordinateGeneratorConfig;
   document: Omit<DocumentConfig, 'seed'>;
 }
 
@@ -56,6 +59,7 @@ export const SHEET_TYPE_LABELS: Record<SheetType, string> = {
   measurement: 'Mätning',
   decimal: 'Decimaltal',
   numberline: 'Tallinje och hundraruta',
+  coordinate: 'Koordinatsystem',
 };
 
 export function toDocumentConfig(state: AppState): DocumentConfig {
@@ -76,7 +80,9 @@ export function toDocumentConfig(state: AppState): DocumentConfig {
                   ? state.decimal.seed
                   : state.sheetType === 'numberline'
                     ? state.numberline.seed
-                    : state.generator.seed;
+                    : state.sheetType === 'coordinate'
+                      ? state.coordinate.seed
+                      : state.generator.seed;
   return { ...state.document, seed };
 }
 
@@ -112,6 +118,7 @@ export function createDefaultState(): AppState {
     measurement: createDefaultMeasurementConfig(),
     decimal: createDefaultDecimalConfig(),
     numberline: createDefaultNumberLineConfig(),
+    coordinate: createDefaultCoordinateConfig(),
     document: {
       header: { title: 'Matteuppgifter', showName: true, showDate: true, instructions: '' },
       fontSizePt: 14,
@@ -190,6 +197,12 @@ const DECIMAL_INSTRUCTIONS = '';
 /** Instruktionstext för tallinje-/hundrutablad — se DocumentHeader.instructions. */
 const NUMBERLINE_INSTRUCTIONS = 'Räkna med hjälp av tallinjen eller hundrutan.';
 
+/** Instruktionstext per koordinatuppgiftstyp — se DocumentHeader.instructions. */
+const COORDINATE_INSTRUCTIONS: Record<CoordinateDirection, string> = {
+  read: 'Läs av punkternas koordinater.',
+  plot: 'Sätt ut punkterna i koordinatsystemet.',
+};
+
 /** Standardrubrik per bladtyp — se DocumentHeader.title. Används av
  * computeDefaultTitle nedan. */
 const DEFAULT_TITLES: Record<SheetType, string> = {
@@ -202,6 +215,7 @@ const DEFAULT_TITLES: Record<SheetType, string> = {
   measurement: 'Enhetsbyten',
   decimal: 'Decimaltal',
   numberline: 'Tallinje och hundraruta',
+  coordinate: 'Koordinatsystem',
 };
 
 /**
@@ -241,6 +255,8 @@ export function computeDefaultInstructions(state: AppState): string {
       return DECIMAL_INSTRUCTIONS;
     case 'numberline':
       return NUMBERLINE_INSTRUCTIONS;
+    case 'coordinate':
+      return sharedInstruction(state.coordinate.directions, COORDINATE_INSTRUCTIONS);
   }
 }
 
@@ -351,6 +367,17 @@ function createDefaultNumberLineConfig(): NumberLineGeneratorConfig {
     lineMax: 20,
     operandRange: { min: 1, max: 9 },
     count: 10,
+    avoidDuplicates: true,
+    seed: randomSeed(),
+  };
+}
+
+function createDefaultCoordinateConfig(): CoordinateGeneratorConfig {
+  return {
+    directions: ['read'],
+    quadrants: 'first',
+    gridMax: 10,
+    count: 8,
     avoidDuplicates: true,
     seed: randomSeed(),
   };

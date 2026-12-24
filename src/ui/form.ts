@@ -1,4 +1,5 @@
 import { CLOCK_DIRECTIONS } from '../core/clock';
+import { COORDINATE_DIRECTIONS, GRID_MAX_OPTIONS } from '../core/coordinates';
 import { DECIMAL_FACTORS } from '../core/decimals';
 import { EQUATION_DIRECTIONS } from '../core/equations';
 import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
@@ -9,6 +10,8 @@ import type {
   AnswerStyle,
   ClockDirection,
   ClockStep,
+  CoordinateDirection,
+  CoordinateQuadrants,
   DecimalOperation,
   DocumentLayout,
   EquationDirection,
@@ -61,6 +64,7 @@ const MORE_TYPE_LABELS: Record<SheetType, string> = {
   measurement: 'Fler val för mätning',
   decimal: 'Fler val för decimaltal',
   numberline: 'Fler val för tallinje och hundraruta',
+  coordinate: 'Fler val för koordinatsystem',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -161,6 +165,19 @@ const NUMBERLINE_OPERATION_KEYS: readonly ('add' | 'sub')[] = ['add', 'sub'];
 /** Tallinjens valbara längder i formuläret, se LINE_MAX_OPTIONS i core/numberline.ts. */
 const NUMBERLINE_LINE_MAX_OPTIONS: readonly number[] = LINE_MAX_OPTIONS;
 
+const COORDINATE_DIRECTION_LABELS: Record<CoordinateDirection, string> = {
+  read: 'Läs av punkten (skriv koordinaterna)',
+  plot: 'Sätt ut punkten (givna koordinater)',
+};
+
+const COORDINATE_QUADRANT_LABELS: Record<CoordinateQuadrants, string> = {
+  first: 'Bara positiva tal',
+  four: 'Alla fyra kvadranterna (även negativa tal)',
+};
+
+/** Rutnätets valbara storlekar i formuläret, se GRID_MAX_OPTIONS i core/coordinates.ts. */
+const COORDINATE_GRID_MAX_OPTIONS: readonly number[] = GRID_MAX_OPTIONS;
+
 // Feather-ikon (MIT), inbäddad som inline-SVG istället för en extern ikonfil
 // eftersom appen inte har några andra tillgångar att ladda in.
 const EDIT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>`;
@@ -205,6 +222,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const measurementSection = q<HTMLElement>(container, '#measurement-section');
   const decimalSection = q<HTMLElement>(container, '#decimal-section');
   const numberLineSection = q<HTMLElement>(container, '#numberline-section');
+  const coordinateSection = q<HTMLElement>(container, '#coordinate-section');
 
   const basicOpButtons = new Map(
     OPERATION_KEYS.map((key) => [key, q<HTMLButtonElement>(container, `#basic-op-${key}`)]),
@@ -315,6 +333,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const numberLineMinEl = q<HTMLInputElement>(container, '#numberline-min');
   const numberLineMaxEl = q<HTMLInputElement>(container, '#numberline-max');
 
+  const coordinateQuadrantsEl = q<HTMLSelectElement>(container, '#coordinate-quadrants');
+  const coordinateGridMaxEl = q<HTMLSelectElement>(container, '#coordinate-gridMax');
+
   const countEl = q<HTMLInputElement>(container, '#count');
   const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
   const countIncEl = q<HTMLButtonElement>(container, '#count-inc');
@@ -376,6 +397,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     return state.sheetType === 'numberline';
   }
 
+  function isCoordinate(): boolean {
+    return state.sheetType === 'coordinate';
+  }
+
   function isArithmetic(): boolean {
     return state.sheetType === 'arithmetic';
   }
@@ -394,6 +419,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     if (isMeasurement()) return state.measurement;
     if (isDecimal()) return state.decimal;
     if (isNumberLine()) return state.numberline;
+    if (isCoordinate()) return state.coordinate;
     return state.generator;
   }
 
@@ -426,6 +452,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     measurementSection.hidden = !isMeasurement();
     decimalSection.hidden = !isDecimal();
     numberLineSection.hidden = !isNumberLine();
+    coordinateSection.hidden = !isCoordinate();
 
     for (const key of OPERATION_KEYS) {
       const cfg = state.generator.operations[key];
@@ -530,6 +557,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     numberLineLineMaxEl.value = String(state.numberline.lineMax);
     numberLineMinEl.value = String(state.numberline.operandRange.min);
     numberLineMaxEl.value = String(state.numberline.operandRange.max);
+
+    coordinateQuadrantsEl.value = state.coordinate.quadrants;
+    coordinateGridMaxEl.value = String(state.coordinate.gridMax);
 
     const countable = activeCountable();
     countEl.value = String(countable.count);
@@ -796,6 +826,12 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     () => state.numberline.figures,
     (values) => (state.numberline.figures = values),
   );
+  bindChoiceGroup(
+    'coordinate-dir',
+    COORDINATE_DIRECTIONS,
+    () => state.coordinate.directions,
+    (values) => (state.coordinate.directions = values),
+  );
 
   clockShowNumeralsEl.addEventListener('change', () => {
     state.clock.showNumerals = clockShowNumeralsEl.checked;
@@ -986,6 +1022,15 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     }
   });
 
+  coordinateQuadrantsEl.addEventListener('change', () => {
+    state.coordinate.quadrants = coordinateQuadrantsEl.value as CoordinateQuadrants;
+    emitChange();
+  });
+  coordinateGridMaxEl.addEventListener('change', () => {
+    state.coordinate.gridMax = Number(coordinateGridMaxEl.value);
+    emitChange();
+  });
+
   // "Antal uppgifter"/"Undvik dubbletter" är samma synliga fält för alla tre
   // bladtyper (se activeCountable ovan).
   countEl.addEventListener('input', () => {
@@ -1121,6 +1166,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       state.measurement.seed = seed;
       state.decimal.seed = seed;
       state.numberline.seed = seed;
+      state.coordinate.seed = seed;
       refreshFromState();
       emitChange();
     },
@@ -1219,6 +1265,13 @@ function renderTemplate(): string {
     (value) => `<option value="${value}">0–${value}</option>`,
   ).join('');
 
+  const coordinateQuadrantOptions = (['first', 'four'] as const)
+    .map((value) => `<option value="${value}">${COORDINATE_QUADRANT_LABELS[value]}</option>`)
+    .join('');
+  const coordinateGridMaxOptions = COORDINATE_GRID_MAX_OPTIONS.map(
+    (value) => `<option value="${value}">${value}</option>`,
+  ).join('');
+
   const decimalFactorGroupsHtml = (['tenths', 'fraction'] as const)
     .map((group) => {
       const checkboxes = DECIMAL_FACTORS.filter((f) => f.group === group)
@@ -1311,6 +1364,13 @@ function renderTemplate(): string {
           <span class="field-label">Räknesätt</span>
           <div class="check-row" id="numberline-operations">${numberLineOperationCheckboxes}</div>
         </div>
+      </div>
+      <div class="basic-type" id="basic-coordinate">
+        ${choiceGroupHtml('coordinate-dir', 'Uppgifter', COORDINATE_DIRECTIONS, COORDINATE_DIRECTION_LABELS)}
+        <label class="field">
+          <span class="field-label">Kvadranter</span>
+          <select id="coordinate-quadrants">${coordinateQuadrantOptions}</select>
+        </label>
       </div>
 
       <div class="count-row">
@@ -1443,6 +1503,12 @@ function renderTemplate(): string {
               <label>Starttal från <input type="number" id="numberline-min" min="0" step="1" /></label>
               <label>Till <input type="number" id="numberline-max" min="0" step="1" /></label>
             </div>
+          </section>
+
+          <section id="coordinate-section">
+            <label>Rutnätets storlek
+              <select id="coordinate-gridMax">${coordinateGridMaxOptions}</select>
+            </label>
           </section>
         </div>
       </details>

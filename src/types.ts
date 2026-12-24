@@ -104,7 +104,7 @@ export interface DocumentConfig {
 }
 
 /** Vilken typ av blad som ska genereras — styr vilken av
- * generator/clock/fraction/geometry/pattern/equation/measurement/decimal/numberline som används. */
+ * generator/clock/fraction/geometry/pattern/equation/measurement/decimal/numberline/coordinate som används. */
 export type SheetType =
   | 'arithmetic'
   | 'clock'
@@ -114,7 +114,8 @@ export type SheetType =
   | 'equation'
   | 'measurement'
   | 'decimal'
-  | 'numberline';
+  | 'numberline'
+  | 'coordinate';
 
 /**
  * Ett kryssbart minutmärke för klockuppgifter — flera kan vara påslagna
@@ -507,6 +508,51 @@ export interface NumberLineGeneratorConfig {
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma figur, räknesätt och tal) så länge poolen räcker till. */
+  avoidDuplicates: boolean;
+  /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
+  seed: number;
+}
+
+/**
+ * Hur en koordinatuppgift presenteras, se core/coordinates.ts och
+ * pdf/coordinateFigure.ts. 'read' — rutnätet visar den utsatta punkten,
+ * eleven läser av och skriver koordinaterna. 'plot' — koordinaterna ges som
+ * text, rutnätet är tomt och eleven sätter ut punkten själv (facit visar
+ * punkten utsatt) — samma "läs av"/"rita"-uppdelning som ClockDirection
+ * read/draw.
+ */
+export type CoordinateDirection = 'read' | 'plot';
+
+/**
+ * Vilken del av koordinatsystemet som visas. 'first' — bara positiva tal (0
+ * till gridMax i båda led), för de yngre årskurserna. 'four' — alla fyra
+ * kvadranterna (−gridMax till gridMax), för äldre elever som även övat på
+ * negativa tal.
+ */
+export type CoordinateQuadrants = 'first' | 'four';
+
+/**
+ * En koordinatuppgift: en punkt (x, y) märkt med en bokstav (A, B, C, ...),
+ * se POINT_LABELS i core/coordinates.ts. x/y ligger alltid inom det intervall
+ * som quadrants/gridMax ger, se pointRange.
+ */
+export interface CoordinateProblem {
+  direction: CoordinateDirection;
+  x: number;
+  y: number;
+  label: string;
+}
+
+export interface CoordinateGeneratorConfig {
+  /** Uppgiftstyper som blandas på bladet — minst en, se validateCoordinateConfig. */
+  directions: CoordinateDirection[];
+  quadrants: CoordinateQuadrants;
+  /** Rutnätets utsträckning från 0 (eller från origo i båda riktningar för
+   * 'four'), se GRID_MAX_OPTIONS i core/coordinates.ts. */
+  gridMax: number;
+  /** Totalt antal uppgifter att generera. */
+  count: number;
+  /** Undvik dubbletter (samma punkt) så länge poolen räcker till. */
   avoidDuplicates: boolean;
   /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
   seed: number;

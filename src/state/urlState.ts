@@ -1,4 +1,5 @@
 import { CLOCK_DIRECTIONS } from '../core/clock';
+import { COORDINATE_DIRECTIONS } from '../core/coordinates';
 import { DECIMAL_FACTORS } from '../core/decimals';
 import { EQUATION_DIRECTIONS } from '../core/equations';
 import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
@@ -7,6 +8,7 @@ import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import type {
   AnswerStyle,
   ClockStep,
+  CoordinateQuadrants,
   DecimalOperation,
   DocumentLayout,
   EquationWordDifficulty,
@@ -32,10 +34,12 @@ const SHEET_TYPES: readonly SheetType[] = [
   'measurement',
   'decimal',
   'numberline',
+  'coordinate',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
 const NUMBERLINE_FIGURES: readonly NumberLineFigure[] = ['line', 'chart'];
 const EQUATION_WORD_DIFFICULTIES: readonly EquationWordDifficulty[] = ['easy', 'medium', 'hard'];
+const COORDINATE_QUADRANTS: readonly CoordinateQuadrants[] = ['first', 'four'];
 
 /**
  * Speglar AppState i en query-sträng så att ett blad kan delas eller
@@ -163,6 +167,13 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('nln', String(state.numberline.count));
   params.set('nldup', boolStr(state.numberline.avoidDuplicates));
   params.set('nlseed', String(state.numberline.seed));
+
+  params.set('codir', state.coordinate.directions.join(','));
+  params.set('coquad', state.coordinate.quadrants);
+  params.set('comax', String(state.coordinate.gridMax));
+  params.set('con', String(state.coordinate.count));
+  params.set('codup', boolStr(state.coordinate.avoidDuplicates));
+  params.set('coseed', String(state.coordinate.seed));
 
   return params;
 }
@@ -366,7 +377,33 @@ export function decodeState(search: string): AppState | null {
   );
   state.numberline.seed = intOr(params.get('nlseed'), fallback.numberline.seed);
 
+  state.coordinate.directions = decodeChoices(
+    params.get('codir'),
+    COORDINATE_DIRECTIONS,
+    fallback.coordinate.directions,
+  );
+  state.coordinate.quadrants = decodeCoordinateQuadrants(
+    params.get('coquad'),
+    fallback.coordinate.quadrants,
+  );
+  state.coordinate.gridMax = intOr(params.get('comax'), fallback.coordinate.gridMax);
+  state.coordinate.count = intOr(params.get('con'), fallback.coordinate.count);
+  state.coordinate.avoidDuplicates = boolOr(
+    params.get('codup'),
+    fallback.coordinate.avoidDuplicates,
+  );
+  state.coordinate.seed = intOr(params.get('coseed'), fallback.coordinate.seed);
+
   return state;
+}
+
+function decodeCoordinateQuadrants(
+  raw: string | null,
+  fallback: CoordinateQuadrants,
+): CoordinateQuadrants {
+  return raw !== null && (COORDINATE_QUADRANTS as readonly string[]).includes(raw)
+    ? (raw as CoordinateQuadrants)
+    : fallback;
 }
 
 /**

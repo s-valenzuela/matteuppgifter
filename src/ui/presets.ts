@@ -420,6 +420,40 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'coordinate-first-quadrant',
+    grades: ['4-6'],
+    description: 'Läs av och sätt ut punkter i ett rutnät 0–10.',
+    sample: ['A(3, 5)', 'Punkt B: (7, 2)'],
+    label: 'Koordinatsystem — positiva tal',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'coordinate';
+      state.coordinate.quadrants = 'first';
+      state.coordinate.gridMax = 10;
+      state.coordinate.directions = ['read', 'plot'];
+      state.document.header.title = 'Koordinatsystem';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'coordinate-four-quadrants',
+    grades: ['4-6'],
+    description: 'Koordinatsystem med alla fyra kvadranterna och negativa tal.',
+    sample: ['A(−4, 6)', 'Punkt B: (3, −2)'],
+    label: 'Koordinatsystem — fyra kvadranter',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'coordinate';
+      state.coordinate.quadrants = 'four';
+      state.coordinate.gridMax = 10;
+      state.coordinate.directions = ['read', 'plot'];
+      state.document.header.title = 'Koordinatsystem — fyra kvadranter';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'decimal-mul-div',
     grades: ['4-6'],
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',

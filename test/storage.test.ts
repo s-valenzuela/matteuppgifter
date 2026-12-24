@@ -180,6 +180,17 @@ describe('saveState / loadState', () => {
     expect(loaded?.numberline.figures).toEqual(createDefaultState().numberline.figures);
   });
 
+  it('fyller på coordinate för ett tillstånd sparat innan koordinatsystembladet fanns', () => {
+    const legacyState = createDefaultState();
+    // @ts-expect-error simulerar JSON sparat innan coordinate fanns
+    delete legacyState.coordinate;
+    localStorage.setItem('matteuppgifter:state:v1', JSON.stringify(legacyState));
+
+    const loaded = loadState();
+    expect(loaded?.coordinate).toBeDefined();
+    expect(loaded?.coordinate.quadrants).toEqual(createDefaultState().coordinate.quadrants);
+  });
+
   it('fyller på measurement.units för ett tillstånd sparat innan enhetsvalet fanns', () => {
     const legacyState = createDefaultState();
     legacyState.measurement.quantities = ['mass'];
