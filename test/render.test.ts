@@ -1373,6 +1373,7 @@ describe('renderDecimalSheetToPdf', () => {
       wholeRange: { min: 1, max: 12 },
       count: 9,
       avoidDuplicates: true,
+      allowDecimalAnswers: true,
       seed: 1,
       ...overrides,
     };

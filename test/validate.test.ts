@@ -553,6 +553,7 @@ describe('validateDecimalConfig', () => {
       wholeRange: { min: 1, max: 12 },
       count: 12,
       avoidDuplicates: true,
+      allowDecimalAnswers: false,
       seed: 1,
       ...overrides,
     };

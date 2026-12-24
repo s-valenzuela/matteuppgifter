@@ -144,6 +144,7 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('dcfactors', state.decimal.factors.join(','));
   params.set('dcmin', String(state.decimal.wholeRange.min));
   params.set('dcmax', String(state.decimal.wholeRange.max));
+  params.set('dcallow', boolStr(state.decimal.allowDecimalAnswers));
   params.set('dcn', String(state.decimal.count));
   params.set('dcdup', boolStr(state.decimal.avoidDuplicates));
   params.set('dcseed', String(state.decimal.seed));
@@ -320,6 +321,11 @@ export function decodeState(search: string): AppState | null {
     min: intOr(params.get('dcmin'), fallback.decimal.wholeRange.min),
     max: intOr(params.get('dcmax'), fallback.decimal.wholeRange.max),
   };
+  // Frånvarande 'dcallow' betyder PÅ (inte fallback-standardens AV) — en
+  // länk delad innan denna inställning fanns kunde ge decimalsvar, och ska
+  // fortsätta göra det (exakt samma blad), se
+  // DecimalGeneratorConfig.allowDecimalAnswers.
+  state.decimal.allowDecimalAnswers = boolOr(params.get('dcallow'), true);
   state.decimal.count = intOr(params.get('dcn'), fallback.decimal.count);
   state.decimal.avoidDuplicates = boolOr(params.get('dcdup'), fallback.decimal.avoidDuplicates);
   state.decimal.seed = intOr(params.get('dcseed'), fallback.decimal.seed);

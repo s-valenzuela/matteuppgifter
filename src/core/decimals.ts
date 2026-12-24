@@ -61,14 +61,14 @@ export function generateDecimalProblems(config: DecimalGeneratorConfig): Decimal
 
   const problems: DecimalProblem[] = [];
   for (let i = 0; i < config.count; i++) {
-    let problem = createProblem(enabledOps, factors, range, rng);
+    let problem = createProblem(enabledOps, factors, range, rng, config.allowDecimalAnswers);
 
     if (seen) {
       let attempt = 0;
       // Samma "fyll på med upprepningar i stället för att hänga"-princip som
       // core/geometry.ts och core/patterns.ts.
       while (seen.has(decimalKey(problem)) && attempt < MAX_ATTEMPTS) {
-        problem = createProblem(enabledOps, factors, range, rng);
+        problem = createProblem(enabledOps, factors, range, rng, config.allowDecimalAnswers);
         attempt++;
       }
       seen.add(decimalKey(problem));
@@ -97,18 +97,56 @@ function createProblem(
   factors: readonly DecimalFactor[],
   range: Range,
   rng: Rng,
+  allowDecimalAnswers: boolean,
 ): DecimalProblem {
   const op = pick(rng, enabledOps);
   const factor = pick(rng, factors);
-  const whole = randomInt(rng, range.min, range.max);
 
   if (op === 'div') {
+    // Divisionens svar (whole) är redan alltid ett heltal, oavsett
+    // allowDecimalAnswers — se docs på DecimalGeneratorConfig.
+    const whole = randomInt(rng, range.min, range.max);
     const a = multiplyByFactor(whole, factor);
     return { op, a, b: factor.value, answer: whole };
   }
 
+  const whole = allowDecimalAnswers
+    ? randomInt(rng, range.min, range.max)
+    : randomIntegerMultipleOf(rng, range, factor);
   const answer = multiplyByFactor(whole, factor);
   return { op, a: whole, b: factor.value, answer };
+}
+
+/**
+ * Minsta positiva heltal M så att M × faktor alltid blir ett rent heltal
+ * (t.ex. M=4 för faktorn 0,25, eftersom 0,25 = 1/4 och 4/4 = 1). Beräknas
+ * som 10^decimals delat med den gemensamma nämnaren mellan faktorns skalade
+ * värde och 10^decimals.
+ */
+function integerMultipleOf(factor: DecimalFactor): number {
+  const denom = 10 ** factor.decimals;
+  return denom / gcd(factor.scaled, denom);
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/**
+ * Slumpar multiplikationens hela tal begränsat till multiplar av
+ * integerMultipleOf(factor), så att whole × factor garanterat blir ett rent
+ * heltal (används när allowDecimalAnswers är av). Ryms ingen sådan multipel
+ * i range (intervallet kortare än steget) används steget självt ändå, samma
+ * "gör så gott det går"-princip som normalizeWholeRange.
+ */
+function randomIntegerMultipleOf(rng: Rng, range: Range, factor: DecimalFactor): number {
+  const step = integerMultipleOf(factor);
+  const minSteps = Math.ceil(range.min / step);
+  const maxSteps = Math.floor(range.max / step);
+  if (minSteps > maxSteps) {
+    return step;
+  }
+  return randomInt(rng, minSteps, maxSteps) * step;
 }
 
 function decimalKey(problem: DecimalProblem): string {

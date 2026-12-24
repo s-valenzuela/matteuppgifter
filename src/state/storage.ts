@@ -151,7 +151,16 @@ function normalizeState(state: AppState): AppState {
     pattern: state.pattern ?? fallback.pattern,
     equation,
     measurement,
-    decimal: state.decimal ?? fallback.decimal,
+    // allowDecimalAnswers saknas i sparat state från innan inställningen
+    // fanns — tolkas då som PÅ (gammalt beteende), inte fallbackens nya
+    // standard AV, se motsvarande kommentar i state/urlState.ts.
+    decimal: state.decimal
+      ? {
+          ...fallback.decimal,
+          ...state.decimal,
+          allowDecimalAnswers: state.decimal.allowDecimalAnswers ?? true,
+        }
+      : fallback.decimal,
     document: {
       ...fallback.document,
       ...state.document,
