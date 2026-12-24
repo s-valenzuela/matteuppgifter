@@ -454,6 +454,36 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'statistics-mean-mode',
+    grades: ['4-6'],
+    description: 'Räkna ut medelvärde, median och typvärde från en lista med tal.',
+    sample: ['14, 16, 14, 18, 15', 'Vad är typvärdet?'],
+    label: 'Statistik — medelvärde, median, typvärde',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'statistics';
+      state.statistics.directions = ['mean', 'median', 'mode'];
+      state.document.header.title = 'Statistik — medelvärde, median och typvärde';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'statistics-table-diagram',
+    grades: ['4-6'],
+    description: 'Läs av tabeller och stapeldiagram och svara på frågor om dem.',
+    sample: ['Vilken kategori har flest?', 'Hur många är det totalt?'],
+    label: 'Statistik — tabell och diagram',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'statistics';
+      state.statistics.directions = ['table', 'diagram'];
+      state.document.header.title = 'Statistik — tabell och diagram';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'decimal-mul-div',
     grades: ['4-6'],
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',

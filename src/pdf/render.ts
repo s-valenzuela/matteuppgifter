@@ -20,6 +20,7 @@ import type {
   PatternGeneratorConfig,
   PatternProblem,
   Problem,
+  StatisticsProblem,
 } from '../types';
 import {
   formatGeometryValue,
@@ -33,6 +34,8 @@ import { drawCoordinateFigure } from './coordinateFigure';
 import { drawFractionShape } from './fractionShape';
 import { drawGeometryFigure } from './geometryFigure';
 import { drawNumberLineFigure } from './numberLineFigure';
+import { drawStatisticsFigure } from './statisticsFigure';
+import { isStatisticsTableProblem } from '../core/statistics';
 import {
   A4_METRICS,
   CLOCK_FACE_LABEL_GAP_MM,
@@ -50,6 +53,8 @@ import {
   MM_PER_PT,
   NUMBERLINE_FIGURE_LABEL_GAP_MM,
   PATTERN_FONT_SCALE,
+  STATISTICS_FIGURE_LABEL_GAP_MM,
+  STATISTICS_QUESTION_MAX_LINES,
   VERTICAL_BOX_GAP_FACTOR,
   VERTICAL_BOX_HEIGHT_FACTOR,
   VERTICAL_LINE_STEP_FACTOR,
@@ -3004,4 +3009,163 @@ function drawDecimalVerticalProblem(
       fontSizeMm * VERTICAL_BOX_HEIGHT_FACTOR,
     );
   }
+}
+
+/**
+ * Statistikblad delar sidhuvud/sidfot och sidbrytningslogik med de andra
+ * renderXToPdf-funktionerna, men har ett eget uppgiftsformat: en tabell
+ * eller ett stapeldiagram överst, en frågetext (radbruten, se
+ * fitEquationWordLines) och en svarsrad under — samma princip som
+ * drawEquationWordProblem, fast med en figur ovanför frågan i stället för
+ * bara text.
+ */
+export function renderStatisticsSheetToPdf(
+  problems: StatisticsProblem[],
+  config: DocumentConfig,
+): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const layout = computeGridLayout({
+    problemCount: problems.length,
+    fontSizePt: config.fontSizePt,
+    columns: config.columns,
+    layout: 'statistics',
+    metrics: layoutMetricsFor(config, problems.length),
+  });
+
+  if (layout.pageCount === 0) {
+    drawHeader(doc, config, null, false);
+    drawFooter(doc, 0, 1, config);
+    return doc;
+  }
+
+  renderStatisticsSection(doc, problems, layout, config, {
+    showAnswers: false,
+    sectionLabel: null,
+  });
+
+  if (config.includeAnswerKey) {
+    doc.addPage();
+    renderStatisticsSection(doc, problems, layout, config, {
+      showAnswers: true,
+      sectionLabel: 'Facit',
+    });
+  }
+
+  return doc;
+}
+
+function renderStatisticsSection(
+  doc: jsPDF,
+  problems: StatisticsProblem[],
+  layout: GridLayout,
+  config: DocumentConfig,
+  options: SectionOptions,
+): void {
+  for (let page = 0; page < layout.pageCount; page++) {
+    if (page > 0) {
+      doc.addPage();
+    }
+    const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
+    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    for (const position of layout.positions) {
+      if (position.page === page) {
+        const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
+        drawStatisticsProblem(doc, problems[position.index], position, layout, config, showAnswers);
+      }
+    }
+    drawFooter(doc, page, layout.pageCount, config);
+  }
+}
+
+const STATISTICS_LABEL_MAX_WIDTH_MARGIN_MM = GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM;
+
+/**
+ * 'mean'/'median'/'mode' har ingen figur — bara talen skrivna ut inline i
+ * inledningstexten (problem.context + listan), se createListProblem i
+ * core/statistics.ts. 'table'/'diagram' ritar sin tabell/sitt stapeldiagram
+ * med drawStatisticsFigure ovanför frågan i stället.
+ */
+function drawStatisticsProblem(
+  doc: jsPDF,
+  problem: StatisticsProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const maxWidthMm = layout.columnWidthMm - STATISTICS_LABEL_MAX_WIDTH_MARGIN_MM;
+
+  let introText: string;
+  if (isStatisticsTableProblem(problem)) {
+    introText = problem.questionText;
+  } else {
+    introText = `${problem.context} ${problem.values.join(', ')}  ${problem.questionText}`;
+  }
+
+  if (isStatisticsTableProblem(problem)) {
+    const figureHeight = layout.statisticsFigureHeightMm!;
+    const figureTopY = position.yMm - figureHeight - figureBlockReserveMm(config.fontSizePt);
+    drawStatisticsFigure(
+      doc,
+      problem,
+      position.xMm,
+      figureTopY,
+      layout.columnWidthMm,
+      figureHeight,
+      config.fontSizePt,
+    );
+  }
+
+  const { lines, fontSizePt } = fitEquationWordLines(
+    doc,
+    introText,
+    maxWidthMm,
+    config.fontSizePt,
+    STATISTICS_QUESTION_MAX_LINES,
+  );
+
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  const lineStepMm = fontSizeMm * VERTICAL_LINE_STEP_FACTOR;
+  const svarY = position.yMm;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+  for (let i = 0; i < lines.length; i++) {
+    const y = svarY - (lines.length - i) * lineStepMm;
+    doc.text(lines[i], centerX, y, { align: 'center' });
+  }
+
+  if (showAnswers) {
+    drawFittedCenteredClockLabel(
+      doc,
+      `Svar: ${problem.answer}`,
+      centerX,
+      svarY,
+      maxWidthMm,
+      fontSizePt,
+    );
+    return;
+  }
+
+  drawCenteredPromptWithBlank(doc, {
+    centerX,
+    baselineY: svarY,
+    prompt: 'Svar: ',
+    answerStyle: config.answerStyle,
+    maxWidthMm,
+    basePt: fontSizePt,
+  });
+}
+
+/** Avstånd mellan figurens nederkant och frågans ÖVERSTA rad — frågan kan bli
+ * upp till STATISTICS_QUESTION_MAX_LINES rader, så figuren placeras
+ * STATISTICS_FIGURE_LABEL_GAP_MM ovanför den översta möjliga raden (inte
+ * svarsraden direkt), annars överlappar figuren en tvåradig fråga. */
+function figureBlockReserveMm(fontSizePt: number): number {
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  return (
+    STATISTICS_FIGURE_LABEL_GAP_MM +
+    STATISTICS_QUESTION_MAX_LINES * fontSizeMm * VERTICAL_LINE_STEP_FACTOR
+  );
 }

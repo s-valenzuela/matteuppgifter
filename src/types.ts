@@ -115,7 +115,8 @@ export type SheetType =
   | 'measurement'
   | 'decimal'
   | 'numberline'
-  | 'coordinate';
+  | 'coordinate'
+  | 'statistics';
 
 /**
  * Ett kryssbart minutmärke för klockuppgifter — flera kan vara påslagna
@@ -563,6 +564,71 @@ export interface CoordinateGeneratorConfig {
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma punkt) så länge poolen räcker till. */
+  avoidDuplicates: boolean;
+  /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
+  seed: number;
+}
+
+/**
+ * Hur en statistikuppgift presenteras, se core/statistics.ts. 'mean'/'median'/
+ * 'mode' — en lista med tal (utan tabell/diagram) där eleven räknar ut
+ * medelvärdet/medianen/typvärdet, se StatisticsListProblem. 'table'/'diagram'
+ * — samma underliggande kategori-/antalsdata, men ritad som en tabell
+ * respektive ett stapeldiagram (se pdf/statisticsFigure.ts), med en fråga om
+ * datan (StatisticsTableQuestion), se StatisticsTableProblem.
+ */
+export type StatisticsDirection = 'mean' | 'median' | 'mode' | 'table' | 'diagram';
+
+/**
+ * Vilken fråga som ställs om en tabell/ett diagram. 'total' — summan av alla
+ * kategorier. 'difference' — skillnaden mellan två (namngivna) kategorier.
+ * 'most'/'least' — vilken kategori som har flest/färst. 'mean' — medelvärdet
+ * av kategoriernas antal.
+ */
+export type StatisticsTableQuestion = 'total' | 'difference' | 'most' | 'least' | 'mean';
+
+/**
+ * En lägesmåttsuppgift: `context` är en kort svensk inledning (t.ex. "Fem
+ * elever sprang 60 meter. Deras tider i sekunder var:"), `values` listan med
+ * tal som skrivs ut direkt efter, och `questionText` frågan som följer (t.ex.
+ * "Vad är medelvärdet?"). `answer` är redan formaterad text (kan ha ett
+ * "~"-prefix för medelvärde/median som inte går jämnt ut, se
+ * core/numberFormat.ts).
+ */
+export interface StatisticsListProblem {
+  direction: 'mean' | 'median' | 'mode';
+  context: string;
+  values: number[];
+  questionText: string;
+  answer: string;
+}
+
+/**
+ * En tabell-/diagramuppgift: `subject` är en kort rubrik på datan (t.ex.
+ * "Antal sålda glassar en vecka"), `categories`/`counts` kategorinamnen och
+ * deras antal i samma ordning. `question` styr vilken fråga som ställs
+ * (StatisticsTableQuestion), `questionText` den färdigformulerade frågan.
+ */
+export interface StatisticsTableProblem {
+  direction: 'table' | 'diagram';
+  subject: string;
+  categories: string[];
+  counts: number[];
+  question: StatisticsTableQuestion;
+  questionText: string;
+  answer: string;
+}
+
+export type StatisticsProblem = StatisticsListProblem | StatisticsTableProblem;
+
+export interface StatisticsGeneratorConfig {
+  /** Uppgiftstyper som blandas på bladet — minst en, se validateStatisticsConfig. */
+  directions: StatisticsDirection[];
+  /** Talområde för kategoriernas/listans antal/värden. */
+  valueRange: Range;
+  /** Totalt antal uppgifter att generera. */
+  count: number;
+  /** Undvik dubbletter så länge poolen räcker till. */
   avoidDuplicates: boolean;
   /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
   seed: number;

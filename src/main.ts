@@ -10,6 +10,7 @@ import { generateGeometryProblems } from './core/geometry';
 import { generateMeasurementProblems } from './core/measurement';
 import { generateNumberLineProblems } from './core/numberline';
 import { generatePatternProblems } from './core/patterns';
+import { generateStatisticsProblems } from './core/statistics';
 import {
   validateClockConfig,
   validateConfig,
@@ -21,6 +22,7 @@ import {
   validateMeasurementConfig,
   validateNumberLineConfig,
   validatePatternConfig,
+  validateStatisticsConfig,
 } from './core/validate';
 import type * as RenderModule from './pdf/render';
 import { decodeState, encodeState } from './state/urlState';
@@ -263,6 +265,18 @@ async function regenerate(state: AppState): Promise<void> {
     return;
   }
 
+  if (state.sheetType === 'statistics') {
+    const { config, warnings } = validateStatisticsConfig(state.statistics);
+    renderWarnings(warnings);
+    preview.update(() =>
+      render.renderStatisticsSheetToPdf(
+        generateStatisticsProblems(config),
+        toDocumentConfig(state),
+      ),
+    );
+    return;
+  }
+
   const { config, warnings } = validateConfig(state.generator);
   renderWarnings(warnings);
   preview.update(() =>
@@ -303,6 +317,8 @@ function currentWarnings(state: AppState): string[] {
       return validateNumberLineConfig(state.numberline).warnings;
     case 'coordinate':
       return validateCoordinateConfig(state.coordinate).warnings;
+    case 'statistics':
+      return validateStatisticsConfig(state.statistics).warnings;
     case 'arithmetic':
       return validateConfig(state.generator).warnings;
   }
@@ -375,6 +391,13 @@ async function buildCurrentPdf(): Promise<jsPDF> {
       generateCoordinateProblems(config),
       toDocumentConfig(state),
       config,
+    );
+  }
+  if (state.sheetType === 'statistics') {
+    const { config } = validateStatisticsConfig(state.statistics);
+    return render.renderStatisticsSheetToPdf(
+      generateStatisticsProblems(config),
+      toDocumentConfig(state),
     );
   }
   const { config } = validateConfig(state.generator);

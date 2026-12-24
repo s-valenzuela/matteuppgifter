@@ -6,6 +6,7 @@ import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../
 import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import { LINE_MAX_OPTIONS } from '../core/numberline';
+import { STATISTICS_DIRECTIONS } from '../core/statistics';
 import type {
   AnswerStyle,
   ClockDirection,
@@ -23,6 +24,7 @@ import type {
   NumberLineFigure,
   Operation,
   SheetType,
+  StatisticsDirection,
 } from '../types';
 import { applyLevel, detectLevel, LEVEL_LABELS, LEVELS, levelHint } from './levels';
 import {
@@ -65,6 +67,7 @@ const MORE_TYPE_LABELS: Record<SheetType, string> = {
   decimal: 'Fler val för decimaltal',
   numberline: 'Fler val för tallinje och hundraruta',
   coordinate: 'Fler val för koordinatsystem',
+  statistics: 'Fler val för statistik',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -179,6 +182,14 @@ const COORDINATE_QUADRANT_LABELS: Record<CoordinateQuadrants, string> = {
 /** Rutnätets valbara storlekar i formuläret, se GRID_MAX_OPTIONS i core/coordinates.ts. */
 const COORDINATE_GRID_MAX_OPTIONS: readonly number[] = GRID_MAX_OPTIONS;
 
+const STATISTICS_DIRECTION_LABELS: Record<StatisticsDirection, string> = {
+  mean: 'Medelvärde (lista med tal)',
+  median: 'Median (lista med tal)',
+  mode: 'Typvärde (lista med tal)',
+  table: 'Tabell (kategorier och antal)',
+  diagram: 'Stapeldiagram',
+};
+
 // Feather-ikon (MIT), inbäddad som inline-SVG istället för en extern ikonfil
 // eftersom appen inte har några andra tillgångar att ladda in.
 const EDIT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>`;
@@ -224,6 +235,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const decimalSection = q<HTMLElement>(container, '#decimal-section');
   const numberLineSection = q<HTMLElement>(container, '#numberline-section');
   const coordinateSection = q<HTMLElement>(container, '#coordinate-section');
+  const statisticsSection = q<HTMLElement>(container, '#statistics-section');
 
   const basicOpButtons = new Map(
     OPERATION_KEYS.map((key) => [key, q<HTMLButtonElement>(container, `#basic-op-${key}`)]),
@@ -337,6 +349,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const coordinateQuadrantsEl = q<HTMLSelectElement>(container, '#coordinate-quadrants');
   const coordinateGridMaxEl = q<HTMLSelectElement>(container, '#coordinate-gridMax');
 
+  const statisticsMinEl = q<HTMLInputElement>(container, '#statistics-min');
+  const statisticsMaxEl = q<HTMLInputElement>(container, '#statistics-max');
+
   const countEl = q<HTMLInputElement>(container, '#count');
   const countDecEl = q<HTMLButtonElement>(container, '#count-dec');
   const countIncEl = q<HTMLButtonElement>(container, '#count-inc');
@@ -402,6 +417,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     return state.sheetType === 'coordinate';
   }
 
+  function isStatistics(): boolean {
+    return state.sheetType === 'statistics';
+  }
+
   function isArithmetic(): boolean {
     return state.sheetType === 'arithmetic';
   }
@@ -421,6 +440,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     if (isDecimal()) return state.decimal;
     if (isNumberLine()) return state.numberline;
     if (isCoordinate()) return state.coordinate;
+    if (isStatistics()) return state.statistics;
     return state.generator;
   }
 
@@ -454,6 +474,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     decimalSection.hidden = !isDecimal();
     numberLineSection.hidden = !isNumberLine();
     coordinateSection.hidden = !isCoordinate();
+    statisticsSection.hidden = !isStatistics();
 
     for (const key of OPERATION_KEYS) {
       const cfg = state.generator.operations[key];
@@ -563,6 +584,9 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
 
     coordinateQuadrantsEl.value = state.coordinate.quadrants;
     coordinateGridMaxEl.value = String(state.coordinate.gridMax);
+
+    statisticsMinEl.value = String(state.statistics.valueRange.min);
+    statisticsMaxEl.value = String(state.statistics.valueRange.max);
 
     const countable = activeCountable();
     countEl.value = String(countable.count);
@@ -835,6 +859,12 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     () => state.coordinate.directions,
     (values) => (state.coordinate.directions = values),
   );
+  bindChoiceGroup(
+    'statistics-dir',
+    STATISTICS_DIRECTIONS,
+    () => state.statistics.directions,
+    (values) => (state.statistics.directions = values),
+  );
 
   clockShowNumeralsEl.addEventListener('change', () => {
     state.clock.showNumerals = clockShowNumeralsEl.checked;
@@ -1032,6 +1062,21 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   coordinateGridMaxEl.addEventListener('change', () => {
     state.coordinate.gridMax = Number(coordinateGridMaxEl.value);
     emitChange();
+  });
+
+  statisticsMinEl.addEventListener('input', () => {
+    const value = Number(statisticsMinEl.value);
+    if (Number.isFinite(value)) {
+      state.statistics.valueRange.min = value;
+      emitChange();
+    }
+  });
+  statisticsMaxEl.addEventListener('input', () => {
+    const value = Number(statisticsMaxEl.value);
+    if (Number.isFinite(value)) {
+      state.statistics.valueRange.max = value;
+      emitChange();
+    }
   });
 
   // "Antal uppgifter"/"Undvik dubbletter" är samma synliga fält för alla tre
@@ -1375,6 +1420,9 @@ function renderTemplate(): string {
           <select id="coordinate-quadrants">${coordinateQuadrantOptions}</select>
         </label>
       </div>
+      <div class="basic-type" id="basic-statistics">
+        ${choiceGroupHtml('statistics-dir', 'Uppgifter', STATISTICS_DIRECTIONS, STATISTICS_DIRECTION_LABELS)}
+      </div>
 
       <div class="count-row">
         <label for="count" class="toggle-title">Antal uppgifter</label>
@@ -1512,6 +1560,13 @@ function renderTemplate(): string {
             <label>Rutnätets storlek
               <select id="coordinate-gridMax">${coordinateGridMaxOptions}</select>
             </label>
+          </section>
+
+          <section id="statistics-section">
+            <div class="op-range">
+              <label>Tal från <input type="number" id="statistics-min" min="0" step="1" /></label>
+              <label>Till <input type="number" id="statistics-max" min="1" step="1" /></label>
+            </div>
           </section>
         </div>
       </details>

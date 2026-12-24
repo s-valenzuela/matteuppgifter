@@ -23,6 +23,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'decimal',
   'numberline',
   'coordinate',
+  'statistics',
 ];
 
 /**
@@ -167,6 +168,7 @@ function normalizeState(state: AppState): AppState {
       : fallback.decimal,
     numberline: state.numberline ?? fallback.numberline,
     coordinate: state.coordinate ?? fallback.coordinate,
+    statistics: state.statistics ?? fallback.statistics,
     document: {
       ...fallback.document,
       ...state.document,
