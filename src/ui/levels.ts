@@ -197,10 +197,15 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
     },
     apply(state, level) {
       state.fraction.denominators = [...FRACTION_DENOMINATORS_BY_LEVEL[level]];
+      // Styr även svårighetsgraden för 'addSub' (se FractionOpLevel i
+      // types.ts) — samma lätt→svår-princip som nämnarurvalet.
+      state.fraction.additionLevel = level;
     },
     detect(state) {
-      return detectBy((level) =>
-        sameSet(state.fraction.denominators, FRACTION_DENOMINATORS_BY_LEVEL[level]),
+      return detectBy(
+        (level) =>
+          sameSet(state.fraction.denominators, FRACTION_DENOMINATORS_BY_LEVEL[level]) &&
+          state.fraction.additionLevel === level,
       );
     },
   },

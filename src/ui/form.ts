@@ -103,6 +103,7 @@ const FRACTION_DIRECTION_LABELS: Record<FractionDirection, string> = {
   toPercent: 'Bråk till procent (utan figur, för äldre elever)',
   ofNumber: 'Bråkdel av tal (t.ex. 2/5 av 240, utan figur)',
   percentOfNumber: 'Procent av tal (t.ex. 20 % av 150, utan figur)',
+  addSub: 'Addition/subtraktion av bråk (t.ex. 1/2 + 1/4, utan figur)',
 };
 
 const GEOMETRY_SHAPE_LABELS: Record<GeometryShape, string> = {
@@ -535,11 +536,15 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     // FRACTION_DIRECTION_LABELS och drawFractionProblem i pdf/render.ts.
     const fractionDirections = state.fraction.directions;
     fractionShapeField.hidden = fractionDirections.every(
-      (d) => d === 'toPercent' || d === 'ofNumber' || d === 'percentOfNumber',
+      (d) => d === 'toPercent' || d === 'ofNumber' || d === 'percentOfNumber' || d === 'addSub',
     );
     fractionShowPercentField.hidden = fractionDirections.every(
       (d) =>
-        d === 'toPercent' || d === 'identifyPercent' || d === 'ofNumber' || d === 'percentOfNumber',
+        d === 'toPercent' ||
+        d === 'identifyPercent' ||
+        d === 'ofNumber' ||
+        d === 'percentOfNumber' ||
+        d === 'addSub',
     );
 
     geometryMinEl.value = String(state.geometry.sideRange.min);

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   FRACTION_DENOMINATORS,
+  fractionAddSubAnswer,
   fractionPoolSize,
   generateFractionProblems,
 } from '../src/core/fractions';
-import type { FractionGeneratorConfig } from '../src/types';
+import type { FractionGeneratorConfig, FractionOpLevel } from '../src/types';
 
 function fractionConfig(overrides: Partial<FractionGeneratorConfig> = {}): FractionGeneratorConfig {
   return {
@@ -12,6 +13,7 @@ function fractionConfig(overrides: Partial<FractionGeneratorConfig> = {}): Fract
     shapes: ['circle', 'bar'],
     directions: ['identify'],
     showPercent: false,
+    additionLevel: 'easy',
     count: 20,
     avoidDuplicates: false,
     seed: 1,
@@ -213,5 +215,83 @@ describe('generateFractionProblems', () => {
       ).map((p) => p.direction),
     );
     expect(directions).toEqual(new Set(['identify', 'shade', 'identifyPercent']));
+  });
+
+  describe('direction "addSub"', () => {
+    it('ger alltid direction "addSub" och sätter secondNumerator/secondDenominator/operator', () => {
+      for (const p of generateFractionProblems(
+        fractionConfig({ directions: ['addSub'], count: 100, additionLevel: 'hard' }),
+      )) {
+        expect(p.direction).toBe('addSub');
+        expect(p.secondNumerator).toBeGreaterThanOrEqual(1);
+        expect(p.secondDenominator).toBeGreaterThanOrEqual(2);
+        expect(['add', 'sub']).toContain(p.operator);
+      }
+    });
+
+    it('andra riktningar sätter inte secondNumerator/secondDenominator/operator', () => {
+      for (const p of generateFractionProblems(
+        fractionConfig({ directions: ['identify'], count: 20 }),
+      )) {
+        expect(p.secondNumerator).toBeUndefined();
+        expect(p.secondDenominator).toBeUndefined();
+        expect(p.operator).toBeUndefined();
+      }
+    });
+
+    it('"easy" ger alltid samma nämnare, bara addition, och svaret är aldrig större än 1', () => {
+      const problems = generateFractionProblems(
+        fractionConfig({ directions: ['addSub'], additionLevel: 'easy', count: 200 }),
+      );
+      for (const p of problems) {
+        expect(p.secondDenominator).toBe(p.denominator);
+        expect(p.operator).toBe('add');
+        const answer = fractionAddSubAnswer(p);
+        expect(answer.whole).toBeLessThanOrEqual(1);
+        if (answer.whole === 1) expect(answer.numerator).toBe(0);
+      }
+    });
+
+    it('"medium"/"hard" ger aldrig ett negativt svar', () => {
+      for (const level of ['medium', 'hard'] as FractionOpLevel[]) {
+        const problems = generateFractionProblems(
+          fractionConfig({ directions: ['addSub'], additionLevel: level, count: 200, seed: 42 }),
+        );
+        for (const p of problems) {
+          const answer = fractionAddSubAnswer(p);
+          expect(answer.whole).toBeGreaterThanOrEqual(0);
+          expect(answer.numerator).toBeGreaterThanOrEqual(0);
+          if (answer.whole === 0 && answer.numerator === 0) {
+            // Summan/differensen blev exakt 0 — ovanligt men inte ogiltigt.
+          }
+        }
+      }
+    });
+
+    it('svaret är alltid ett äkta, förkortat bråk (eller 0/1) utöver en ev. heltalsdel', () => {
+      const problems = generateFractionProblems(
+        fractionConfig({ directions: ['addSub'], additionLevel: 'hard', count: 200, seed: 9 }),
+      );
+      for (const p of problems) {
+        const answer = fractionAddSubAnswer(p);
+        if (answer.numerator === 0) {
+          expect(answer.denominator).toBe(1);
+        } else {
+          expect(answer.numerator).toBeLessThan(answer.denominator);
+          const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+          expect(gcd(answer.numerator, answer.denominator)).toBe(1);
+        }
+      }
+    });
+
+    it('ger identiskt resultat för samma seed', () => {
+      const config = fractionConfig({
+        directions: ['addSub'],
+        additionLevel: 'hard',
+        seed: 12345,
+        count: 40,
+      });
+      expect(generateFractionProblems(config)).toEqual(generateFractionProblems(config));
+    });
   });
 });

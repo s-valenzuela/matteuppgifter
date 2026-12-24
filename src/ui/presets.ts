@@ -240,6 +240,24 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'fraction-add-sub',
+    grades: ['4-6'],
+    description: 'Addera och subtrahera bråk, även med olika nämnare.',
+    sample: ['1/2 + 1/4 = ___', '3/4 + 6/4 = ___'],
+    label: 'Bråk – addition/subtraktion',
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'fraction';
+      state.fraction.denominators = [2, 3, 4, 6, 8];
+      state.fraction.directions = ['addSub'];
+      state.fraction.additionLevel = 'medium';
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Bråk — addition och subtraktion';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'geometry-area',
     grades: ['4-6'],
     description: 'Räkna ut arean av rektanglar.',

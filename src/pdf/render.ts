@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { clockPhrase, digitalTime } from '../core/clock';
 import { equationAnswer } from '../core/equations';
+import { fractionAddSubAnswer } from '../core/fractions';
 import type {
   ClockGeneratorConfig,
   ClockProblem,
@@ -882,7 +883,7 @@ export function renderFractionSheetToPdf(
   const layoutMode =
     fractionOptions.directions.length > 0 &&
     fractionOptions.directions.every(
-      (d) => d === 'toPercent' || d === 'ofNumber' || d === 'percentOfNumber',
+      (d) => d === 'toPercent' || d === 'ofNumber' || d === 'percentOfNumber' || d === 'addSub',
     )
       ? 'fractionText'
       : 'fraction';
@@ -976,6 +977,11 @@ function drawFractionProblem(
 
   if (problem.direction === 'percentOfNumber') {
     drawFractionPercentOfNumberProblem(doc, problem, position, layout, config, showAnswers);
+    return;
+  }
+
+  if (problem.direction === 'addSub') {
+    drawFractionAddSubProblem(doc, problem, position, layout, config, showAnswers);
     return;
   }
 
@@ -1154,6 +1160,200 @@ function drawFractionPercentOfNumberProblem(
   const startX = centerX - (prefixWidth + blankWidth) / 2;
   doc.text(prefix, startX, baselineY);
   drawCenteredBlank(doc, startX + prefixWidth + blankWidth / 2, baselineY, config.answerStyle);
+}
+
+/**
+ * 'addSub' — addition eller subtraktion av två bråk, helt utan figur (samma
+ * 'fractionText'-radhöjd som 'toPercent'/'ofNumber'/'percentOfNumber', se
+ * renderFractionSheetToPdf). Hela uttrycket byggs som EN rad från vänster
+ * till höger — t.ex. "1/2 + 1/4 = 3/4", eller med ett blandat tal i svaret
+ * ("3/4 + 6/4 = 2 1/4", se fractionAddSubAnswer i core/fractions.ts) — med
+ * de två bråken (och ev. svaret) ritade uppställda precis som
+ * drawStackedFractionText, men placerade sida vid sida i stället för
+ * centrerade var för sig. Krymper teckenstorleken (ner till
+ * MIN_CLOCK_LABEL_FONT_PT) om raden annars skulle bli bredare än kolumnen —
+ * samma princip som drawFractionSuffixText.
+ */
+function drawFractionAddSubProblem(
+  doc: jsPDF,
+  problem: FractionProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const baselineY = position.yMm;
+  const opSymbol = ` ${OPERATION_SYMBOLS[problem.operator === 'sub' ? 'sub' : 'add']} `;
+  const eqText = ' = ';
+
+  const maxWidthMm = layout.columnWidthMm - 2 * FRACTION_PERCENT_MARGIN_MM;
+  let fontSizePt = config.fontSizePt;
+  let m = measureFractionAddSub(doc, problem, fontSizePt, opSymbol, eqText, config, showAnswers);
+  if (maxWidthMm > 0 && m.totalWidth > maxWidthMm) {
+    fontSizePt = Math.max(fontSizePt * (maxWidthMm / m.totalWidth), MIN_CLOCK_LABEL_FONT_PT);
+    m = measureFractionAddSub(doc, problem, fontSizePt, opSymbol, eqText, config, showAnswers);
+  }
+
+  let x = centerX - m.totalWidth / 2;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+
+  x += m.leftHalfWidth;
+  drawPlainStackedFraction(
+    doc,
+    x,
+    baselineY,
+    String(problem.numerator),
+    String(problem.denominator),
+    fontSizePt,
+  );
+  x += m.leftHalfWidth;
+
+  doc.text(opSymbol, x, baselineY);
+  x += m.opWidth;
+
+  x += m.rightHalfWidth;
+  drawPlainStackedFraction(
+    doc,
+    x,
+    baselineY,
+    String(problem.secondNumerator),
+    String(problem.secondDenominator),
+    fontSizePt,
+  );
+  x += m.rightHalfWidth;
+
+  doc.text(eqText, x, baselineY);
+  x += m.eqWidth;
+
+  if (showAnswers && m.answer) {
+    if (m.answer.numerator === 0) {
+      doc.text(String(m.answer.whole), x, baselineY);
+    } else {
+      if (m.answerWholeText) {
+        doc.text(m.answerWholeText, x, baselineY);
+        x += doc.getTextWidth(m.answerWholeText);
+      }
+      x += m.answerHalfWidth;
+      drawPlainStackedFraction(
+        doc,
+        x,
+        baselineY,
+        String(m.answer.numerator),
+        String(m.answer.denominator),
+        fontSizePt,
+      );
+    }
+  } else {
+    drawCenteredBlank(doc, x + m.answerWidth / 2, baselineY, config.answerStyle);
+  }
+}
+
+interface FractionAddSubMeasurements {
+  leftHalfWidth: number;
+  rightHalfWidth: number;
+  opWidth: number;
+  eqWidth: number;
+  answerWidth: number;
+  answerHalfWidth: number;
+  answerWholeText: string;
+  answer?: { whole: number; numerator: number; denominator: number };
+  totalWidth: number;
+}
+
+/** Mäter upp bredden på varje del av 'addSub'-raden vid en given
+ * teckenstorlek — se drawFractionAddSubProblem, som anropar den här en eller
+ * två gånger (en gång till, i en mindre storlek, om raden inte ryms). */
+function measureFractionAddSub(
+  doc: jsPDF,
+  problem: FractionProblem,
+  fontSizePt: number,
+  opSymbol: string,
+  eqText: string,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): FractionAddSubMeasurements {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+
+  const leftHalfWidth = fractionHalfWidth(
+    doc,
+    String(problem.numerator),
+    String(problem.denominator),
+  );
+  const rightHalfWidth = fractionHalfWidth(
+    doc,
+    String(problem.secondNumerator),
+    String(problem.secondDenominator),
+  );
+  const opWidth = doc.getTextWidth(opSymbol);
+  const eqWidth = doc.getTextWidth(eqText);
+
+  let answerWidth: number;
+  let answerHalfWidth = 0;
+  let answerWholeText = '';
+  let answer: { whole: number; numerator: number; denominator: number } | undefined;
+  if (showAnswers) {
+    answer = fractionAddSubAnswer(problem);
+    if (answer.numerator === 0) {
+      answerWidth = doc.getTextWidth(String(answer.whole));
+    } else {
+      answerWholeText = answer.whole > 0 ? `${answer.whole} ` : '';
+      answerHalfWidth = fractionHalfWidth(doc, String(answer.numerator), String(answer.denominator));
+      answerWidth = doc.getTextWidth(answerWholeText) + answerHalfWidth * 2;
+    }
+  } else {
+    answerWidth =
+      config.answerStyle === 'box'
+        ? BOX_SIZE_MM
+        : config.answerStyle === 'line'
+          ? LINE_LENGTH_MM
+          : doc.getTextWidth(FRACTION_BLANK_PLACEHOLDER);
+  }
+
+  const totalWidth =
+    leftHalfWidth * 2 + opWidth + rightHalfWidth * 2 + eqWidth + answerWidth;
+  return {
+    leftHalfWidth,
+    rightHalfWidth,
+    opWidth,
+    eqWidth,
+    answerWidth,
+    answerHalfWidth,
+    answerWholeText,
+    answer,
+    totalWidth,
+  };
+}
+
+/** Halva bredden av ett uppställt bråk (täljare/streck/nämnare) — samma
+ * formel som bråkstreckets halva bredd i drawStackedFractionText. */
+function fractionHalfWidth(doc: jsPDF, numeratorText: string, denominatorText: string): number {
+  return (
+    Math.max(doc.getTextWidth(numeratorText), doc.getTextWidth(denominatorText)) / 2 +
+    FRACTION_RULE_PADDING_MM
+  );
+}
+
+/** Ritar bara täljare/streck/nämnare (ingen suffix) centrerat på `centerX` —
+ * samma geometri som drawStackedFractionText, men utan dess suffix-hantering,
+ * för att kunna placera flera bråk efter varandra på samma rad (se
+ * drawFractionAddSubProblem). */
+function drawPlainStackedFraction(
+  doc: jsPDF,
+  centerX: number,
+  baselineY: number,
+  numeratorText: string,
+  denominatorText: string,
+  fontSizePt: number,
+): void {
+  const { numeratorY, ruleY, denominatorY } = computeFractionStackYs(baselineY, fontSizePt);
+  doc.text(numeratorText, centerX, numeratorY, { align: 'center' });
+  doc.text(denominatorText, centerX, denominatorY, { align: 'center' });
+  const halfWidth = fractionHalfWidth(doc, numeratorText, denominatorText);
+  doc.line(centerX - halfWidth, ruleY, centerX + halfWidth, ruleY);
 }
 
 /**
