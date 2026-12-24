@@ -101,7 +101,9 @@ function normalizeState(state: AppState): AppState {
     'direction',
     FRACTION_DIRECTIONS,
     fallback.fraction.directions,
-    FRACTION_DIRECTIONS.filter((d) => d !== 'toPercent' && d !== 'ofNumber'),
+    FRACTION_DIRECTIONS.filter(
+      (d) => d !== 'toPercent' && d !== 'ofNumber' && d !== 'percentOfNumber',
+    ),
   );
   geometry.shapes = migrateChoices(
     state.geometry,

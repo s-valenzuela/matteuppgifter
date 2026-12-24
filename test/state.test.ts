@@ -55,6 +55,7 @@ describe('computeDefaultInstructions', () => {
       'identifyPercent',
       'toPercent',
       'ofNumber',
+      'percentOfNumber',
     ] as const) {
       state.fraction.directions = [direction];
       expect(computeDefaultInstructions(state)).not.toBe('');
@@ -69,7 +70,7 @@ describe('computeDefaultInstructions', () => {
     state.sheetType = 'fraction';
 
     const byDirection = (
-      ['identify', 'shade', 'identifyPercent', 'toPercent', 'ofNumber'] as const
+      ['identify', 'shade', 'identifyPercent', 'toPercent', 'ofNumber', 'percentOfNumber'] as const
     ).map((direction) => {
       state.fraction.directions = [direction];
       return computeDefaultInstructions(state);

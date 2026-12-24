@@ -170,23 +170,33 @@ export type FractionShape = 'circle' | 'bar';
  * text och eleven räknar om det till procent, för äldre elever som inte
  * längre behöver den visuella crutchen. 'ofNumber' — också helt utan figur:
  * bråket ges tillsammans med ett tal och eleven räknar ut bråkdelen av talet
- * (t.ex. "2/5 av 240 = ___"), se FractionProblem.wholeNumber. Flera kan
- * väljas samtidigt, se FractionGeneratorConfig.directions; bara om alla
- * valda är 'toPercent'/'ofNumber' (ingen behöver en figur) används den
- * tätare 'fractionText'-layouten (se renderFractionSheetToPdf).
+ * (t.ex. "2/5 av 240 = ___"), se FractionProblem.wholeNumber. 'percentOfNumber'
+ * — samma idé som 'ofNumber' men med en given procentandel i stället för ett
+ * bråk (t.ex. "20 % av 150 = ___"), se FractionProblem.percent/wholeNumber.
+ * Flera kan väljas samtidigt, se FractionGeneratorConfig.directions; bara om
+ * alla valda är 'toPercent'/'ofNumber'/'percentOfNumber' (ingen behöver en
+ * figur) används den tätare 'fractionText'-layouten (se
+ * renderFractionSheetToPdf).
  */
-export type FractionDirection = 'identify' | 'shade' | 'identifyPercent' | 'toPercent' | 'ofNumber';
+export type FractionDirection =
+  'identify' | 'shade' | 'identifyPercent' | 'toPercent' | 'ofNumber' | 'percentOfNumber';
 
 export interface FractionProblem {
-  /** 1 till denominator−1 (äkta bråk — aldrig 0 eller hela figuren). */
+  /** 1 till denominator−1 (äkta bråk — aldrig 0 eller hela figuren). Utan
+   * betydelse för direction 'percentOfNumber', som använder `percent` i
+   * stället. */
   numerator: number;
   denominator: number;
   shape: FractionShape;
   direction: FractionDirection;
-  /** Bara satt för direction 'ofNumber' — talet bråkdelen ska räknas ut av.
-   * Alltid en multipel av denominator, så att svaret blir ett jämnt heltal,
-   * se generateFractionProblems i core/fractions.ts. */
+  /** Satt för direction 'ofNumber' ELLER 'percentOfNumber' — talet
+   * bråkdelen/procentandelen ska räknas ut av. Alltid valt så att svaret blir
+   * ett jämnt heltal, se generateFractionProblems i core/fractions.ts. */
   wholeNumber?: number;
+  /** Bara satt för direction 'percentOfNumber' — den givna procentandelen
+   * (t.ex. 20 för "20 % av 150"), se PERCENT_OF_NUMBER_VALUES i
+   * core/fractions.ts. */
+  percent?: number;
 }
 
 export interface FractionGeneratorConfig {
