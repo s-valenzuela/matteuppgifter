@@ -1301,7 +1301,11 @@ function measureFractionAddSub(
       answerWidth = doc.getTextWidth(String(answer.whole));
     } else {
       answerWholeText = answer.whole > 0 ? `${answer.whole} ` : '';
-      answerHalfWidth = fractionHalfWidth(doc, String(answer.numerator), String(answer.denominator));
+      answerHalfWidth = fractionHalfWidth(
+        doc,
+        String(answer.numerator),
+        String(answer.denominator),
+      );
       answerWidth = doc.getTextWidth(answerWholeText) + answerHalfWidth * 2;
     }
   } else {
@@ -1313,8 +1317,7 @@ function measureFractionAddSub(
           : doc.getTextWidth(FRACTION_BLANK_PLACEHOLDER);
   }
 
-  const totalWidth =
-    leftHalfWidth * 2 + opWidth + rightHalfWidth * 2 + eqWidth + answerWidth;
+  const totalWidth = leftHalfWidth * 2 + opWidth + rightHalfWidth * 2 + eqWidth + answerWidth;
   return {
     leftHalfWidth,
     rightHalfWidth,

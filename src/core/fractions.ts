@@ -206,7 +206,13 @@ function buildAddSubFraction(
 
   if (level === 'easy') {
     const secondNumerator = randomInt(rng, 1, denominator - numerator);
-    return { numerator, denominator, secondNumerator, secondDenominator: denominator, operator: 'add' };
+    return {
+      numerator,
+      denominator,
+      secondNumerator,
+      secondDenominator: denominator,
+      operator: 'add',
+    };
   }
 
   // 'medium': nämnare som hänger ihop (samma, eller den ena en multipel av
@@ -214,7 +220,9 @@ function buildAddSubFraction(
   // riktig minsta-gemensam-nämnare-uträkning. 'hard': helt fristående.
   const candidates =
     level === 'medium'
-      ? denominators.filter((d) => d === denominator || d % denominator === 0 || denominator % d === 0)
+      ? denominators.filter(
+          (d) => d === denominator || d % denominator === 0 || denominator % d === 0,
+        )
       : denominators;
   const secondDenominator = pick(rng, candidates);
   const secondNumerator = randomInt(
@@ -248,9 +256,11 @@ function buildAddSubFraction(
  * (`numerator`/`denominator`, 0/1 om svaret är ett rent heltal). Räknas fram
  * vid behov i stället för att sparas på FractionProblem, samma princip som
  * drawFractionOfNumberProblem räknar ut 'ofNumber's svar i pdf/render.ts. */
-export function fractionAddSubAnswer(
-  problem: FractionProblem,
-): { whole: number; numerator: number; denominator: number } {
+export function fractionAddSubAnswer(problem: FractionProblem): {
+  whole: number;
+  numerator: number;
+  denominator: number;
+} {
   const secondNumerator = problem.secondNumerator!;
   const secondDenominator = problem.secondDenominator!;
   const commonDenominator = lcm(problem.denominator, secondDenominator);
