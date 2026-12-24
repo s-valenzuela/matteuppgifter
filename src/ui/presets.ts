@@ -8,6 +8,15 @@ export interface Preset {
   description: string;
   /** Två exempelrader till bladets miniatyr i galleriet. */
   sample: string[];
+  /**
+   * Nationella provet i matematik åk 6 (PRIM-gruppens frisläppta delprov) —
+   * vilka år vi har läst delprov med uppgifter som tränar samma färdighet
+   * som bladet. Detta är INTE en fullständig genomgång av alla delprov/år
+   * (bara ett urval har lästs igenom), så avsaknad av taggning betyder inte
+   * att ett blad saknar koppling till NP — bara att vi inte sett det
+   * bekräftat. note beskriver vilken typ av uppgift som matchade.
+   */
+  nationalTest?: { years: number[]; note: string };
   build: () => AppState;
 }
 
@@ -92,6 +101,10 @@ export const PRESETS: Preset[] = [
     description: 'Alla fyra räknesätten blandade.',
     sample: ['64 + 27 = ___', '56 ÷ 8 = ___'],
     label: 'Blandat 0–100',
+    nationalTest: {
+      years: [2015, 2017, 2018, 2019],
+      note: 'Grundläggande huvudräkning och uppställning med de fyra räknesätten förekommer i varje läst delprov.',
+    },
     build: () => {
       const state = createDefaultState();
       state.generator.operations = {
@@ -192,6 +205,10 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut arean av rektanglar.',
     sample: ['6 cm × 4 cm', 'Area = ___ cm²'],
     label: 'Area – rektangel',
+    nationalTest: {
+      years: [2018],
+      note: 'Delprov C 2018 hade en uppgift där arean är given och en sida ska räknas ut.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -209,6 +226,10 @@ export const PRESETS: Preset[] = [
     description: 'Omkrets av rektanglar, trianglar och cirklar.',
     sample: ['Omkrets = ___ cm', 'Omkrets = ___ cm'],
     label: 'Omkrets – blandade figurer',
+    nationalTest: {
+      years: [2015],
+      note: 'Delprov B 2015 hade en uppgift om omkretsen av en kvadrat.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -226,6 +247,10 @@ export const PRESETS: Preset[] = [
     description: 'Mät vinklar med gradskiva.',
     sample: ['Vinkeln = ___ °', 'Vinkeln = ___ °'],
     label: 'Mät vinklar',
+    nationalTest: {
+      years: [2017, 2019],
+      note: 'Delprov B 2017 och 2019 hade uppgifter om vinklar (hörn i figurer respektive mätning med gradskiva).',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -292,6 +317,10 @@ export const PRESETS: Preset[] = [
     description: 'Hitta x i enkla ekvationer.',
     sample: ['x + 5 = 12', '18 − x = 11'],
     label: 'Ekvationer – plus och minus',
+    nationalTest: {
+      years: [2015, 2017, 2019],
+      note: 'Ekvationer förekommer i delprov B 2015, 2017 och 2019.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -309,6 +338,10 @@ export const PRESETS: Preset[] = [
     description: 'Ekvationer med alla fyra räknesätten.',
     sample: ['4 · x = 28', 'x ÷ 3 = 6'],
     label: 'Ekvationer – alla räknesätt',
+    nationalTest: {
+      years: [2015, 2017, 2019],
+      note: 'Ekvationer förekommer i delprov B 2015, 2017 och 2019.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -326,6 +359,10 @@ export const PRESETS: Preset[] = [
     description: 'Textuppgifter som löses i två steg.',
     sample: ['Alex hade ett antal kronor…', 'Hur många från början?'],
     label: 'Textuppgifter – medel',
+    nationalTest: {
+      years: [2015, 2017, 2019],
+      note: 'Flerstegs textuppgifter är vanliga i NP, men bladets exakta upplägg (lös för x) är inte identiskt med provens formulering.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -360,6 +397,10 @@ export const PRESETS: Preset[] = [
     description: 'Byt mellan mm, cm, dm, m och km.',
     sample: ['3,5 m = ___ cm', '40 mm = ___ cm'],
     label: 'Enhetsbyten – längd',
+    nationalTest: {
+      years: [2017, 2018],
+      note: 'Enhetsomvandling (t.ex. hg till kg, längdmått) förekommer i delprov B 2017 och C 2018.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -376,6 +417,10 @@ export const PRESETS: Preset[] = [
     description: 'Längd, vikt, volym och tid blandat.',
     sample: ['2 kg = ___ hg', '3 dl = ___ cl'],
     label: 'Enhetsbyten – blandat',
+    nationalTest: {
+      years: [2017, 2018],
+      note: 'Enhetsomvandling (t.ex. hg till kg, längdmått) förekommer i delprov B 2017 och C 2018.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -459,6 +504,10 @@ export const PRESETS: Preset[] = [
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',
     sample: ['8 × 0,25 = ___', '3 ÷ 0,5 = ___'],
     label: 'Decimaltal gånger och delat',
+    nationalTest: {
+      years: [2015, 2017, 2019],
+      note: 'Decimaltal (beräkningar och storleksordning) förekommer i delprov B 2015, 2017 och 2019.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'decimal';
