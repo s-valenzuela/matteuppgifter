@@ -6,11 +6,13 @@ import { generateProblems } from '../src/core/generate';
 import { generateEquationProblems } from '../src/core/equations';
 import { generateGeometryProblems } from '../src/core/geometry';
 import { generateMeasurementProblems, MEASUREMENT_UNITS } from '../src/core/measurement';
+import { generateCoordinateProblems } from '../src/core/coordinates';
 import { generateNumberLineProblems } from '../src/core/numberline';
 import { generatePatternProblems } from '../src/core/patterns';
 import { A4_METRICS, computeGridLayout, computeHeaderHeightMm } from '../src/pdf/layout';
 import {
   renderClockSheetToPdf,
+  renderCoordinateSheetToPdf,
   renderDecimalSheetToPdf,
   renderEquationSheetToPdf,
   renderFractionSheetToPdf,
@@ -26,6 +28,7 @@ import {
 } from '../src/pdf/render';
 import type {
   ClockGeneratorConfig,
+  CoordinateGeneratorConfig,
   DecimalGeneratorConfig,
   DocumentConfig,
   EquationGeneratorConfig,
@@ -1044,6 +1047,89 @@ describe('renderNumberLineSheetToPdf', () => {
     const doc = renderNumberLineSheetToPdf(problems, config);
     expect(doc.getNumberOfPages()).toBe(2);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe('renderCoordinateSheetToPdf', () => {
+  function baseCoordinateConfig(
+    overrides: Partial<CoordinateGeneratorConfig> = {},
+  ): CoordinateGeneratorConfig {
+    return {
+      directions: ['read', 'plot'],
+      quadrants: 'first',
+      gridMax: 10,
+      count: 8,
+      avoidDuplicates: true,
+      seed: 1,
+      ...overrides,
+    };
+  }
+
+  it('genererar en icke-tom PDF för ett litet koordinatsystemblad', () => {
+    const config = baseCoordinateConfig({ count: 3 });
+    const problems = generateCoordinateProblems(config);
+    const doc = renderCoordinateSheetToPdf(problems, baseDocumentConfig(), config);
+    expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it('lämnar en enda tom sida med bara rubriken när inga uppgifter finns', () => {
+    const doc = renderCoordinateSheetToPdf([], baseDocumentConfig(), baseCoordinateConfig());
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it('lägger till facit-sidor sist när includeAnswerKey är satt', () => {
+    const config = baseCoordinateConfig({ count: 30, avoidDuplicates: false });
+    const problems = generateCoordinateProblems(config);
+    const documentConfig = baseDocumentConfig({ columns: 3, fontSizePt: 14 });
+    const layout = computeGridLayout({
+      problemCount: problems.length,
+      fontSizePt: documentConfig.fontSizePt,
+      columns: documentConfig.columns,
+      layout: 'coordinate',
+    });
+
+    const withoutKey = renderCoordinateSheetToPdf(problems, documentConfig, config);
+    const withKey = renderCoordinateSheetToPdf(
+      problems,
+      { ...documentConfig, includeAnswerKey: true },
+      config,
+    );
+
+    expect(withoutKey.getNumberOfPages()).toBe(layout.pageCount);
+    expect(withKey.getNumberOfPages()).toBe(layout.pageCount * 2);
+  });
+
+  it('fungerar för alla uppgiftstyper, kvadranter och svarsstilar, med facit, utan att kasta fel', () => {
+    for (const directions of [['read'], ['plot'], ['read', 'plot']] as const) {
+      for (const quadrants of ['first', 'four'] as const) {
+        for (const answerStyle of ['blank', 'line', 'box'] as const) {
+          const config = baseCoordinateConfig({ directions: [...directions], quadrants });
+          const problems = generateCoordinateProblems(config);
+          const doc = renderCoordinateSheetToPdf(
+            problems,
+            baseDocumentConfig({ answerStyle, includeAnswerKey: true }),
+            config,
+          );
+          expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('fungerar för smala kolumner och extrema teckenstorlekar utan att kasta fel', () => {
+    const config = baseCoordinateConfig({ count: 8 });
+    const problems = generateCoordinateProblems(config);
+    for (const columns of [1, 2, 4, 6] as const) {
+      for (const fontSizePt of [10, 14, 24, 32]) {
+        const doc = renderCoordinateSheetToPdf(
+          problems,
+          baseDocumentConfig({ columns, fontSizePt }),
+          config,
+        );
+        expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(0);
+      }
+    }
   });
 });
 

@@ -4,6 +4,8 @@ import { equationAnswer } from '../core/equations';
 import type {
   ClockGeneratorConfig,
   ClockProblem,
+  CoordinateGeneratorConfig,
+  CoordinateProblem,
   DecimalProblem,
   DocumentConfig,
   EquationGeneratorConfig,
@@ -27,6 +29,7 @@ import {
 } from '../core/geometry';
 import { computeOperandDigitCounts, formatAnswer, OPERATION_SYMBOLS } from './format';
 import { drawClockFace } from './clockFace';
+import { drawCoordinateFigure } from './coordinateFigure';
 import { drawFractionShape } from './fractionShape';
 import { drawGeometryFigure } from './geometryFigure';
 import { drawNumberLineFigure } from './numberLineFigure';
@@ -35,6 +38,7 @@ import {
   CLOCK_FACE_LABEL_GAP_MM,
   computeGridLayout,
   computeHeaderHeightMm,
+  COORDINATE_FIGURE_LABEL_GAP_MM,
   EQUATION_WORD_QUESTION_MAX_LINES,
   EQUATION_WORD_MEDIUM_QUESTION_MAX_LINES,
   EQUATION_WORD_HARD_QUESTION_MAX_LINES,
@@ -1725,6 +1729,152 @@ function drawNumberLineProblem(
     centerX,
     baselineY: position.yMm,
     prompt: `${problem.a} ${symbol} ${problem.b} = `,
+    answerStyle: config.answerStyle,
+    maxWidthMm,
+    basePt: config.fontSizePt,
+  });
+}
+
+/** Samma marginal som geometrins/tallinjens svarsrad, delad här av samma
+ * skäl, se drawCoordinateProblem. */
+const COORDINATE_LABEL_MAX_WIDTH_MARGIN_MM = GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM;
+
+/**
+ * Koordinatsystemblad delar sidhuvud/sidfot och sidbrytningslogik med de
+ * andra renderXToPdf-funktionerna, men har ett eget uppgiftsformat: ett
+ * rutnät med en utsatt punkt överst, med en svarsrad under — samma
+ * uppbyggnad som tallinje-/hundrutabladet, se drawCoordinateProblem.
+ */
+/** Den del av CoordinateGeneratorConfig som faktiskt behövs för att RITA ett
+ * koordinatsystemblad — count/avoidDuplicates/seed styr bara genereringen,
+ * se core/coordinates.ts. Samma mönster som NumberLineDocumentOptions. */
+export type CoordinateDocumentOptions = Pick<CoordinateGeneratorConfig, 'quadrants' | 'gridMax'>;
+
+export function renderCoordinateSheetToPdf(
+  problems: CoordinateProblem[],
+  config: DocumentConfig,
+  coordinateOptions: CoordinateDocumentOptions,
+): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const layout = computeGridLayout({
+    problemCount: problems.length,
+    fontSizePt: config.fontSizePt,
+    columns: config.columns,
+    layout: 'coordinate',
+    metrics: layoutMetricsFor(config, problems.length),
+  });
+
+  if (layout.pageCount === 0) {
+    drawHeader(doc, config, null, false);
+    drawFooter(doc, 0, 1, config);
+    return doc;
+  }
+
+  renderCoordinateSection(doc, problems, layout, config, coordinateOptions, {
+    showAnswers: false,
+    sectionLabel: null,
+  });
+
+  if (config.includeAnswerKey) {
+    doc.addPage();
+    renderCoordinateSection(doc, problems, layout, config, coordinateOptions, {
+      showAnswers: true,
+      sectionLabel: 'Facit',
+    });
+  }
+
+  return doc;
+}
+
+function renderCoordinateSection(
+  doc: jsPDF,
+  problems: CoordinateProblem[],
+  layout: GridLayout,
+  config: DocumentConfig,
+  coordinateOptions: CoordinateDocumentOptions,
+  options: SectionOptions,
+): void {
+  for (let page = 0; page < layout.pageCount; page++) {
+    if (page > 0) {
+      doc.addPage();
+    }
+    const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
+    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    for (const position of layout.positions) {
+      if (position.page === page) {
+        const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
+        drawCoordinateProblem(
+          doc,
+          problems[position.index],
+          position,
+          layout,
+          config,
+          coordinateOptions,
+          showAnswers,
+        );
+      }
+    }
+    drawFooter(doc, page, layout.pageCount, config);
+  }
+}
+
+/**
+ * Rutnätet (med den utsatta punkten) överst, svarsraden under:
+ * "A(____, ____)", eller med koordinaterna ifyllda i facit — samma princip
+ * som drawNumberLineProblem/drawGeometryProblem.
+ *
+ * 'plot'-uppgifter (se CoordinateDirection) visar INTE punkten i rutnätet
+ * förrän facit (samma "läs av"/"rita"-uppdelning som drawClockProblem) —
+ * koordinaterna står då redan givna i svarsraden i stället, oförändrat
+ * mellan uppgift och facit.
+ */
+function drawCoordinateProblem(
+  doc: jsPDF,
+  problem: CoordinateProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  coordinateOptions: CoordinateDocumentOptions,
+  showAnswers: boolean,
+): void {
+  const size = layout.coordinateFigureSizeMm!;
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const topY = position.yMm - COORDINATE_FIGURE_LABEL_GAP_MM - size;
+
+  const isPlotDirection = problem.direction === 'plot';
+  const showPoint = showAnswers || !isPlotDirection;
+  drawCoordinateFigure(
+    doc,
+    problem,
+    coordinateOptions.quadrants,
+    coordinateOptions.gridMax,
+    centerX,
+    topY,
+    size,
+    config.fontSizePt,
+    showPoint,
+  );
+
+  const maxWidthMm = layout.columnWidthMm - COORDINATE_LABEL_MAX_WIDTH_MARGIN_MM;
+  const coordinateText = `${problem.label}(${problem.x}, ${problem.y})`;
+
+  if (isPlotDirection || showAnswers) {
+    drawFittedCenteredClockLabel(
+      doc,
+      coordinateText,
+      centerX,
+      position.yMm,
+      maxWidthMm,
+      config.fontSizePt,
+    );
+    return;
+  }
+
+  drawCenteredPromptWithBlank(doc, {
+    centerX,
+    baselineY: position.yMm,
+    prompt: `${problem.label}(`,
+    suffix: ')',
     answerStyle: config.answerStyle,
     maxWidthMm,
     basePt: config.fontSizePt,

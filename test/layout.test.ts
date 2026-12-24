@@ -410,6 +410,48 @@ describe('computeGridLayout', () => {
     });
   });
 
+  describe('koordinatsystemläge (layout: "coordinate")', () => {
+    it('sätter en positiv coordinateFigureSizeMm, bara för koordinatsystemläget', () => {
+      const coordinate = computeGridLayout({
+        problemCount: 10,
+        fontSizePt: 14,
+        columns: 3,
+        layout: 'coordinate',
+      });
+      expect(coordinate.coordinateFigureSizeMm).toBeGreaterThan(0);
+
+      const grid = computeGridLayout({
+        problemCount: 10,
+        fontSizePt: 14,
+        columns: 3,
+        layout: 'grid',
+      });
+      expect(grid.coordinateFigureSizeMm).toBeUndefined();
+    });
+
+    it('figuren ryms aldrig bredare än sin egen kolumn, även med ett smalt manuellt kolumnantal', () => {
+      for (const columns of [1, 2, 3, 4, 5, 6]) {
+        const layout = computeGridLayout({
+          problemCount: 6,
+          fontSizePt: 14,
+          columns,
+          layout: 'coordinate',
+        });
+        expect(layout.coordinateFigureSizeMm!).toBeLessThanOrEqual(layout.columnWidthMm);
+      }
+    });
+
+    it('fördelar uppgifter över rätt antal sidor', () => {
+      const layout = computeGridLayout({
+        problemCount: 30,
+        fontSizePt: 14,
+        columns: 3,
+        layout: 'coordinate',
+      });
+      expect(layout.pageCount).toBe(Math.ceil(30 / layout.problemsPerPage));
+    });
+  });
+
   describe('mönsterläge (layout: "pattern")', () => {
     it('tvingar alltid en enda kolumn, oavsett vad columns säger — en rad med många termer får annars inte plats', () => {
       for (const columns of ['auto', 1, 2, 3, 4, 6] as const) {

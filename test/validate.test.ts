@@ -5,6 +5,7 @@ import { MEASUREMENT_UNITS } from '../src/core/measurement';
 import {
   validateClockConfig,
   validateConfig,
+  validateCoordinateConfig,
   validateDecimalConfig,
   validateEquationConfig,
   validateFractionConfig,
@@ -15,6 +16,7 @@ import {
 } from '../src/core/validate';
 import type {
   ClockGeneratorConfig,
+  CoordinateGeneratorConfig,
   DecimalGeneratorConfig,
   EquationGeneratorConfig,
   FractionGeneratorConfig,
@@ -679,6 +681,58 @@ describe('validateNumberLineConfig', () => {
 
   it('varnar inte för en rimlig konfiguration', () => {
     const { warnings } = validateNumberLineConfig(baseNumberLineConfig());
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe('validateCoordinateConfig', () => {
+  function baseCoordinateConfig(
+    overrides: Partial<CoordinateGeneratorConfig> = {},
+  ): CoordinateGeneratorConfig {
+    return {
+      directions: ['read', 'plot'],
+      quadrants: 'first',
+      gridMax: 10,
+      count: 8,
+      avoidDuplicates: true,
+      seed: 1,
+      ...overrides,
+    };
+  }
+
+  it('rätar ut ett negativt antal uppgifter och varnar', () => {
+    const { config, warnings } = validateCoordinateConfig(baseCoordinateConfig({ count: -3 }));
+    expect(config.count).toBe(0);
+    expect(warnings.some((w) => w.includes('Antalet uppgifter'))).toBe(true);
+  });
+
+  it('faller tillbaka till "Läs av" och varnar när ingen uppgiftstyp är vald', () => {
+    const { config, warnings } = validateCoordinateConfig(baseCoordinateConfig({ directions: [] }));
+    expect(config.directions).toEqual(['read']);
+    expect(warnings.some((w) => w.includes('uppgiftstyp'))).toBe(true);
+  });
+
+  it('rätar ut en ogiltig gridMax till 10 och varnar', () => {
+    const { config, warnings } = validateCoordinateConfig(baseCoordinateConfig({ gridMax: 7 }));
+    expect(config.gridMax).toBe(10);
+    expect(warnings.some((w) => w.includes('Rutnätets storlek'))).toBe(true);
+  });
+
+  it('behåller en giltig gridMax oförändrad', () => {
+    const { config, warnings } = validateCoordinateConfig(baseCoordinateConfig({ gridMax: 5 }));
+    expect(config.gridMax).toBe(5);
+    expect(warnings).toEqual([]);
+  });
+
+  it('varnar när fler unika uppgifter begärs än inställningarna rymmer', () => {
+    const { warnings } = validateCoordinateConfig(
+      baseCoordinateConfig({ gridMax: 5, quadrants: 'first', count: 100 }),
+    );
+    expect(warnings.some((w) => w.includes('unika punkter'))).toBe(true);
+  });
+
+  it('varnar inte för en rimlig konfiguration', () => {
+    const { warnings } = validateCoordinateConfig(baseCoordinateConfig());
     expect(warnings).toEqual([]);
   });
 });

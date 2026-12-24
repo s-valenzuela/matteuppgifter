@@ -1,4 +1,11 @@
-import type { ClockStep, NumberLineFigure, Operation, Range, SheetType } from '../types';
+import type {
+  ClockStep,
+  CoordinateQuadrants,
+  NumberLineFigure,
+  Operation,
+  Range,
+  SheetType,
+} from '../types';
 import type { AppState } from './state';
 
 export type Level = 'easy' | 'medium' | 'hard';
@@ -92,6 +99,14 @@ const NUMBERLINE_LEVELS: Record<
   easy: { figures: ['line'], lineMax: 20, operandRange: { min: 1, max: 9 } },
   medium: { figures: ['line', 'chart'], lineMax: 20, operandRange: { min: 1, max: 9 } },
   hard: { figures: ['chart'], lineMax: 30, operandRange: { min: 1, max: 90 } },
+};
+
+/** Rutnätet går från positiva tal (åk 4–5) till alla fyra kvadranterna med
+ * negativa tal (åk 6) — se CoordinateQuadrants i types.ts. */
+const COORDINATE_LEVELS: Record<Level, { quadrants: CoordinateQuadrants; gridMax: number }> = {
+  easy: { quadrants: 'first', gridMax: 5 },
+  medium: { quadrants: 'first', gridMax: 10 },
+  hard: { quadrants: 'four', gridMax: 10 },
 };
 
 function sameRange(a: Range, b: Range): boolean {
@@ -251,6 +266,24 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
           sameSet(state.numberline.figures, NUMBERLINE_LEVELS[level].figures) &&
           state.numberline.lineMax === NUMBERLINE_LEVELS[level].lineMax &&
           sameRange(state.numberline.operandRange, NUMBERLINE_LEVELS[level].operandRange),
+      );
+    },
+  },
+  coordinate: {
+    hint: {
+      easy: 'Rutnät 0–5',
+      medium: 'Rutnät 0–10',
+      hard: 'Alla fyra kvadranterna, −10 till 10',
+    },
+    apply(state, level) {
+      state.coordinate.quadrants = COORDINATE_LEVELS[level].quadrants;
+      state.coordinate.gridMax = COORDINATE_LEVELS[level].gridMax;
+    },
+    detect(state) {
+      return detectBy(
+        (level) =>
+          state.coordinate.quadrants === COORDINATE_LEVELS[level].quadrants &&
+          state.coordinate.gridMax === COORDINATE_LEVELS[level].gridMax,
       );
     },
   },
