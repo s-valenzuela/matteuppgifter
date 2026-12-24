@@ -7,7 +7,7 @@ describe('galleriets filter', () => {
 
   it('visar alla blad utan filter', () => {
     expect(
-      filterEntries(entries, { grade: 'all', sheetType: 'all', nationalTestYear: 'all' }),
+      filterEntries(entries, { grade: 'all', sheetType: 'all', nationalTestOnly: false }),
     ).toHaveLength(PRESETS.length);
   });
 
@@ -15,7 +15,7 @@ describe('galleriets filter', () => {
     const result = filterEntries(entries, {
       grade: 'F-1',
       sheetType: 'all',
-      nationalTestYear: 'all',
+      nationalTestOnly: false,
     });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
@@ -27,7 +27,7 @@ describe('galleriets filter', () => {
     const result = filterEntries(entries, {
       grade: 'all',
       sheetType: 'clock',
-      nationalTestYear: 'all',
+      nationalTestOnly: false,
     });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
@@ -39,30 +39,21 @@ describe('galleriets filter', () => {
     const result = filterEntries(entries, {
       grade: '4-6',
       sheetType: 'equation',
-      nationalTestYear: 'all',
+      nationalTestOnly: false,
     });
     expect(result.map((e) => e.preset.id)).toContain('equation-word-hard');
     expect(result.map((e) => e.preset.id)).not.toContain('clock-hour-half');
   });
 
-  it('filtrerar på blad taggade för ett visst års nationella prov', () => {
+  it('filtrerar på bara blad som tränar nationella provet', () => {
     const result = filterEntries(entries, {
       grade: 'all',
       sheetType: 'all',
-      nationalTestYear: 2019,
+      nationalTestOnly: true,
     });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
-      expect(entry.preset.nationalTest?.some((t) => t.year === 2019)).toBe(true);
-    }
-    // ett blad taggat för ett annat år men inte 2019 ska inte vara med
-    const only2015 = PRESETS.find(
-      (p) =>
-        p.nationalTest?.some((t) => t.year === 2015) &&
-        !p.nationalTest.some((t) => t.year === 2019),
-    );
-    if (only2015) {
-      expect(result.map((e) => e.preset.id)).not.toContain(only2015.id);
+      expect(entry.preset.nationalTest).toBeDefined();
     }
   });
 
@@ -103,34 +94,32 @@ describe('mountGallery', () => {
     expect(onCustom).toHaveBeenCalled();
   });
 
-  it('visar en NP-pill per taggat år på blad som är taggade som nationella provet', () => {
+  it('visar en NP-badge på blad som är taggade som nationella provet', () => {
     const { container } = setup();
-    const tagged = PRESETS.find((p) => p.nationalTest && p.nationalTest.length > 0)!;
+    const tagged = PRESETS.find((p) => p.nationalTest)!;
     const card = Array.from(container.querySelectorAll<HTMLButtonElement>('.gallery-card')).find(
       (c) => c.querySelector('.gallery-card-title')?.textContent === tagged.label,
     )!;
-    const pills = card.querySelectorAll('.gallery-card-np-pill');
-    expect(pills).toHaveLength(tagged.nationalTest!.length);
-    expect(pills[0].textContent).toBe(`NP ${tagged.nationalTest![0].year}`);
+    expect(card.querySelector('.gallery-card-badge')).not.toBeNull();
   });
 
-  it('visar inga NP-pills på blad som inte är taggade', () => {
+  it('visar ingen NP-badge på blad som inte är taggade', () => {
     const { container } = setup();
     const untagged = PRESETS.find((p) => !p.nationalTest)!;
     const card = Array.from(container.querySelectorAll<HTMLButtonElement>('.gallery-card')).find(
       (c) => c.querySelector('.gallery-card-title')?.textContent === untagged.label,
     )!;
-    expect(card.querySelector('.gallery-card-np')).toBeNull();
+    expect(card.querySelector('.gallery-card-badge')).toBeNull();
   });
 
-  it('filtrerar korten när man väljer ett års nationella prov', () => {
+  it('filtrerar korten när man trycker på "Tränar NP åk 6"', () => {
     const { container, cards } = setup();
     const chip = Array.from(
       container.querySelectorAll<HTMLButtonElement>('#np-filter button'),
-    ).find((b) => b.textContent === 'NP 2019')!;
+    ).find((b) => b.textContent === 'Tränar NP åk 6')!;
     chip.click();
 
-    const expected = PRESETS.filter((p) => p.nationalTest?.some((t) => t.year === 2019)).length;
+    const expected = PRESETS.filter((p) => p.nationalTest).length;
     expect(cards()).toHaveLength(expected + 1);
   });
 

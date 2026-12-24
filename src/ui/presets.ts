@@ -9,16 +9,15 @@ export interface Preset {
   /** Två exempelrader till bladets miniatyr i galleriet. */
   sample: string[];
   /**
-   * Nationella provet i matematik åk 6 (PRIM-gruppens frisläppta delprov,
-   * su.se/enheter/prim-gruppen/nationella-prov/arskurs-6) — vilka ÅR:s prov
-   * vi har läst uppgifter i som tränar samma färdighet som bladet. Ett
-   * element per år (inte per delprov B–E — se note för vilket/vilka
-   * delprov det gäller det året). 23 av 24 delprov 2014–2019 har lästs
-   * igenom (2016 Delprov C gick inte att hämta — se national-test-mapping.md
-   * i projektminnet), så avsaknad av taggning betyder normalt att
-   * färdigheten inte sågs i NP, inte att genomgången missade den.
+   * Sant om bladet tränar en färdighet som återkommer i nationella provet i
+   * matematik åk 6 (PRIM-gruppens frisläppta delprov, se
+   * national-test-mapping.md i projektminnet för vilka delprov/år som
+   * faktiskt lästs). Medvetet utan årtal — provet ändras år för år och
+   * markeringen ska visa att färdigheten är relevant för NP generellt, inte
+   * peka ut ett enskilt provtillfälle. note beskriver vilken uppgiftstyp
+   * som matchade.
    */
-  nationalTest?: { year: number; note: string }[];
+  nationalTest?: { note: string };
   build: () => AppState;
 }
 
@@ -103,10 +102,9 @@ export const PRESETS: Preset[] = [
     description: 'Alla fyra räknesätten blandade.',
     sample: ['64 + 27 = ___', '56 ÷ 8 = ___'],
     label: 'Blandat 0–100',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Grundläggande huvudräkning och uppställning med de fyra räknesätten förekommer i minst ett delprov varje år.',
-    })),
+    nationalTest: {
+      note: 'Grundläggande huvudräkning och uppställning med de fyra räknesätten förekommer återkommande i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.generator.operations = {
@@ -156,11 +154,7 @@ export const PRESETS: Preset[] = [
     description: 'Läs av klockan på fem minuter när.',
     sample: ['Tjugo över två', 'Fem i halv sex'],
     label: 'Klockan – alla minuter',
-    nationalTest: [
-      { year: 2014, note: 'Delprov C 2014 hade en tidsberäkning.' },
-      { year: 2015, note: 'Delprov C 2015 hade en tidsberäkning.' },
-      { year: 2017, note: 'Delprov B 2017 hade en tidsberäkning.' },
-    ],
+    nationalTest: { note: 'Tidsberäkning förekommer i nationella provet.' },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'clock';
@@ -212,10 +206,9 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut bråkdelen av ett tal.',
     sample: ['2/5 av 240 = ___', '3/4 av 128 = ___'],
     label: 'Bråk – bråkdel av tal',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer i minst ett delprov varje år — exakt form (bråkdel av mängd/tid, likvärdighet) varierar mellan åren.',
-    })),
+    nationalTest: {
+      note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer återkommande i nationella provet — exakt form (bråkdel av mängd/tid, likvärdighet) varierar.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -233,10 +226,9 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut procentandelen av ett tal.',
     sample: ['20 % av 150 = ___', '75 % av 80 = ___'],
     label: 'Bråk – procent av tal',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer i minst ett delprov varje år — exakt form (bråkdel av mängd/tid, likvärdighet) varierar mellan åren.',
-    })),
+    nationalTest: {
+      note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer återkommande i nationella provet — exakt form (bråkdel av mängd/tid, likvärdighet) varierar.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -253,17 +245,9 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut arean av rektanglar.',
     sample: ['6 cm × 4 cm', 'Area = ___ cm²'],
     label: 'Area – rektangel',
-    nationalTest: [
-      {
-        year: 2014,
-        note: 'Delprov E 2014 hade en areauppgift kopplad till ett mönster/en formel.',
-      },
-      { year: 2017, note: 'Delprov E 2017 hade en areauppgift kopplad till en formel.' },
-      {
-        year: 2018,
-        note: 'Delprov C 2018 hade en uppgift där arean är given och en sida ska räknas ut; Delprov E 2018 kombinerade area/omkrets med algebra.',
-      },
-    ],
+    nationalTest: {
+      note: 'Areauppgifter (bl.a. där arean är given och en sida ska räknas ut, eller area kopplad till ett mönster/en formel) förekommer i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -281,17 +265,9 @@ export const PRESETS: Preset[] = [
     description: 'Omkrets av rektanglar, trianglar och cirklar.',
     sample: ['Omkrets = ___ cm', 'Omkrets = ___ cm'],
     label: 'Omkrets – blandade figurer',
-    nationalTest: [
-      { year: 2015, note: 'Delprov B 2015 hade en uppgift om omkretsen av en kvadrat.' },
-      {
-        year: 2018,
-        note: 'Delprov E 2018 kombinerade area/omkrets med algebra.',
-      },
-      {
-        year: 2019,
-        note: 'Delprov E 2019 hade en omkretsuppgift kopplad till ett mönster/en formel.',
-      },
-    ],
+    nationalTest: {
+      note: 'Omkretsuppgifter (bl.a. omkretsen av en kvadrat, eller omkrets kopplad till ett mönster/en formel) förekommer i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -309,10 +285,9 @@ export const PRESETS: Preset[] = [
     description: 'Mät vinklar med gradskiva.',
     sample: ['Vinkeln = ___ °', 'Vinkeln = ___ °'],
     label: 'Mät vinklar',
-    nationalTest: [
-      { year: 2017, note: 'Delprov B 2017 hade en uppgift om hörn/vinklar i en figur.' },
-      { year: 2019, note: 'Delprov B 2019 hade en uppgift om vinkelmätning med gradskiva.' },
-    ],
+    nationalTest: {
+      note: 'Uppgifter om hörn/vinklar (bl.a. vinkelmätning med gradskiva) förekommer i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -363,10 +338,7 @@ export const PRESETS: Preset[] = [
     description: 'Talföljder uppåt och nedåt.',
     sample: ['30, 27, ___, 21', '3, 8, 13, ___'],
     label: 'Talföljder blandat',
-    nationalTest: [2014, 2015, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Delprov med talmönster/talföljder förekommer det året (t.ex. Delprov C/D/E).',
-    })),
+    nationalTest: { note: 'Talmönster/talföljder förekommer i nationella provet.' },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'pattern';
@@ -383,10 +355,7 @@ export const PRESETS: Preset[] = [
     description: 'Hitta x i enkla ekvationer.',
     sample: ['x + 5 = 12', '18 − x = 11'],
     label: 'Ekvationer – plus och minus',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Ekvationer ("hitta x") förekommer i minst ett delprov varje år.',
-    })),
+    nationalTest: { note: 'Ekvationer ("hitta x") förekommer återkommande i nationella provet.' },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -404,10 +373,7 @@ export const PRESETS: Preset[] = [
     description: 'Ekvationer med alla fyra räknesätten.',
     sample: ['4 · x = 28', 'x ÷ 3 = 6'],
     label: 'Ekvationer – alla räknesätt',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Ekvationer ("hitta x") förekommer i minst ett delprov varje år.',
-    })),
+    nationalTest: { note: 'Ekvationer ("hitta x") förekommer återkommande i nationella provet.' },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -425,10 +391,9 @@ export const PRESETS: Preset[] = [
     description: 'Textuppgifter som löses i två steg.',
     sample: ['Alex hade ett antal kronor…', 'Hur många från början?'],
     label: 'Textuppgifter – medel',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Flerstegs textuppgifter är vanliga i NP varje år, men bladets exakta upplägg (lös för x) är inte identiskt med provens formulering.',
-    })),
+    nationalTest: {
+      note: 'Flerstegs textuppgifter är vanliga i nationella provet, men bladets exakta upplägg (lös för x) är inte identiskt med provens formulering.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -463,10 +428,9 @@ export const PRESETS: Preset[] = [
     description: 'Byt mellan mm, cm, dm, m och km.',
     sample: ['3,5 m = ___ cm', '40 mm = ___ cm'],
     label: 'Enhetsbyten – längd',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer i minst ett delprov varje år.',
-    })),
+    nationalTest: {
+      note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer återkommande i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -483,10 +447,9 @@ export const PRESETS: Preset[] = [
     description: 'Längd, vikt, volym och tid blandat.',
     sample: ['2 kg = ___ hg', '3 dl = ___ cl'],
     label: 'Enhetsbyten – blandat',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer i minst ett delprov varje år.',
-    })),
+    nationalTest: {
+      note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer återkommande i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -536,14 +499,9 @@ export const PRESETS: Preset[] = [
     description: 'Läs av och sätt ut punkter i ett rutnät 0–10.',
     sample: ['A(3, 5)', 'Punkt B: (7, 2)'],
     label: 'Koordinatsystem — positiva tal',
-    nationalTest: [
-      {
-        year: 2016,
-        note: 'Delprov E 2016 hade koordinater, men kombinerat med att tolka en graf/lutning som appen inte stödjer.',
-      },
-      { year: 2017, note: 'Delprov D 2017 hade en koordinatuppgift.' },
-      { year: 2018, note: 'Delprov B 2018 hade en koordinatuppgift.' },
-    ],
+    nationalTest: {
+      note: 'Koordinatuppgifter förekommer i nationella provet, men ofta kombinerat med att tolka en graf/lutning som appen inte stödjer — delvis matchning.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'coordinate';
@@ -561,14 +519,9 @@ export const PRESETS: Preset[] = [
     description: 'Koordinatsystem med alla fyra kvadranterna och negativa tal.',
     sample: ['A(−4, 6)', 'Punkt B: (3, −2)'],
     label: 'Koordinatsystem — fyra kvadranter',
-    nationalTest: [
-      {
-        year: 2016,
-        note: 'Delprov E 2016 hade koordinater, men kombinerat med att tolka en graf/lutning som appen inte stödjer.',
-      },
-      { year: 2017, note: 'Delprov D 2017 hade en koordinatuppgift.' },
-      { year: 2018, note: 'Delprov B 2018 hade en koordinatuppgift.' },
-    ],
+    nationalTest: {
+      note: 'Koordinatuppgifter förekommer i nationella provet, men ofta kombinerat med att tolka en graf/lutning som appen inte stödjer — delvis matchning.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'coordinate';
@@ -586,10 +539,9 @@ export const PRESETS: Preset[] = [
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',
     sample: ['8 × 0,25 = ___', '3 ÷ 0,5 = ___'],
     label: 'Decimaltal gånger och delat',
-    nationalTest: [2014, 2015, 2016, 2017, 2018, 2019].map((year) => ({
-      year,
-      note: 'Decimaltal (beräkningar och storleksordning) förekommer i minst ett delprov varje år.',
-    })),
+    nationalTest: {
+      note: 'Decimaltal (beräkningar och storleksordning) förekommer återkommande i nationella provet.',
+    },
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'decimal';
