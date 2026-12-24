@@ -5,6 +5,7 @@ import { SHEET_TYPE_LABELS } from './state';
 export interface GalleryFilter {
   grade: Grade | 'all';
   sheetType: SheetType | 'all';
+  nationalTestOnly: boolean;
 }
 
 export interface GalleryEntry {
@@ -23,7 +24,8 @@ export function filterEntries(
   return entries.filter(
     (entry) =>
       (filter.grade === 'all' || entry.preset.grades.includes(filter.grade)) &&
-      (filter.sheetType === 'all' || entry.sheetType === filter.sheetType),
+      (filter.sheetType === 'all' || entry.sheetType === filter.sheetType) &&
+      (!filter.nationalTestOnly || entry.preset.nationalTest !== undefined),
   );
 }
 
@@ -39,7 +41,7 @@ export function mountGallery(
   callbacks: GalleryCallbacks,
 ): void {
   const entries = toGalleryEntries(presets);
-  const filter: GalleryFilter = { grade: 'all', sheetType: 'all' };
+  const filter: GalleryFilter = { grade: 'all', sheetType: 'all', nationalTestOnly: false };
   const sheetTypesInUse = (Object.keys(SHEET_TYPE_LABELS) as SheetType[]).filter((type) =>
     entries.some((entry) => entry.sheetType === type),
   );
@@ -58,12 +60,17 @@ export function mountGallery(
         <span class="chip-group-label" id="area-filter-label">Område</span>
         <div class="chip-row" id="area-filter"></div>
       </div>
+      <div class="chip-group" role="group" aria-labelledby="np-filter-label">
+        <span class="chip-group-label" id="np-filter-label">Nationella provet</span>
+        <div class="chip-row" id="np-filter"></div>
+      </div>
     </div>
     <ul class="gallery-grid" id="gallery-grid" aria-labelledby="gallery-heading"></ul>
   `;
 
   const gradeRow = container.querySelector<HTMLDivElement>('#grade-filter')!;
   const areaRow = container.querySelector<HTMLDivElement>('#area-filter')!;
+  const npRow = container.querySelector<HTMLDivElement>('#np-filter')!;
   const grid = container.querySelector<HTMLUListElement>('#gallery-grid')!;
 
   const gradeOptions: [Grade | 'all', string][] = [
@@ -73,6 +80,10 @@ export function mountGallery(
   const areaOptions: [SheetType | 'all', string][] = [
     ['all', 'Alla'],
     ...sheetTypesInUse.map((type): [SheetType, string] => [type, shortLabel(type)]),
+  ];
+  const npOptions: ['all' | 'np', string][] = [
+    ['all', 'Alla'],
+    ['np', 'Tränar NP åk 6'],
   ];
 
   function renderChips<T extends string>(
@@ -110,6 +121,12 @@ export function mountGallery(
       () => filter.sheetType,
       (value) => (filter.sheetType = value),
     );
+    renderChips(
+      npRow,
+      npOptions,
+      () => (filter.nationalTestOnly ? 'np' : 'all'),
+      (value) => (filter.nationalTestOnly = value === 'np'),
+    );
 
     const customItem = document.createElement('li');
     const customButton = document.createElement('button');
@@ -128,6 +145,14 @@ export function mountGallery(
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'gallery-card';
+
+      if (preset.nationalTest) {
+        const badge = document.createElement('span');
+        badge.className = 'gallery-card-badge';
+        badge.textContent = 'NP åk 6';
+        badge.title = preset.nationalTest.note;
+        button.append(badge);
+      }
 
       const thumb = document.createElement('span');
       thumb.className = 'gallery-thumb';
@@ -154,6 +179,7 @@ export function mountGallery(
       meta.textContent = `Åk ${preset.grades.map((g) => GRADE_LABELS[g]).join(', ')} · ${preset.description}`;
 
       button.append(thumb, title, meta);
+
       button.addEventListener('click', () => callbacks.onSelect(preset));
       item.append(button);
       return item;
