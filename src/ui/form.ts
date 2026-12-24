@@ -95,11 +95,14 @@ const GEOMETRY_SHAPE_LABELS: Record<GeometryShape, string> = {
   rectangle: 'Rektangel',
   triangle: 'Triangel',
   circle: 'Cirkel',
+  angle: 'Vinkel',
 };
 
 const GEOMETRY_MEASURE_LABELS: Record<GeometryMeasure, string> = {
   area: 'Area',
   perimeter: 'Omkrets',
+  angle: 'Mät vinkel',
+  angleSum: 'Vinkelsumma (triangel)',
 };
 
 /** Kryssbara steg för mönsterblad — ett urval, inte en uttömmande lista:

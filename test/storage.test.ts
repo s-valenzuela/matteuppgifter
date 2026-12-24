@@ -48,7 +48,7 @@ describe('saveState / loadState', () => {
     expect(loaded.fraction.shapes).toEqual(['bar']);
     expect(loaded.fraction.directions).toEqual(['identify', 'shade', 'identifyPercent']);
     expect(loaded.geometry.shapes).toEqual(['triangle']);
-    expect(loaded.geometry.measures).toEqual(['area', 'perimeter']);
+    expect(loaded.geometry.measures).toEqual(['area', 'perimeter', 'angle', 'angleSum']);
     expect(loaded.equation.directions).toEqual(['word']);
     expect(loaded.measurement.quantities).toEqual(['length', 'mass', 'volume', 'time']);
     expect('direction' in loaded.clock).toBe(false);

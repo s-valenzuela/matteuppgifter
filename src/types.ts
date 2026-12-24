@@ -207,11 +207,15 @@ export interface FractionGeneratorConfig {
   seed: number;
 }
 
-/** Geometrifigurerna eleven kan få räkna på. Se pdf/geometryFigure.ts. */
-export type GeometryShape = 'rectangle' | 'triangle' | 'circle';
+/** Geometrifigurerna eleven kan få räkna på. Se pdf/geometryFigure.ts. 'angle'
+ * är en fristående vinkel att mäta med gradskiva — inte kopplad till
+ * sideRange, se ANGLE_MIN/MAX_DEGREES i core/geometry.ts. */
+export type GeometryShape = 'rectangle' | 'triangle' | 'circle' | 'angle';
 
-/** Vad som ska räknas ut: arean eller omkretsen. */
-export type GeometryMeasure = 'area' | 'perimeter';
+/** Vad som ska räknas ut. 'angle' (mät en fristående vinkel) och 'angleSum'
+ * (räkna ut triangelns tredje vinkel) hör bara till shape 'angle' respektive
+ * 'triangle' — se VALID_MEASURES_FOR_SHAPE i core/geometry.ts. */
+export type GeometryMeasure = 'area' | 'perimeter' | 'angle' | 'angleSum';
 
 /**
  * En geometriuppgift. Medvetet en union och inte ett platt objekt med
@@ -224,12 +228,19 @@ export type GeometryMeasure = 'area' | 'perimeter';
  * att a+b+c alltid går jämnt ut, se PYTHAGOREAN_TRIPLES i core/geometry.ts.
  * Areatrianglar har ingen sådan begränsning och slumpas fritt (med bas×höjd
  * jämnt, så att bas×höjd/2 blir ett heltal), vilket ger en mycket större pool.
+ *
+ * angleSum ger triangelns två KÄNDA vinklar (i grader) — den tredje är
+ * svaret, 180 minus de två. angle (den fristående vinkelfiguren) ger de
+ * GRADER som ritas ut, också svaret — precis som area/omkrets är figurens
+ * mått alltid synliga, det uträknade svaret aldrig.
  */
 export type GeometryProblem =
   | { shape: 'rectangle'; measure: GeometryMeasure; widthCm: number; heightCm: number }
   | { shape: 'circle'; measure: GeometryMeasure; radiusCm: number }
   | { shape: 'triangle'; measure: 'area'; baseCm: number; heightCm: number }
-  | { shape: 'triangle'; measure: 'perimeter'; sidesCm: [number, number, number] };
+  | { shape: 'triangle'; measure: 'perimeter'; sidesCm: [number, number, number] }
+  | { shape: 'triangle'; measure: 'angleSum'; angle1Degrees: number; angle2Degrees: number }
+  | { shape: 'angle'; measure: 'angle'; degrees: number };
 
 export interface GeometryGeneratorConfig {
   shapes: GeometryShape[];

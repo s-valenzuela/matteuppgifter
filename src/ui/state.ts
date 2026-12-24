@@ -136,6 +136,8 @@ const CLOCK_INSTRUCTIONS: Record<ClockDirection, string> = {
 const GEOMETRY_INSTRUCTIONS: Record<GeometryMeasure, string> = {
   area: 'Beräkna arean.',
   perimeter: 'Beräkna omkretsen.',
+  angle: 'Mät vinkeln med en gradskiva.',
+  angleSum: 'Räkna ut triangelns tredje vinkel.',
 };
 
 /** Instruktionstext per bråkriktning — se DocumentHeader.instructions. */
