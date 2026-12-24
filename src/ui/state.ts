@@ -14,6 +14,7 @@ import type {
   GeometryGeneratorConfig,
   GeometryMeasure,
   MeasurementGeneratorConfig,
+  NumberLineGeneratorConfig,
   OperationConfig,
   PatternGeneratorConfig,
   SheetType,
@@ -41,6 +42,7 @@ export interface AppState {
   equation: EquationGeneratorConfig;
   measurement: MeasurementGeneratorConfig;
   decimal: DecimalGeneratorConfig;
+  numberline: NumberLineGeneratorConfig;
   document: Omit<DocumentConfig, 'seed'>;
 }
 
@@ -53,6 +55,7 @@ export const SHEET_TYPE_LABELS: Record<SheetType, string> = {
   equation: 'Ekvationer',
   measurement: 'Mätning',
   decimal: 'Decimaltal',
+  numberline: 'Tallinje och hundraruta',
 };
 
 export function toDocumentConfig(state: AppState): DocumentConfig {
@@ -71,7 +74,9 @@ export function toDocumentConfig(state: AppState): DocumentConfig {
                 ? state.measurement.seed
                 : state.sheetType === 'decimal'
                   ? state.decimal.seed
-                  : state.generator.seed;
+                  : state.sheetType === 'numberline'
+                    ? state.numberline.seed
+                    : state.generator.seed;
   return { ...state.document, seed };
 }
 
@@ -106,6 +111,7 @@ export function createDefaultState(): AppState {
     equation: createDefaultEquationConfig(),
     measurement: createDefaultMeasurementConfig(),
     decimal: createDefaultDecimalConfig(),
+    numberline: createDefaultNumberLineConfig(),
     document: {
       header: { title: 'Matteuppgifter', showName: true, showDate: true, instructions: '' },
       fontSizePt: 14,
@@ -179,6 +185,9 @@ const MEASUREMENT_INSTRUCTIONS = 'Räkna om till rätt enhet.';
  * är självförklarande utan en extra instruktionsrad. */
 const DECIMAL_INSTRUCTIONS = '';
 
+/** Instruktionstext för tallinje-/hundrutablad — se DocumentHeader.instructions. */
+const NUMBERLINE_INSTRUCTIONS = 'Räkna med hjälp av tallinjen eller hundrutan.';
+
 /** Standardrubrik per bladtyp — se DocumentHeader.title. Används av
  * computeDefaultTitle nedan. */
 const DEFAULT_TITLES: Record<SheetType, string> = {
@@ -190,6 +199,7 @@ const DEFAULT_TITLES: Record<SheetType, string> = {
   equation: 'Ekvationer',
   measurement: 'Enhetsbyten',
   decimal: 'Decimaltal',
+  numberline: 'Tallinje och hundraruta',
 };
 
 /**
@@ -227,6 +237,8 @@ export function computeDefaultInstructions(state: AppState): string {
       return MEASUREMENT_INSTRUCTIONS;
     case 'decimal':
       return DECIMAL_INSTRUCTIONS;
+    case 'numberline':
+      return NUMBERLINE_INSTRUCTIONS;
   }
 }
 
@@ -326,6 +338,18 @@ function createDefaultDecimalConfig(): DecimalGeneratorConfig {
     // utan detta fält ska dock fortsätta ge exakt samma blad som förut, se
     // migreringen i state/urlState.ts resp. state/storage.ts.
     allowDecimalAnswers: false,
+    seed: randomSeed(),
+  };
+}
+
+function createDefaultNumberLineConfig(): NumberLineGeneratorConfig {
+  return {
+    figures: ['line', 'chart'],
+    operations: { add: true, sub: true },
+    lineMax: 20,
+    operandRange: { min: 1, max: 9 },
+    count: 10,
+    avoidDuplicates: true,
     seed: randomSeed(),
   };
 }

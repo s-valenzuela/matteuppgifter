@@ -21,6 +21,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'equation',
   'measurement',
   'decimal',
+  'numberline',
 ];
 
 /**
@@ -161,6 +162,7 @@ function normalizeState(state: AppState): AppState {
           allowDecimalAnswers: state.decimal.allowDecimalAnswers ?? true,
         }
       : fallback.decimal,
+    numberline: state.numberline ?? fallback.numberline,
     document: {
       ...fallback.document,
       ...state.document,

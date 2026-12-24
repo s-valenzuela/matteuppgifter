@@ -218,6 +218,26 @@ const GEOMETRY_LABEL_DESCENDER_MM = 2;
 const GEOMETRY_ROW_EXTRA_GAP_MM = 4;
 
 /**
+ * Tallinjens/hundrutans målstorlek. Högre faktor och min/max än de andra
+ * figurbaserade bladtyperna — hundrutan behöver rymma 100 tal i ett 10×10
+ * rutnät och blir annars för liten för att vara läsbar, se
+ * pdf/numberLineFigure.ts.
+ */
+const NUMBERLINE_FIGURE_FONT_FACTOR = 12;
+const NUMBERLINE_FIGURE_MIN_MM = 30;
+const NUMBERLINE_FIGURE_MAX_MM = 70;
+/** Luft runt figuren i kolumnbredden, respektive mellan kolumner. */
+const NUMBERLINE_COLUMN_GUTTER_MM = 6;
+/** Avstånd mellan figurrutans nederkant och svarsradens baslinje, i mm —
+ * samma princip som GEOMETRY_FIGURE_LABEL_GAP_MM. Exporterad så att
+ * render.ts placerar figuren utifrån exakt samma tal som här reserverats. */
+export const NUMBERLINE_FIGURE_LABEL_GAP_MM = 5;
+/** Extra luft under svarsraden, för nedstick, innan nästa rads figur. */
+const NUMBERLINE_LABEL_DESCENDER_MM = 2;
+/** Extra luft mellan en tallinje-/hundrutrads block och nästa rads block. */
+const NUMBERLINE_ROW_EXTRA_GAP_MM = 4;
+
+/**
  * Hur långt en obesvarad ELLER besvarad bråkuppgifts täljar/streck/nämnare
  * -stapel sträcker sig OVANFÖR nämnarens baslinje — den textskalade
  * varianten (siffror, se drawStackedFractionText i render.ts) ELLER den
@@ -260,7 +280,8 @@ export type DocumentLayoutMode =
   | 'equationWord'
   | 'equationWordMedium'
   | 'equationWordHard'
-  | 'measurement';
+  | 'measurement'
+  | 'numberline';
 
 /**
  * Antal rader som reserveras för SJÄLVA FRÅGAN i en textuppgift (utöver
@@ -324,6 +345,9 @@ export interface GridLayout {
   /** Bara satt när layout är 'geometry' — sidan på den ruta figuren och dess
    * måttetiketter ritas inom, se drawGeometryProblem i render.ts. */
   geometryFigureSizeMm?: number;
+  /** Bara satt när layout är 'numberline' — sidan på den ruta tallinjen/
+   * hundrutan ritas inom, se drawNumberLineProblem i render.ts. */
+  numberLineFigureSizeMm?: number;
 }
 
 export function computeGridLayout(input: GridLayoutInput): GridLayout {
@@ -349,12 +373,19 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
     GEOMETRY_FIGURE_MIN_MM,
     GEOMETRY_FIGURE_MAX_MM,
   );
+  const targetNumberLineFigureSizeMm = clamp(
+    fontSizeMm * NUMBERLINE_FIGURE_FONT_FACTOR,
+    NUMBERLINE_FIGURE_MIN_MM,
+    NUMBERLINE_FIGURE_MAX_MM,
+  );
   const targetVisualSizeMm =
     layoutMode === 'fraction'
       ? targetFractionSizeMm
       : layoutMode === 'geometry'
         ? targetGeometryFigureSizeMm
-        : targetClockDiameterMm;
+        : layoutMode === 'numberline'
+          ? targetNumberLineFigureSizeMm
+          : targetClockDiameterMm;
 
   const columns = resolveColumns(
     input.columns,
@@ -390,6 +421,14 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
           Math.min(targetGeometryFigureSizeMm, columnWidthMm - GEOMETRY_COLUMN_GUTTER_MM),
           GEOMETRY_FIGURE_MIN_MM,
           GEOMETRY_FIGURE_MAX_MM,
+        )
+      : undefined;
+  const numberLineFigureSizeMm =
+    layoutMode === 'numberline'
+      ? clamp(
+          Math.min(targetNumberLineFigureSizeMm, columnWidthMm - NUMBERLINE_COLUMN_GUTTER_MM),
+          NUMBERLINE_FIGURE_MIN_MM,
+          NUMBERLINE_FIGURE_MAX_MM,
         )
       : undefined;
 
@@ -449,7 +488,16 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                           fontSizeMm * PATTERN_FONT_SCALE * LINE_HEIGHT_FACTOR,
                           MIN_ROW_HEIGHT_MM,
                         ) + PATTERN_ROW_EXTRA_GAP_MM
-                      : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
+                      : layoutMode === 'numberline'
+                        ? // Samma uppbyggnad som geometriläget: figurruta +
+                          // luft + en textrad (svarsraden) + nedstick + luft
+                          // till nästa rad.
+                          numberLineFigureSizeMm! +
+                          NUMBERLINE_FIGURE_LABEL_GAP_MM +
+                          fontSizeMm +
+                          NUMBERLINE_LABEL_DESCENDER_MM +
+                          NUMBERLINE_ROW_EXTRA_GAP_MM
+                        : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
 
   const problemsPerPage = columns * rowsPerPage;
@@ -481,6 +529,7 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
     clockDiameterMm,
     fractionSizeMm,
     geometryFigureSizeMm,
+    numberLineFigureSizeMm,
   };
 }
 
@@ -501,13 +550,20 @@ function resolveColumns(
     return 1;
   }
   if (columns === 'auto') {
-    if (layoutMode === 'clock' || layoutMode === 'fraction' || layoutMode === 'geometry') {
+    if (
+      layoutMode === 'clock' ||
+      layoutMode === 'fraction' ||
+      layoutMode === 'geometry' ||
+      layoutMode === 'numberline'
+    ) {
       const gutterMm =
         layoutMode === 'clock'
           ? CLOCK_COLUMN_GUTTER_MM
           : layoutMode === 'fraction'
             ? FRACTION_COLUMN_GUTTER_MM
-            : GEOMETRY_COLUMN_GUTTER_MM;
+            : layoutMode === 'geometry'
+              ? GEOMETRY_COLUMN_GUTTER_MM
+              : NUMBERLINE_COLUMN_GUTTER_MM;
       const estimatedCellWidthMm = targetVisualSizeMm + gutterMm;
       return Math.max(1, Math.floor(availableWidthMm / estimatedCellWidthMm));
     }

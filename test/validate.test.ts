@@ -10,6 +10,7 @@ import {
   validateFractionConfig,
   validateGeometryConfig,
   validateMeasurementConfig,
+  validateNumberLineConfig,
   validatePatternConfig,
 } from '../src/core/validate';
 import type {
@@ -19,6 +20,7 @@ import type {
   FractionGeneratorConfig,
   GeometryGeneratorConfig,
   MeasurementGeneratorConfig,
+  NumberLineGeneratorConfig,
   PatternGeneratorConfig,
 } from '../src/types';
 import { baseConfig, opConfig } from './helpers';
@@ -616,6 +618,67 @@ describe('validateDecimalConfig', () => {
 
   it('varnar inte för en rimlig konfiguration', () => {
     const { warnings } = validateDecimalConfig(baseDecimalConfig());
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe('validateNumberLineConfig', () => {
+  function baseNumberLineConfig(
+    overrides: Partial<NumberLineGeneratorConfig> = {},
+  ): NumberLineGeneratorConfig {
+    return {
+      figures: ['line', 'chart'],
+      operations: { add: true, sub: true },
+      lineMax: 20,
+      operandRange: { min: 1, max: 9 },
+      count: 10,
+      avoidDuplicates: true,
+      seed: 1,
+      ...overrides,
+    };
+  }
+
+  it('rätar ut ett negativt antal uppgifter och varnar', () => {
+    const { config, warnings } = validateNumberLineConfig(baseNumberLineConfig({ count: -3 }));
+    expect(config.count).toBe(0);
+    expect(warnings.some((w) => w.includes('Antalet uppgifter'))).toBe(true);
+  });
+
+  it('faller tillbaka till tallinje och varnar när ingen figur är vald', () => {
+    const { config, warnings } = validateNumberLineConfig(baseNumberLineConfig({ figures: [] }));
+    expect(config.figures).toEqual(['line']);
+    expect(warnings.some((w) => w.includes('figur'))).toBe(true);
+  });
+
+  it('faller tillbaka till addition och varnar när inget räknesätt är valt', () => {
+    const { config, warnings } = validateNumberLineConfig(
+      baseNumberLineConfig({ operations: { add: false, sub: false } }),
+    );
+    expect(config.operations).toEqual({ add: true, sub: false });
+    expect(warnings.some((w) => w.includes('räknesätt'))).toBe(true);
+  });
+
+  it('rätar ut en ogiltig lineMax till 20 och varnar', () => {
+    const { config, warnings } = validateNumberLineConfig(baseNumberLineConfig({ lineMax: 17 }));
+    expect(config.lineMax).toBe(20);
+    expect(warnings.some((w) => w.includes('längd'))).toBe(true);
+  });
+
+  it('behåller en giltig lineMax oförändrad', () => {
+    const { config, warnings } = validateNumberLineConfig(baseNumberLineConfig({ lineMax: 30 }));
+    expect(config.lineMax).toBe(30);
+    expect(warnings).toEqual([]);
+  });
+
+  it('varnar när fler unika uppgifter begärs än inställningarna rymmer', () => {
+    const { warnings } = validateNumberLineConfig(
+      baseNumberLineConfig({ operandRange: { min: 1, max: 2 }, count: 40 }),
+    );
+    expect(warnings.some((w) => w.includes('unika uppgifter'))).toBe(true);
+  });
+
+  it('varnar inte för en rimlig konfiguration', () => {
+    const { warnings } = validateNumberLineConfig(baseNumberLineConfig());
     expect(warnings).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import type {
   DocumentLayout,
   EquationWordDifficulty,
   MeasurementQuantity,
+  NumberLineFigure,
   Operation,
   OperationConfig,
   Range,
@@ -30,8 +31,10 @@ const SHEET_TYPES: readonly SheetType[] = [
   'equation',
   'measurement',
   'decimal',
+  'numberline',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
+const NUMBERLINE_FIGURES: readonly NumberLineFigure[] = ['line', 'chart'];
 const EQUATION_WORD_DIFFICULTIES: readonly EquationWordDifficulty[] = ['easy', 'medium', 'hard'];
 
 /**
@@ -148,6 +151,18 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('dcn', String(state.decimal.count));
   params.set('dcdup', boolStr(state.decimal.avoidDuplicates));
   params.set('dcseed', String(state.decimal.seed));
+
+  params.set('nlfig', state.numberline.figures.join(','));
+  const enabledNumberLineOps = (['add', 'sub'] as const).filter(
+    (op) => state.numberline.operations[op],
+  );
+  params.set('nlops', enabledNumberLineOps.join(','));
+  params.set('nlmax', String(state.numberline.lineMax));
+  params.set('nlmin', String(state.numberline.operandRange.min));
+  params.set('nlrmax', String(state.numberline.operandRange.max));
+  params.set('nln', String(state.numberline.count));
+  params.set('nldup', boolStr(state.numberline.avoidDuplicates));
+  params.set('nlseed', String(state.numberline.seed));
 
   return params;
 }
@@ -330,6 +345,27 @@ export function decodeState(search: string): AppState | null {
   state.decimal.avoidDuplicates = boolOr(params.get('dcdup'), fallback.decimal.avoidDuplicates);
   state.decimal.seed = intOr(params.get('dcseed'), fallback.decimal.seed);
 
+  state.numberline.figures = decodeChoices(
+    params.get('nlfig'),
+    NUMBERLINE_FIGURES,
+    fallback.numberline.figures,
+  );
+  state.numberline.operations = decodeNumberLineOperations(
+    params.get('nlops'),
+    fallback.numberline.operations,
+  );
+  state.numberline.lineMax = intOr(params.get('nlmax'), fallback.numberline.lineMax);
+  state.numberline.operandRange = {
+    min: intOr(params.get('nlmin'), fallback.numberline.operandRange.min),
+    max: intOr(params.get('nlrmax'), fallback.numberline.operandRange.max),
+  };
+  state.numberline.count = intOr(params.get('nln'), fallback.numberline.count);
+  state.numberline.avoidDuplicates = boolOr(
+    params.get('nldup'),
+    fallback.numberline.avoidDuplicates,
+  );
+  state.numberline.seed = intOr(params.get('nlseed'), fallback.numberline.seed);
+
   return state;
 }
 
@@ -443,6 +479,20 @@ function decodeDecimalFactors(raw: string | null, fallback: number[]): number[] 
     .map((part) => Number(part))
     .filter((n) => allowed.includes(n));
   return factors.length > 0 ? factors : fallback;
+}
+
+/** Kommaseparerad lista av ikryssade räknesätt för tallinje-/hundrutablad
+ * ("add,sub"), samma princip som decodeDecimalOperations. */
+function decodeNumberLineOperations(
+  raw: string | null,
+  fallback: { add: boolean; sub: boolean },
+): { add: boolean; sub: boolean } {
+  if (raw === null) return fallback;
+  const enabled = new Set(
+    raw.split(',').filter((part): part is 'add' | 'sub' => part === 'add' || part === 'sub'),
+  );
+  if (enabled.size === 0) return fallback;
+  return { add: enabled.has('add'), sub: enabled.has('sub') };
 }
 
 /** Kommaseparerad lista av ikryssade steg, samma princip som

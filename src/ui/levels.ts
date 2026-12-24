@@ -1,4 +1,4 @@
-import type { ClockStep, Operation, Range, SheetType } from '../types';
+import type { ClockStep, NumberLineFigure, Operation, Range, SheetType } from '../types';
 import type { AppState } from './state';
 
 export type Level = 'easy' | 'medium' | 'hard';
@@ -76,6 +76,15 @@ const DECIMAL_RANGES: Record<Level, Range> = {
   easy: { min: 1, max: 5 },
   medium: { min: 1, max: 10 },
   hard: { min: 1, max: 20 },
+};
+
+/** Tallinjen är kort och ensam på Lätt (bara ental korsar en tiotalsgräns),
+ * och hundrutan tillkommer på Medel/Svår där talen blir för stora för en
+ * kort tallinje att rymma åskådligt. */
+const NUMBERLINE_LEVELS: Record<Level, { figures: NumberLineFigure[]; lineMax: number }> = {
+  easy: { figures: ['line'], lineMax: 10 },
+  medium: { figures: ['line', 'chart'], lineMax: 20 },
+  hard: { figures: ['chart'], lineMax: 30 },
 };
 
 function sameRange(a: Range, b: Range): boolean {
@@ -216,6 +225,24 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
     },
     detect(state) {
       return detectBy((level) => sameRange(state.decimal.wholeRange, DECIMAL_RANGES[level]));
+    },
+  },
+  numberline: {
+    hint: {
+      easy: 'Tallinje 0–10',
+      medium: 'Tallinje 0–20 och hundraruta',
+      hard: 'Hundraruta, tal upp till 100',
+    },
+    apply(state, level) {
+      state.numberline.figures = [...NUMBERLINE_LEVELS[level].figures];
+      state.numberline.lineMax = NUMBERLINE_LEVELS[level].lineMax;
+    },
+    detect(state) {
+      return detectBy(
+        (level) =>
+          sameSet(state.numberline.figures, NUMBERLINE_LEVELS[level].figures) &&
+          state.numberline.lineMax === NUMBERLINE_LEVELS[level].lineMax,
+      );
     },
   },
 };

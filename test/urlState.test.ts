@@ -39,6 +39,7 @@ describe('encodeState / decodeState', () => {
       equation: createDefaultState().equation,
       measurement: createDefaultState().measurement,
       decimal: createDefaultState().decimal,
+      numberline: createDefaultState().numberline,
       document: {
         header: { title: 'Läxa vecka 3', showName: false, showDate: true, instructions: '' },
         fontSizePt: 20,
@@ -82,6 +83,7 @@ describe('encodeState / decodeState', () => {
       equation: createDefaultState().equation,
       measurement: createDefaultState().measurement,
       decimal: createDefaultState().decimal,
+      numberline: createDefaultState().numberline,
       document: {
         header: { title: 'Läxa vecka 3', showName: false, showDate: true, instructions: '' },
         fontSizePt: 20,

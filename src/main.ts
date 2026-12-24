@@ -7,6 +7,7 @@ import { generateFractionProblems } from './core/fractions';
 import { generateProblems } from './core/generate';
 import { generateGeometryProblems } from './core/geometry';
 import { generateMeasurementProblems } from './core/measurement';
+import { generateNumberLineProblems } from './core/numberline';
 import { generatePatternProblems } from './core/patterns';
 import {
   validateClockConfig,
@@ -16,6 +17,7 @@ import {
   validateFractionConfig,
   validateGeometryConfig,
   validateMeasurementConfig,
+  validateNumberLineConfig,
   validatePatternConfig,
 } from './core/validate';
 import type * as RenderModule from './pdf/render';
@@ -234,6 +236,18 @@ async function regenerate(state: AppState): Promise<void> {
     return;
   }
 
+  if (state.sheetType === 'numberline') {
+    const { config, warnings } = validateNumberLineConfig(state.numberline);
+    renderWarnings(warnings);
+    preview.update(() =>
+      render.renderNumberLineSheetToPdf(
+        generateNumberLineProblems(config),
+        toDocumentConfig(state),
+      ),
+    );
+    return;
+  }
+
   const { config, warnings } = validateConfig(state.generator);
   renderWarnings(warnings);
   preview.update(() =>
@@ -270,6 +284,8 @@ function currentWarnings(state: AppState): string[] {
       return validateMeasurementConfig(state.measurement).warnings;
     case 'decimal':
       return validateDecimalConfig(state.decimal).warnings;
+    case 'numberline':
+      return validateNumberLineConfig(state.numberline).warnings;
     case 'arithmetic':
       return validateConfig(state.generator).warnings;
   }
@@ -328,6 +344,13 @@ async function buildCurrentPdf(): Promise<jsPDF> {
   if (state.sheetType === 'decimal') {
     const { config } = validateDecimalConfig(state.decimal);
     return render.renderDecimalSheetToPdf(generateDecimalProblems(config), toDocumentConfig(state));
+  }
+  if (state.sheetType === 'numberline') {
+    const { config } = validateNumberLineConfig(state.numberline);
+    return render.renderNumberLineSheetToPdf(
+      generateNumberLineProblems(config),
+      toDocumentConfig(state),
+    );
   }
   const { config } = validateConfig(state.generator);
   return render.renderProblemsToPdf(generateProblems(config), toDocumentConfig(state));

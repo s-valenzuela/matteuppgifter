@@ -169,6 +169,17 @@ describe('saveState / loadState', () => {
     expect(loaded?.decimal.allowDecimalAnswers).toBe(true);
   });
 
+  it('fyller på numberline för ett tillstånd sparat innan tallinje-/hundrutabladet fanns', () => {
+    const legacyState = createDefaultState();
+    // @ts-expect-error simulerar JSON sparat innan numberline fanns
+    delete legacyState.numberline;
+    localStorage.setItem('matteuppgifter:state:v1', JSON.stringify(legacyState));
+
+    const loaded = loadState();
+    expect(loaded?.numberline).toBeDefined();
+    expect(loaded?.numberline.figures).toEqual(createDefaultState().numberline.figures);
+  });
+
   it('fyller på measurement.units för ett tillstånd sparat innan enhetsvalet fanns', () => {
     const legacyState = createDefaultState();
     legacyState.measurement.quantities = ['mass'];

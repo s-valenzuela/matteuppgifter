@@ -104,7 +104,7 @@ export interface DocumentConfig {
 }
 
 /** Vilken typ av blad som ska genereras — styr vilken av
- * generator/clock/fraction/geometry/pattern/equation/measurement/decimal som används. */
+ * generator/clock/fraction/geometry/pattern/equation/measurement/decimal/numberline som används. */
 export type SheetType =
   | 'arithmetic'
   | 'clock'
@@ -113,7 +113,8 @@ export type SheetType =
   | 'pattern'
   | 'equation'
   | 'measurement'
-  | 'decimal';
+  | 'decimal'
+  | 'numberline';
 
 /**
  * Ett kryssbart minutmärke för klockuppgifter — flera kan vara påslagna
@@ -446,6 +447,55 @@ export interface DecimalGeneratorConfig {
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma räknesätt, tal och faktor) så länge poolen räcker till. */
+  avoidDuplicates: boolean;
+  /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
+  seed: number;
+}
+
+/**
+ * Vilken figur en tallinje/hundraruta-uppgift ritas med, se core/numberline.ts
+ * och pdf/numberLineFigure.ts. 'line' — en tallinje från 0 till lineMax med
+ * starttalet (a) markerat; eleven räknar och skriver svaret. 'chart' — en
+ * hundraruta (talen 1–100) med starttalet inringat; eleven kan använda rutan
+ * som stöd för att hitta svaret. Flera kan väljas samtidigt och blandas på
+ * bladet, se NumberLineGeneratorConfig.figures.
+ */
+export type NumberLineFigure = 'line' | 'chart';
+
+/**
+ * En tiotalsövergångsuppgift med en tallinje eller hundraruta som stöd.
+ * Till skillnad från OperationConfig.avoidTenCrossing (som UNDVIKER
+ * tiotalsövergång) slumpas a och b här alltid om tills uppgiften KRÄVER en
+ * övergång — se crossesTen i core/numberline.ts — eftersom hela poängen med
+ * bladet är att träna just det.
+ */
+export interface NumberLineProblem {
+  figure: NumberLineFigure;
+  op: 'add' | 'sub';
+  a: number;
+  b: number;
+  answer: number;
+  /** Bara satt för figure 'line' — tallinjens längd (0 till lineMax); figure
+   * 'chart' täcker alltid talen 1–100, se CHART_MAX i core/numberline.ts. */
+  lineMax?: number;
+}
+
+export interface NumberLineGeneratorConfig {
+  /** Vilka figurer som blandas på bladet — minst en bör vara ikryssad, se
+   * validateNumberLineConfig. */
+  figures: NumberLineFigure[];
+  /** Vilka räknesätt som får förekomma — minst ett bör vara ikryssat, se
+   * validateNumberLineConfig. */
+  operations: { add: boolean; sub: boolean };
+  /** Tallinjens längd (bara figure 'line') — 10, 20 eller 30, se
+   * LINE_MAX_OPTIONS i core/numberline.ts. */
+  lineMax: number;
+  /** Talområde för starttalet (operand a). Klampas vid generering så att det
+   * alltid finns plats kvar till b inom figurens längd, se core/numberline.ts. */
+  operandRange: Range;
+  /** Totalt antal uppgifter att generera. */
+  count: number;
+  /** Undvik dubbletter (samma figur, räknesätt och tal) så länge poolen räcker till. */
   avoidDuplicates: boolean;
   /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
   seed: number;
