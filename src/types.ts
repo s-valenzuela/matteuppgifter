@@ -116,7 +116,8 @@ export type SheetType =
   | 'decimal'
   | 'numberline'
   | 'coordinate'
-  | 'statistics';
+  | 'statistics'
+  | 'probability';
 
 /**
  * Ett kryssbart minutmärke för klockuppgifter — flera kan vara påslagna
@@ -625,6 +626,75 @@ export interface StatisticsGeneratorConfig {
   /** Uppgiftstyper som blandas på bladet — minst en, se validateStatisticsConfig. */
   directions: StatisticsDirection[];
   /** Talområde för kategoriernas/listans antal/värden. */
+  valueRange: Range;
+  /** Totalt antal uppgifter att generera. */
+  count: number;
+  /** Undvik dubbletter så länge poolen räcker till. */
+  avoidDuplicates: boolean;
+  /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
+  seed: number;
+}
+
+/**
+ * Hur en sannolikhetsuppgift presenteras, se core/probability.ts. 'dice' —
+ * en vanlig tärning (1–6); eleven räknar ut sannolikheten för en händelse
+ * (en viss siffra, jämnt/udda tal, eller "större än X"). 'bag' — en påse
+ * (eller burk/låda) med föremål i olika färger; eleven räknar ut
+ * sannolikheten att dra en viss färg, ibland frågan om att INTE dra den.
+ * 'spinner' — ett lyckohjul delat i olika stora, färgade fält (se
+ * pdf/probabilityFigure.ts) — samma underliggande idé som 'bag', men med
+ * fält i stället för föremål, och med en figur att läsa av.
+ * 'combinatorics' — enkel kombinatorik: hur många olika kombinationer går
+ * att göra av två oberoende val (t.ex. tröja och byxor).
+ */
+export type ProbabilityDirection = 'dice' | 'bag' | 'spinner' | 'combinatorics';
+
+/**
+ * En sannolikhetsuppgift utan figur — 'dice'/'bag'/'combinatorics'. Till
+ * skillnad från StatisticsListProblem är hela frågan (inklusive ev.
+ * inledande beskrivning av påsen/tärningen) redan sammanfogad i
+ * `questionText` vid genereringen, eftersom ingenting behöver skrivas ut
+ * separat ovanför (ingen lista med tal, ingen figur) — se
+ * createBagProblem/createDiceProblem/createCombinatoricsProblem i
+ * core/probability.ts.
+ */
+export interface ProbabilityTextProblem {
+  direction: 'dice' | 'bag' | 'combinatorics';
+  questionText: string;
+  /** Redan formaterat svar — ett förkortat bråk ("3/8") för dice/bag, ett
+   * heltal (som sträng) för combinatorics. */
+  answer: string;
+}
+
+/** Ett fält i lyckohjulet. `name` är färgens pluralform (t.ex. "röda"), bara
+ * använd för figurens etikett — se pdf/probabilityFigure.ts. `count` är
+ * fältets "vikt": vinkeln blir 360 × count / (summan av alla vikter). */
+export interface ProbabilitySpinnerSector {
+  name: string;
+  count: number;
+}
+
+/**
+ * En sannolikhetsuppgift MED figur — lyckohjulet. `targetIndex` pekar ut
+ * vilket fält i `sectors` frågan gäller (och som ska färgläggas i figuren),
+ * se isProbabilitySpinnerProblem i core/probability.ts.
+ */
+export interface ProbabilitySpinnerProblem {
+  direction: 'spinner';
+  sectors: ProbabilitySpinnerSector[];
+  targetIndex: number;
+  questionText: string;
+  answer: string;
+}
+
+export type ProbabilityProblem = ProbabilityTextProblem | ProbabilitySpinnerProblem;
+
+export interface ProbabilityGeneratorConfig {
+  /** Uppgiftstyper som blandas på bladet — minst en, se validateProbabilityConfig. */
+  directions: ProbabilityDirection[];
+  /** Talområde för påsens/burkens antal föremål samt kombinatorikens
+   * antal val per kategori. Tärningen (dice) är alltid 1–6 och lyckohjulets
+   * fältvikter är alltid små (1–4), oavsett detta fält — se core/probability.ts. */
   valueRange: Range;
   /** Totalt antal uppgifter att generera. */
   count: number;

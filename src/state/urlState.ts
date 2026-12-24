@@ -6,6 +6,7 @@ import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../
 import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
 import { STATISTICS_DIRECTIONS } from '../core/statistics';
+import { PROBABILITY_DIRECTIONS } from '../core/probability';
 import type {
   AnswerStyle,
   ClockStep,
@@ -37,6 +38,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'numberline',
   'coordinate',
   'statistics',
+  'probability',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
 const NUMBERLINE_FIGURES: readonly NumberLineFigure[] = ['line', 'chart'];
@@ -183,6 +185,13 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('stn', String(state.statistics.count));
   params.set('stdup', boolStr(state.statistics.avoidDuplicates));
   params.set('stseed', String(state.statistics.seed));
+
+  params.set('pbdir', state.probability.directions.join(','));
+  params.set('pbmin', String(state.probability.valueRange.min));
+  params.set('pbmax', String(state.probability.valueRange.max));
+  params.set('pbn', String(state.probability.count));
+  params.set('pbdup', boolStr(state.probability.avoidDuplicates));
+  params.set('pbseed', String(state.probability.seed));
 
   return params;
 }
@@ -421,6 +430,22 @@ export function decodeState(search: string): AppState | null {
     fallback.statistics.avoidDuplicates,
   );
   state.statistics.seed = intOr(params.get('stseed'), fallback.statistics.seed);
+
+  state.probability.directions = decodeChoices(
+    params.get('pbdir'),
+    PROBABILITY_DIRECTIONS,
+    fallback.probability.directions,
+  );
+  state.probability.valueRange = {
+    min: intOr(params.get('pbmin'), fallback.probability.valueRange.min),
+    max: intOr(params.get('pbmax'), fallback.probability.valueRange.max),
+  };
+  state.probability.count = intOr(params.get('pbn'), fallback.probability.count);
+  state.probability.avoidDuplicates = boolOr(
+    params.get('pbdup'),
+    fallback.probability.avoidDuplicates,
+  );
+  state.probability.seed = intOr(params.get('pbseed'), fallback.probability.seed);
 
   return state;
 }

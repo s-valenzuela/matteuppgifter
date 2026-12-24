@@ -278,6 +278,28 @@ export const STATISTICS_QUESTION_MAX_LINES = 2;
 const STATISTICS_ROW_EXTRA_GAP_MM = 6;
 
 /**
+ * Lyckohjulets målstorlek — en kvadratisk ruta (cirkeln ska vara lika bred
+ * som hög), i stil med klockans/bråkets figurer, men mindre eftersom
+ * sannolikhetsbladet (till skillnad från de rent figurbaserade bladen)
+ * tvingas till en enda kolumn (se resolveColumns) och figuren bara används
+ * för en av de fyra uppgiftstyperna (spinner) — en alltför stor ruta skulle
+ * slösa bort utrymme för de övriga (rena text-) uppgifterna.
+ */
+const PROBABILITY_FIGURE_HEIGHT_FONT_FACTOR = 8;
+const PROBABILITY_FIGURE_MIN_MM = 20;
+const PROBABILITY_FIGURE_MAX_MM = 40;
+/** Avstånd mellan figurens nederkant och frågans första rad, i mm — samma
+ * princip som STATISTICS_FIGURE_LABEL_GAP_MM. Exporterad så att render.ts
+ * placerar figuren utifrån exakt samma tal som här reserverats. */
+export const PROBABILITY_FIGURE_LABEL_GAP_MM = 6;
+/** Hur många rader frågetexten radbryts till högst — en bagge-/påsuppgift
+ * kan bli en längre mening än statistikens frågor, se
+ * STATISTICS_QUESTION_MAX_LINES för samma princip. */
+export const PROBABILITY_QUESTION_MAX_LINES = 3;
+/** Extra luft mellan en sannolikhetsrads block och nästa rads block. */
+const PROBABILITY_ROW_EXTRA_GAP_MM = 6;
+
+/**
  * Hur långt en obesvarad ELLER besvarad bråkuppgifts täljar/streck/nämnare
  * -stapel sträcker sig OVANFÖR nämnarens baslinje — den textskalade
  * varianten (siffror, se drawStackedFractionText i render.ts) ELLER den
@@ -323,7 +345,8 @@ export type DocumentLayoutMode =
   | 'measurement'
   | 'numberline'
   | 'coordinate'
-  | 'statistics';
+  | 'statistics'
+  | 'probability';
 
 /**
  * Antal rader som reserveras för SJÄLVA FRÅGAN i en textuppgift (utöver
@@ -397,6 +420,9 @@ export interface GridLayout {
    * diagrammet ritas inom (bredden är alltid columnWidthMm), se
    * drawStatisticsProblem i render.ts. */
   statisticsFigureHeightMm?: number;
+  /** Bara satt när layout är 'probability' — sidan på den kvadratiska ruta
+   * lyckohjulet ritas inom, se drawProbabilityProblem i render.ts. */
+  probabilityFigureSizeMm?: number;
 }
 
 export function computeGridLayout(input: GridLayoutInput): GridLayout {
@@ -438,6 +464,14 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
           fontSizeMm * STATISTICS_FIGURE_HEIGHT_FONT_FACTOR,
           STATISTICS_FIGURE_HEIGHT_MIN_MM,
           STATISTICS_FIGURE_HEIGHT_MAX_MM,
+        )
+      : undefined;
+  const probabilityFigureSizeMm =
+    layoutMode === 'probability'
+      ? clamp(
+          fontSizeMm * PROBABILITY_FIGURE_HEIGHT_FONT_FACTOR,
+          PROBABILITY_FIGURE_MIN_MM,
+          PROBABILITY_FIGURE_MAX_MM,
         )
       : undefined;
   const targetVisualSizeMm =
@@ -587,7 +621,20 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                                 fontSizeMm *
                                 VERTICAL_LINE_STEP_FACTOR +
                               STATISTICS_ROW_EXTRA_GAP_MM
-                            : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
+                            : layoutMode === 'probability'
+                              ? // Figurruta (lyckohjulet, bara relevant för
+                                // 'spinner'-uppgifter) + luft + fråga (upp
+                                // till PROBABILITY_QUESTION_MAX_LINES rader)
+                                // + en extra rad för svarsraden, samma
+                                // radavstånd som statistics-/equationWord-
+                                // lägena.
+                                probabilityFigureSizeMm! +
+                                PROBABILITY_FIGURE_LABEL_GAP_MM +
+                                (PROBABILITY_QUESTION_MAX_LINES + 1) *
+                                  fontSizeMm *
+                                  VERTICAL_LINE_STEP_FACTOR +
+                                PROBABILITY_ROW_EXTRA_GAP_MM
+                              : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
 
   const problemsPerPage = columns * rowsPerPage;
@@ -622,6 +669,7 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
     numberLineFigureSizeMm,
     coordinateFigureSizeMm,
     statisticsFigureHeightMm,
+    probabilityFigureSizeMm,
   };
 }
 
@@ -640,7 +688,7 @@ function resolveColumns(
   // som fyller hela sidbredden ger radet gott om plats i stället.
   // Statistikuppgifter (tabell/stapeldiagram + frågetext) behöver, precis
   // som mönsterbladet, hela sidbredden i stället för flera smala kolumner.
-  if (layoutMode === 'pattern' || layoutMode === 'statistics') {
+  if (layoutMode === 'pattern' || layoutMode === 'statistics' || layoutMode === 'probability') {
     return 1;
   }
   if (columns === 'auto') {

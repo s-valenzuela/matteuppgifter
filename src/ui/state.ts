@@ -19,6 +19,8 @@ import type {
   NumberLineGeneratorConfig,
   OperationConfig,
   PatternGeneratorConfig,
+  ProbabilityDirection,
+  ProbabilityGeneratorConfig,
   SheetType,
   StatisticsDirection,
   StatisticsGeneratorConfig,
@@ -49,6 +51,7 @@ export interface AppState {
   numberline: NumberLineGeneratorConfig;
   coordinate: CoordinateGeneratorConfig;
   statistics: StatisticsGeneratorConfig;
+  probability: ProbabilityGeneratorConfig;
   document: Omit<DocumentConfig, 'seed'>;
 }
 
@@ -64,6 +67,7 @@ export const SHEET_TYPE_LABELS: Record<SheetType, string> = {
   numberline: 'Tallinje och hundraruta',
   coordinate: 'Koordinatsystem',
   statistics: 'Statistik',
+  probability: 'Sannolikhet',
 };
 
 export function toDocumentConfig(state: AppState): DocumentConfig {
@@ -88,7 +92,9 @@ export function toDocumentConfig(state: AppState): DocumentConfig {
                       ? state.coordinate.seed
                       : state.sheetType === 'statistics'
                         ? state.statistics.seed
-                        : state.generator.seed;
+                        : state.sheetType === 'probability'
+                          ? state.probability.seed
+                          : state.generator.seed;
   return { ...state.document, seed };
 }
 
@@ -126,6 +132,7 @@ export function createDefaultState(): AppState {
     numberline: createDefaultNumberLineConfig(),
     coordinate: createDefaultCoordinateConfig(),
     statistics: createDefaultStatisticsConfig(),
+    probability: createDefaultProbabilityConfig(),
     document: {
       header: { title: 'Matteuppgifter', showName: true, showDate: true, instructions: '' },
       fontSizePt: 14,
@@ -220,6 +227,14 @@ const STATISTICS_INSTRUCTIONS: Record<StatisticsDirection, string> = {
   diagram: 'Läs av diagrammet och svara på frågan.',
 };
 
+/** Instruktionstext per sannolikhetsuppgiftstyp — se DocumentHeader.instructions. */
+const PROBABILITY_INSTRUCTIONS: Record<ProbabilityDirection, string> = {
+  dice: 'Räkna ut sannolikheten. Skriv svaret som ett bråk.',
+  bag: 'Räkna ut sannolikheten. Skriv svaret som ett bråk.',
+  spinner: 'Läs av lyckohjulet och räkna ut sannolikheten. Skriv svaret som ett bråk.',
+  combinatorics: 'Räkna ut hur många olika kombinationer det finns.',
+};
+
 /** Standardrubrik per bladtyp — se DocumentHeader.title. Används av
  * computeDefaultTitle nedan. */
 const DEFAULT_TITLES: Record<SheetType, string> = {
@@ -234,6 +249,7 @@ const DEFAULT_TITLES: Record<SheetType, string> = {
   numberline: 'Tallinje och hundraruta',
   coordinate: 'Koordinatsystem',
   statistics: 'Statistik',
+  probability: 'Sannolikhet',
 };
 
 /**
@@ -277,6 +293,8 @@ export function computeDefaultInstructions(state: AppState): string {
       return sharedInstruction(state.coordinate.directions, COORDINATE_INSTRUCTIONS);
     case 'statistics':
       return sharedInstruction(state.statistics.directions, STATISTICS_INSTRUCTIONS);
+    case 'probability':
+      return sharedInstruction(state.probability.directions, PROBABILITY_INSTRUCTIONS);
   }
 }
 
@@ -407,6 +425,16 @@ function createDefaultStatisticsConfig(): StatisticsGeneratorConfig {
   return {
     directions: ['mean', 'median', 'mode', 'table', 'diagram'],
     valueRange: { min: 2, max: 20 },
+    count: 8,
+    avoidDuplicates: true,
+    seed: randomSeed(),
+  };
+}
+
+function createDefaultProbabilityConfig(): ProbabilityGeneratorConfig {
+  return {
+    directions: ['dice', 'bag', 'spinner', 'combinatorics'],
+    valueRange: { min: 2, max: 8 },
     count: 8,
     avoidDuplicates: true,
     seed: randomSeed(),

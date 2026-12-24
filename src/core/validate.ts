@@ -9,6 +9,7 @@ import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS, measurementPoolSize } from '
 import { LINE_MAX_OPTIONS, numberLinePoolSize } from './numberline';
 import { patternPoolSize } from './patterns';
 import { statisticsPoolSize } from './statistics';
+import { probabilityPoolSize } from './probability';
 import type {
   ClockGeneratorConfig,
   ClockStep,
@@ -26,6 +27,7 @@ import type {
   Operation,
   OperationConfig,
   PatternGeneratorConfig,
+  ProbabilityGeneratorConfig,
   Range,
   StatisticsGeneratorConfig,
 } from '../types';
@@ -67,6 +69,11 @@ export interface CoordinateValidationResult {
 
 export interface StatisticsValidationResult {
   config: StatisticsGeneratorConfig;
+  warnings: string[];
+}
+
+export interface ProbabilityValidationResult {
+  config: ProbabilityGeneratorConfig;
   warnings: string[];
 }
 
@@ -392,6 +399,44 @@ export function validateStatisticsConfig(
 
   if (input.avoidDuplicates && count > 0) {
     const poolSize = statisticsPoolSize(config);
+    if (poolSize < count) {
+      warnings.push(
+        `De valda inställningarna rymmer bara ungefär ${poolSize} unika uppgifter, men ${count} ` +
+          'efterfrågas — uppgifter kommer att upprepas.',
+      );
+    }
+  }
+
+  return { config, warnings };
+}
+
+/** Motsvarigheten till validateGeometryConfig för sannolikhetsblad — se
+ * kommentaren där. directions faller tillbaka till "Tärning" (samma
+ * princip som för statistikbladet). */
+export function validateProbabilityConfig(
+  input: ProbabilityGeneratorConfig,
+): ProbabilityValidationResult {
+  const warnings: string[] = [];
+  const count = normalizeCount(input.count);
+  if (count !== input.count) {
+    warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
+  }
+
+  const directions = input.directions.length > 0 ? input.directions : ['dice' as const];
+  if (directions !== input.directions) {
+    warnings.push('Minst en uppgiftstyp måste vara ikryssad — "Tärning" valdes automatiskt.');
+  }
+
+  const normalized = normalizeRange(input.valueRange);
+  const valueRange: Range = { min: Math.max(1, normalized.min), max: Math.max(2, normalized.max) };
+  if (valueRange.min !== input.valueRange.min || valueRange.max !== input.valueRange.max) {
+    warnings.push('Talområdet justerades till positiva heltal (minst 1, högst 2 som lägst).');
+  }
+
+  const config: ProbabilityGeneratorConfig = { ...input, directions, valueRange, count };
+
+  if (input.avoidDuplicates && count > 0) {
+    const poolSize = probabilityPoolSize(config);
     if (poolSize < count) {
       warnings.push(
         `De valda inställningarna rymmer bara ungefär ${poolSize} unika uppgifter, men ${count} ` +
