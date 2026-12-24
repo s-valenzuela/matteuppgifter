@@ -20,6 +20,8 @@ import type {
   OperationConfig,
   PatternGeneratorConfig,
   SheetType,
+  StatisticsDirection,
+  StatisticsGeneratorConfig,
 } from '../types';
 
 /**
@@ -46,6 +48,7 @@ export interface AppState {
   decimal: DecimalGeneratorConfig;
   numberline: NumberLineGeneratorConfig;
   coordinate: CoordinateGeneratorConfig;
+  statistics: StatisticsGeneratorConfig;
   document: Omit<DocumentConfig, 'seed'>;
 }
 
@@ -60,6 +63,7 @@ export const SHEET_TYPE_LABELS: Record<SheetType, string> = {
   decimal: 'Decimaltal',
   numberline: 'Tallinje och hundraruta',
   coordinate: 'Koordinatsystem',
+  statistics: 'Statistik',
 };
 
 export function toDocumentConfig(state: AppState): DocumentConfig {
@@ -82,7 +86,9 @@ export function toDocumentConfig(state: AppState): DocumentConfig {
                     ? state.numberline.seed
                     : state.sheetType === 'coordinate'
                       ? state.coordinate.seed
-                      : state.generator.seed;
+                      : state.sheetType === 'statistics'
+                        ? state.statistics.seed
+                        : state.generator.seed;
   return { ...state.document, seed };
 }
 
@@ -119,6 +125,7 @@ export function createDefaultState(): AppState {
     decimal: createDefaultDecimalConfig(),
     numberline: createDefaultNumberLineConfig(),
     coordinate: createDefaultCoordinateConfig(),
+    statistics: createDefaultStatisticsConfig(),
     document: {
       header: { title: 'Matteuppgifter', showName: true, showDate: true, instructions: '' },
       fontSizePt: 14,
@@ -204,6 +211,15 @@ const COORDINATE_INSTRUCTIONS: Record<CoordinateDirection, string> = {
   plot: 'Sätt ut punkterna i koordinatsystemet.',
 };
 
+/** Instruktionstext per statistikuppgiftstyp — se DocumentHeader.instructions. */
+const STATISTICS_INSTRUCTIONS: Record<StatisticsDirection, string> = {
+  mean: 'Räkna ut medelvärdet.',
+  median: 'Räkna ut medianen.',
+  mode: 'Räkna ut typvärdet.',
+  table: 'Läs av tabellen och svara på frågan.',
+  diagram: 'Läs av diagrammet och svara på frågan.',
+};
+
 /** Standardrubrik per bladtyp — se DocumentHeader.title. Används av
  * computeDefaultTitle nedan. */
 const DEFAULT_TITLES: Record<SheetType, string> = {
@@ -217,6 +233,7 @@ const DEFAULT_TITLES: Record<SheetType, string> = {
   decimal: 'Decimaltal',
   numberline: 'Tallinje och hundraruta',
   coordinate: 'Koordinatsystem',
+  statistics: 'Statistik',
 };
 
 /**
@@ -258,6 +275,8 @@ export function computeDefaultInstructions(state: AppState): string {
       return NUMBERLINE_INSTRUCTIONS;
     case 'coordinate':
       return sharedInstruction(state.coordinate.directions, COORDINATE_INSTRUCTIONS);
+    case 'statistics':
+      return sharedInstruction(state.statistics.directions, STATISTICS_INSTRUCTIONS);
   }
 }
 
@@ -378,6 +397,16 @@ function createDefaultCoordinateConfig(): CoordinateGeneratorConfig {
     directions: ['read'],
     quadrants: 'first',
     gridMax: 10,
+    count: 8,
+    avoidDuplicates: true,
+    seed: randomSeed(),
+  };
+}
+
+function createDefaultStatisticsConfig(): StatisticsGeneratorConfig {
+  return {
+    directions: ['mean', 'median', 'mode', 'table', 'diagram'],
+    valueRange: { min: 2, max: 20 },
     count: 8,
     avoidDuplicates: true,
     seed: randomSeed(),

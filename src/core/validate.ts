@@ -8,6 +8,7 @@ import { geometryPoolSize } from './geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS, measurementPoolSize } from './measurement';
 import { LINE_MAX_OPTIONS, numberLinePoolSize } from './numberline';
 import { patternPoolSize } from './patterns';
+import { statisticsPoolSize } from './statistics';
 import type {
   ClockGeneratorConfig,
   ClockStep,
@@ -26,6 +27,7 @@ import type {
   OperationConfig,
   PatternGeneratorConfig,
   Range,
+  StatisticsGeneratorConfig,
 } from '../types';
 
 export interface ValidationResult {
@@ -60,6 +62,11 @@ export interface NumberLineValidationResult {
 
 export interface CoordinateValidationResult {
   config: CoordinateGeneratorConfig;
+  warnings: string[];
+}
+
+export interface StatisticsValidationResult {
+  config: StatisticsGeneratorConfig;
   warnings: string[];
 }
 
@@ -350,6 +357,44 @@ export function validateCoordinateConfig(
     if (poolSize < count) {
       warnings.push(
         `De valda inställningarna rymmer bara ${poolSize} unika punkter, men ${count} ` +
+          'efterfrågas — uppgifter kommer att upprepas.',
+      );
+    }
+  }
+
+  return { config, warnings };
+}
+
+/** Motsvarigheten till validateGeometryConfig för statistikblad — se
+ * kommentaren där. directions faller tillbaka till "Medelvärde" (samma
+ * princip som för koordinatbladet). */
+export function validateStatisticsConfig(
+  input: StatisticsGeneratorConfig,
+): StatisticsValidationResult {
+  const warnings: string[] = [];
+  const count = normalizeCount(input.count);
+  if (count !== input.count) {
+    warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
+  }
+
+  const directions = input.directions.length > 0 ? input.directions : ['mean' as const];
+  if (directions !== input.directions) {
+    warnings.push('Minst en uppgiftstyp måste vara ikryssad — "Medelvärde" valdes automatiskt.');
+  }
+
+  const normalized = normalizeRange(input.valueRange);
+  const valueRange: Range = { min: Math.max(0, normalized.min), max: Math.max(1, normalized.max) };
+  if (valueRange.min !== input.valueRange.min || valueRange.max !== input.valueRange.max) {
+    warnings.push('Talområdet justerades till positiva heltal.');
+  }
+
+  const config: StatisticsGeneratorConfig = { ...input, directions, valueRange, count };
+
+  if (input.avoidDuplicates && count > 0) {
+    const poolSize = statisticsPoolSize(config);
+    if (poolSize < count) {
+      warnings.push(
+        `De valda inställningarna rymmer bara ungefär ${poolSize} unika uppgifter, men ${count} ` +
           'efterfrågas — uppgifter kommer att upprepas.',
       );
     }

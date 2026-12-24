@@ -5,6 +5,7 @@ import { EQUATION_DIRECTIONS } from '../core/equations';
 import { FRACTION_DENOMINATORS, FRACTION_DIRECTIONS, FRACTION_SHAPES } from '../core/fractions';
 import { GEOMETRY_MEASURES, GEOMETRY_SHAPES } from '../core/geometry';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS } from '../core/measurement';
+import { STATISTICS_DIRECTIONS } from '../core/statistics';
 import type {
   AnswerStyle,
   ClockStep,
@@ -35,6 +36,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'decimal',
   'numberline',
   'coordinate',
+  'statistics',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
 const NUMBERLINE_FIGURES: readonly NumberLineFigure[] = ['line', 'chart'];
@@ -174,6 +176,13 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('con', String(state.coordinate.count));
   params.set('codup', boolStr(state.coordinate.avoidDuplicates));
   params.set('coseed', String(state.coordinate.seed));
+
+  params.set('stdir', state.statistics.directions.join(','));
+  params.set('stmin', String(state.statistics.valueRange.min));
+  params.set('stmax', String(state.statistics.valueRange.max));
+  params.set('stn', String(state.statistics.count));
+  params.set('stdup', boolStr(state.statistics.avoidDuplicates));
+  params.set('stseed', String(state.statistics.seed));
 
   return params;
 }
@@ -396,6 +405,22 @@ export function decodeState(search: string): AppState | null {
     fallback.coordinate.avoidDuplicates,
   );
   state.coordinate.seed = intOr(params.get('coseed'), fallback.coordinate.seed);
+
+  state.statistics.directions = decodeChoices(
+    params.get('stdir'),
+    STATISTICS_DIRECTIONS,
+    fallback.statistics.directions,
+  );
+  state.statistics.valueRange = {
+    min: intOr(params.get('stmin'), fallback.statistics.valueRange.min),
+    max: intOr(params.get('stmax'), fallback.statistics.valueRange.max),
+  };
+  state.statistics.count = intOr(params.get('stn'), fallback.statistics.count);
+  state.statistics.avoidDuplicates = boolOr(
+    params.get('stdup'),
+    fallback.statistics.avoidDuplicates,
+  );
+  state.statistics.seed = intOr(params.get('stseed'), fallback.statistics.seed);
 
   return state;
 }

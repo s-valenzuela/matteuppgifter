@@ -258,6 +258,26 @@ const COORDINATE_LABEL_DESCENDER_MM = 2;
 const COORDINATE_ROW_EXTRA_GAP_MM = 4;
 
 /**
+ * Statistikfigurens (tabell/stapeldiagram) höjd — till skillnad från de andra
+ * figurbaserade bladtyperna är den INTE kvadratisk: bredden är alltid hela
+ * kolumnbredden (kolumnantalet tvingas till 1, se resolveColumns), eftersom
+ * kategorinamn och staplar behöver bredd snarare än höjd.
+ */
+const STATISTICS_FIGURE_HEIGHT_FONT_FACTOR = 5;
+const STATISTICS_FIGURE_HEIGHT_MIN_MM = 30;
+const STATISTICS_FIGURE_HEIGHT_MAX_MM = 48;
+/** Avstånd mellan figurens nederkant och frågans första rad, i mm — samma
+ * princip som GEOMETRY_FIGURE_LABEL_GAP_MM. Exporterad så att render.ts
+ * placerar figuren utifrån exakt samma tal som här reserverats. */
+export const STATISTICS_FIGURE_LABEL_GAP_MM = 6;
+/** Hur många rader frågetexten radbryts till högst, se
+ * EQUATION_WORD_QUESTION_MAX_LINES för samma princip. Exporterad så att
+ * render.ts radbryter till exakt lika många rader som reserverats här. */
+export const STATISTICS_QUESTION_MAX_LINES = 2;
+/** Extra luft mellan en statistikrads block och nästa rads block. */
+const STATISTICS_ROW_EXTRA_GAP_MM = 6;
+
+/**
  * Hur långt en obesvarad ELLER besvarad bråkuppgifts täljar/streck/nämnare
  * -stapel sträcker sig OVANFÖR nämnarens baslinje — den textskalade
  * varianten (siffror, se drawStackedFractionText i render.ts) ELLER den
@@ -302,7 +322,8 @@ export type DocumentLayoutMode =
   | 'equationWordHard'
   | 'measurement'
   | 'numberline'
-  | 'coordinate';
+  | 'coordinate'
+  | 'statistics';
 
 /**
  * Antal rader som reserveras för SJÄLVA FRÅGAN i en textuppgift (utöver
@@ -372,6 +393,10 @@ export interface GridLayout {
   /** Bara satt när layout är 'coordinate' — sidan på den ruta koordinatsystemet
    * ritas inom, se drawCoordinateProblem i render.ts. */
   coordinateFigureSizeMm?: number;
+  /** Bara satt när layout är 'statistics' — höjden på rutan tabellen/
+   * diagrammet ritas inom (bredden är alltid columnWidthMm), se
+   * drawStatisticsProblem i render.ts. */
+  statisticsFigureHeightMm?: number;
 }
 
 export function computeGridLayout(input: GridLayoutInput): GridLayout {
@@ -407,6 +432,14 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
     COORDINATE_FIGURE_MIN_MM,
     COORDINATE_FIGURE_MAX_MM,
   );
+  const statisticsFigureHeightMm =
+    layoutMode === 'statistics'
+      ? clamp(
+          fontSizeMm * STATISTICS_FIGURE_HEIGHT_FONT_FACTOR,
+          STATISTICS_FIGURE_HEIGHT_MIN_MM,
+          STATISTICS_FIGURE_HEIGHT_MAX_MM,
+        )
+      : undefined;
   const targetVisualSizeMm =
     layoutMode === 'fraction'
       ? targetFractionSizeMm
@@ -543,7 +576,18 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                             fontSizeMm +
                             COORDINATE_LABEL_DESCENDER_MM +
                             COORDINATE_ROW_EXTRA_GAP_MM
-                          : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
+                          : layoutMode === 'statistics'
+                            ? // Figurruta (tabell/diagram) + luft + fråga
+                              // (upp till STATISTICS_QUESTION_MAX_LINES rader)
+                              // + en extra rad för svarsraden, samma
+                              // radavstånd som equationWord-lägena.
+                              statisticsFigureHeightMm! +
+                              STATISTICS_FIGURE_LABEL_GAP_MM +
+                              (STATISTICS_QUESTION_MAX_LINES + 1) *
+                                fontSizeMm *
+                                VERTICAL_LINE_STEP_FACTOR +
+                              STATISTICS_ROW_EXTRA_GAP_MM
+                            : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
 
   const problemsPerPage = columns * rowsPerPage;
@@ -577,6 +621,7 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
     geometryFigureSizeMm,
     numberLineFigureSizeMm,
     coordinateFigureSizeMm,
+    statisticsFigureHeightMm,
   };
 }
 
@@ -593,7 +638,9 @@ function resolveColumns(
   // för bred för en smal kolumn och krymps ner till en teckenstorlek som är
   // jobbig att läsa, se computePatternMetrics i render.ts. En enda kolumn
   // som fyller hela sidbredden ger radet gott om plats i stället.
-  if (layoutMode === 'pattern') {
+  // Statistikuppgifter (tabell/stapeldiagram + frågetext) behöver, precis
+  // som mönsterbladet, hela sidbredden i stället för flera smala kolumner.
+  if (layoutMode === 'pattern' || layoutMode === 'statistics') {
     return 1;
   }
   if (columns === 'auto') {

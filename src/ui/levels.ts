@@ -5,6 +5,7 @@ import type {
   Operation,
   Range,
   SheetType,
+  StatisticsDirection,
 } from '../types';
 import type { AppState } from './state';
 
@@ -107,6 +108,19 @@ const COORDINATE_LEVELS: Record<Level, { quadrants: CoordinateQuadrants; gridMax
   easy: { quadrants: 'first', gridMax: 5 },
   medium: { quadrants: 'first', gridMax: 10 },
   hard: { quadrants: 'four', gridMax: 10 },
+};
+
+/** Lätt håller sig till lägesmåtten på en enkel lista (inget diagram att
+ * tolka ännu); Medel lägger till tabellen; Svår lägger till diagrammet och
+ * (det svårast lästa) skillnadsfrågan mellan två kategorier. Talområdet växer
+ * i samma takt, se StatisticsGeneratorConfig.valueRange. */
+const STATISTICS_LEVELS: Record<Level, { directions: StatisticsDirection[]; valueRange: Range }> = {
+  easy: { directions: ['mean', 'mode'], valueRange: { min: 2, max: 10 } },
+  medium: { directions: ['mean', 'median', 'mode', 'table'], valueRange: { min: 2, max: 20 } },
+  hard: {
+    directions: ['mean', 'median', 'mode', 'table', 'diagram'],
+    valueRange: { min: 2, max: 30 },
+  },
 };
 
 function sameRange(a: Range, b: Range): boolean {
@@ -284,6 +298,24 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
         (level) =>
           state.coordinate.quadrants === COORDINATE_LEVELS[level].quadrants &&
           state.coordinate.gridMax === COORDINATE_LEVELS[level].gridMax,
+      );
+    },
+  },
+  statistics: {
+    hint: {
+      easy: 'Medelvärde och typvärde, tal upp till 10',
+      medium: 'Även median och tabeller, tal upp till 20',
+      hard: 'Även stapeldiagram och tal upp till 30',
+    },
+    apply(state, level) {
+      state.statistics.directions = [...STATISTICS_LEVELS[level].directions];
+      state.statistics.valueRange = { ...STATISTICS_LEVELS[level].valueRange };
+    },
+    detect(state) {
+      return detectBy(
+        (level) =>
+          sameSet(state.statistics.directions, STATISTICS_LEVELS[level].directions) &&
+          sameRange(state.statistics.valueRange, STATISTICS_LEVELS[level].valueRange),
       );
     },
   },
