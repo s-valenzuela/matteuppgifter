@@ -48,6 +48,7 @@ function baseFractionConfig(
     shapes: ['circle', 'bar'],
     directions: ['identify'],
     showPercent: false,
+    additionLevel: 'easy',
     count: 12,
     avoidDuplicates: true,
     seed: 1,

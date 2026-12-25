@@ -61,6 +61,7 @@ function baseFractionConfig(
     shapes: ['circle', 'bar'],
     directions: ['identify'],
     showPercent: false,
+    additionLevel: 'easy',
     // 9, inte 12 som klockans motsvarighet — bråkfigurens två textrader
     // (täljare/streck/nämnare, se drawStackedFractionText) gör varje rad
     // högre än klockans enda textrad, så en 3×3-sida (inte 3×4) ryms på ett

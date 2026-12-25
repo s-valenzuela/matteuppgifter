@@ -329,6 +329,7 @@ describe('encodeState / decodeState', () => {
         shapes: ['circle', 'bar'],
         directions: ['shade'],
         showPercent: true,
+        additionLevel: 'medium',
         count: 24,
         avoidDuplicates: false,
         seed: 555,

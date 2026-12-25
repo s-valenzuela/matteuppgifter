@@ -176,18 +176,29 @@ export type FractionShape = 'circle' | 'bar';
  * (t.ex. "2/5 av 240 = ___"), se FractionProblem.wholeNumber. 'percentOfNumber'
  * — samma idé som 'ofNumber' men med en given procentandel i stället för ett
  * bråk (t.ex. "20 % av 150 = ___"), se FractionProblem.percent/wholeNumber.
+ * 'addSub' — addition eller subtraktion av två bråk (t.ex. "1/2 + 1/4 = ___",
+ * eller "3/4 + 6/4 = ___" där svaret blir ett blandat tal större än 1), se
+ * FractionProblem.secondNumerator/secondDenominator/operator och
+ * FractionGeneratorConfig.additionLevel.
  * Flera kan väljas samtidigt, se FractionGeneratorConfig.directions; bara om
- * alla valda är 'toPercent'/'ofNumber'/'percentOfNumber' (ingen behöver en
- * figur) används den tätare 'fractionText'-layouten (se
+ * alla valda är 'toPercent'/'ofNumber'/'percentOfNumber'/'addSub' (ingen
+ * behöver en figur) används den tätare 'fractionText'-layouten (se
  * renderFractionSheetToPdf).
  */
 export type FractionDirection =
-  'identify' | 'shade' | 'identifyPercent' | 'toPercent' | 'ofNumber' | 'percentOfNumber';
+  | 'identify'
+  | 'shade'
+  | 'identifyPercent'
+  | 'toPercent'
+  | 'ofNumber'
+  | 'percentOfNumber'
+  | 'addSub';
 
 export interface FractionProblem {
   /** 1 till denominator−1 (äkta bråk — aldrig 0 eller hela figuren). Utan
    * betydelse för direction 'percentOfNumber', som använder `percent` i
-   * stället. */
+   * stället, eller 'addSub', vars andra bråk kan vara ett oäkta bråk, se
+   * secondNumerator. */
   numerator: number;
   denominator: number;
   shape: FractionShape;
@@ -200,7 +211,26 @@ export interface FractionProblem {
    * (t.ex. 20 för "20 % av 150"), se PERCENT_OF_NUMBER_VALUES i
    * core/fractions.ts. */
   percent?: number;
+  /** Bara satt för direction 'addSub' — det andra bråkets täljare/nämnare
+   * (till skillnad från numerator/denominator kan secondNumerator vara ett
+   * oäkta bråk, dvs. större än secondDenominator, t.ex. 6/4) och om de två
+   * bråken ska adderas eller subtraheras. Svaret (inklusive en ev. heltalsdel
+   * för ett blandat tal) räknas fram vid behov, se fractionAddSubAnswer i
+   * core/fractions.ts — aldrig negativt, se buildAddSubFraction. */
+  secondNumerator?: number;
+  secondDenominator?: number;
+  operator?: 'add' | 'sub';
 }
+
+/**
+ * Svårighetsgraden för 'addSub'-uppgifter, se buildAddSubFraction i
+ * core/fractions.ts. 'easy' — samma nämnare, bara addition, svaret aldrig
+ * större än 1. 'medium' — nämnare som hänger ihop (samma, eller den ena en
+ * multipel av den andra), addition eller subtraktion, svaret får bli ett
+ * blandat tal. 'hard' — helt fristående nämnare (kräver minsta gemensamma
+ * nämnare), addition eller subtraktion, svaret får bli ett blandat tal.
+ */
+export type FractionOpLevel = 'easy' | 'medium' | 'hard';
 
 export interface FractionGeneratorConfig {
   /** Vilka nämnare som får förekomma — minst en bör vara ikryssad, se
@@ -213,6 +243,9 @@ export interface FractionGeneratorConfig {
    * det inte går jämnt upp) bredvid bråket, varhelst det skrivs ut som
    * siffror — se drawStackedFractionText i pdf/render.ts. */
   showPercent: boolean;
+  /** Svårighetsgraden för direction 'addSub', se FractionOpLevel. Utan
+   * betydelse för övriga directions. */
+  additionLevel: FractionOpLevel;
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter (samma form, täljare och nämnare) så länge poolen räcker till. */

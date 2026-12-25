@@ -175,6 +175,7 @@ const FRACTION_INSTRUCTIONS: Record<FractionDirection, string> = {
   toPercent: 'Skriv i procentform.',
   ofNumber: 'Räkna ut bråkdelen av talet.',
   percentOfNumber: 'Räkna ut procentandelen av talet.',
+  addSub: 'Räkna ut summan eller differensen.',
 };
 
 /** Den gemensamma instruktionen för de valda uppgiftstyperna, eller tom text
@@ -316,6 +317,7 @@ function createDefaultFractionConfig(): FractionGeneratorConfig {
     shapes: ['circle'],
     directions: ['identify'],
     showPercent: false,
+    additionLevel: 'easy',
     count: 12,
     avoidDuplicates: true,
     seed: randomSeed(),

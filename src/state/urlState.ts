@@ -14,6 +14,7 @@ import type {
   DecimalOperation,
   DocumentLayout,
   EquationWordDifficulty,
+  FractionOpLevel,
   MeasurementQuantity,
   NumberLineFigure,
   Operation,
@@ -43,6 +44,7 @@ const SHEET_TYPES: readonly SheetType[] = [
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
 const NUMBERLINE_FIGURES: readonly NumberLineFigure[] = ['line', 'chart'];
 const EQUATION_WORD_DIFFICULTIES: readonly EquationWordDifficulty[] = ['easy', 'medium', 'hard'];
+const FRACTION_OP_LEVELS: readonly FractionOpLevel[] = ['easy', 'medium', 'hard'];
 const COORDINATE_QUADRANTS: readonly CoordinateQuadrants[] = ['first', 'four'];
 
 /**
@@ -103,6 +105,7 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('fshape', state.fraction.shapes.join(','));
   params.set('fdir', state.fraction.directions.join(','));
   params.set('fpct', boolStr(state.fraction.showPercent));
+  params.set('faddlvl', state.fraction.additionLevel);
   params.set('fn', String(state.fraction.count));
   params.set('fdup', boolStr(state.fraction.avoidDuplicates));
   params.set('fseed', String(state.fraction.seed));
@@ -268,10 +271,14 @@ export function decodeState(search: string): AppState | null {
     FRACTION_DIRECTIONS,
     fallback.fraction.directions,
     FRACTION_DIRECTIONS.filter(
-      (d) => d !== 'toPercent' && d !== 'ofNumber' && d !== 'percentOfNumber',
+      (d) => d !== 'toPercent' && d !== 'ofNumber' && d !== 'percentOfNumber' && d !== 'addSub',
     ),
   );
   state.fraction.showPercent = boolOr(params.get('fpct'), fallback.fraction.showPercent);
+  state.fraction.additionLevel = decodeFractionOpLevel(
+    params.get('faddlvl'),
+    fallback.fraction.additionLevel,
+  );
   state.fraction.count = intOr(params.get('fn'), fallback.fraction.count);
   state.fraction.avoidDuplicates = boolOr(params.get('fdup'), fallback.fraction.avoidDuplicates);
   state.fraction.seed = intOr(params.get('fseed'), fallback.fraction.seed);
@@ -520,6 +527,12 @@ function decodeEquationWordDifficulty(
 }
 
 /** Kommaseparerad lista av ikryssade nämnare, samma princip som decodeClockSteps. */
+function decodeFractionOpLevel(raw: string | null, fallback: FractionOpLevel): FractionOpLevel {
+  return raw !== null && (FRACTION_OP_LEVELS as readonly string[]).includes(raw)
+    ? (raw as FractionOpLevel)
+    : fallback;
+}
+
 function decodeFractionDenominators(raw: string | null, fallback: number[]): number[] {
   if (raw === null) return fallback;
   const denominators = raw
