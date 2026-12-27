@@ -26,6 +26,13 @@ describe('EXAM_CONFIGS', () => {
         }
       });
 
+      it('har en positiv rekommenderad tid i minuter i varje sektion', () => {
+        for (const section of examConfig.sections) {
+          expect(Number.isInteger(section.recommendedMinutes)).toBe(true);
+          expect(section.recommendedMinutes).toBeGreaterThan(0);
+        }
+      });
+
       it('blandar fler än en bladtyp', () => {
         const sheetTypes = new Set(
           examConfig.sections.map(
