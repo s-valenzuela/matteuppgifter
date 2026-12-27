@@ -352,6 +352,7 @@ describe('validateEquationConfig', () => {
       operations: { add: true, sub: true, mul: false, div: false },
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
+      divisionRemainder: false,
       directions: ['symbolic'],
       wordDifficulty: 'easy',
       count: 12,

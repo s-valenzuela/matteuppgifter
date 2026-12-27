@@ -136,6 +136,7 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('emin', String(state.equation.operandRange.min));
   params.set('emax', String(state.equation.operandRange.max));
   params.set('eneg', boolStr(state.equation.allowNegative));
+  params.set('erem', boolStr(state.equation.divisionRemainder));
   params.set('edir', state.equation.directions.join(','));
   params.set('ewd', state.equation.wordDifficulty);
   params.set('en', String(state.equation.count));
@@ -332,6 +333,10 @@ export function decodeState(search: string): AppState | null {
     max: intOr(params.get('emax'), fallback.equation.operandRange.max),
   };
   state.equation.allowNegative = boolOr(params.get('eneg'), fallback.equation.allowNegative);
+  state.equation.divisionRemainder = boolOr(
+    params.get('erem'),
+    fallback.equation.divisionRemainder,
+  );
   state.equation.directions = decodeChoices(
     params.get('edir'),
     EQUATION_DIRECTIONS,
