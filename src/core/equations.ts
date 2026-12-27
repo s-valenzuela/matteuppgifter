@@ -239,6 +239,27 @@ interface WordTemplate {
   /** Enhetens böjning, för att kunna bygga en korrekt böjd "Svar: ..."-rad
    * till facit utan att behöva gissa vilket ord frågan råkade använda. */
   unit: { singular: string; plural: string };
+  /** Valfri spärr mot orimliga tal (t.ex. ett barn som är äldre än sin
+   * förälder) — får de FAKTISKA a/b/result (inte bara de som visas i
+   * frågan), se withWord. Mallar utan isValid accepterar alla tal, precis
+   * som innan detta fält fanns. */
+  isValid?: (a: number, b: number, result: number) => boolean;
+}
+
+/** Barnets ålder ska ligga inom ett rimligt barn/tonårsspann, och föräldern
+ * ska vara tillräckligt mycket äldre — annars kan generatorn (som bara ser
+ * generiska tal, inte "ålder") råka göra barnet äldre än föräldern. Används
+ * av åldersmallarna i add:a/add:b nedan, där `child` alltid är den av a/b
+ * som mallen kallar barnet (se respektive mall för vilken det är). */
+const CHILD_AGE_RANGE: Range = { min: 1, max: 20 };
+const MIN_PARENT_CHILD_AGE_GAP = 20;
+
+function isPlausibleChildParentAge(child: number, parent: number): boolean {
+  return (
+    child >= CHILD_AGE_RANGE.min &&
+    child <= CHILD_AGE_RANGE.max &&
+    parent - child >= MIN_PARENT_CHILD_AGE_GAP
+  );
 }
 
 /**
@@ -261,6 +282,17 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
       build: (_name, _a, b, result) =>
         `I en korg låg det några äpplen. Någon lade dit ${countNoun(b, 'äpple', 'äpplen')} till, och sedan låg det ${countNoun(result, 'äpple', 'äpplen')} i korgen. Hur många äpplen låg det i korgen från början?`,
     },
+    {
+      // Åldersvariant inspirerad av Np3 2023 Delprov C, uppgift 3 ("Edit och
+      // hennes mamma är sammanlagt 46 år. Edit är 9 år.") — samma add:a-form
+      // (summan och en av personerna kända), bara med ålderstema i stället
+      // för föremål. isValid håller barnet (a) i en rimlig barnålder och
+      // föräldern (b) tillräckligt mycket äldre, se AGE_WORD_PROBLEM.
+      unit: { singular: 'år', plural: 'år' },
+      isValid: (a, b) => isPlausibleChildParentAge(a, b),
+      build: (name, _a, b, result) =>
+        `${name}s pappa är ${countNoun(b, 'år', 'år')}. Tillsammans är ${name} och pappan ${countNoun(result, 'år', 'år')}. Hur gammal är ${name}?`,
+    },
   ],
   'add:b': [
     {
@@ -272,6 +304,29 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
       unit: { singular: 'äpple', plural: 'äpplen' },
       build: (_name, a, _b, result) =>
         `I en korg låg det ${countNoun(a, 'äpple', 'äpplen')}. Någon lade dit några till, och sedan låg det ${countNoun(result, 'äpple', 'äpplen')} i korgen. Hur många äpplen lades dit?`,
+    },
+    {
+      // Åldersvariant, se add:a ovan — samma scenario fast med mamman som
+      // den obekanta i stället för barnet.
+      unit: { singular: 'år', plural: 'år' },
+      isValid: (a, b) => isPlausibleChildParentAge(a, b),
+      build: (name, a, _b, result) =>
+        `${name} är ${countNoun(a, 'år', 'år')}. Tillsammans med sin mamma är de ${countNoun(result, 'år', 'år')}. Hur gammal är mamman?`,
+    },
+    {
+      // Jämförelsevariant inspirerad av Np3 2023 Delprov C, uppgift 2 ("13
+      // vita bollar och 29 röda bollar. Hur många färre vita bollar finns
+      // det?"). Matematiskt samma add:b-form (en känd mängd + en känd
+      // slutsumma, hitta det som saknas) — här är "slutsumman" den större
+      // gruppen och den saknade delen är skillnaden mellan grupperna.
+      unit: { singular: 'boll', plural: 'bollar' },
+      build: (_name, a, _b, result) =>
+        `Det finns ${countNoun(a, 'vit boll', 'vita bollar')} och ${countNoun(result, 'röd boll', 'röda bollar')}. Hur många fler röda bollar än vita bollar är det?`,
+    },
+    {
+      unit: { singular: 'penna', plural: 'pennor' },
+      build: (_name, a, _b, result) =>
+        `Det finns ${countNoun(a, 'suddgummi', 'suddgummi')} och ${countNoun(result, 'penna', 'pennor')} i pennfodralet. Hur många fler pennor än suddgummi är det?`,
     },
   ],
   'sub:a': [
@@ -342,7 +397,12 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
 function withWord(base: Omit<BaseProblem, 'word'>, rng: Rng): BaseProblem {
   const templates = WORD_TEMPLATES[`${base.op}:${base.unknownSlot}`];
   const name = pick(rng, WORD_PROBLEM_NAMES);
-  const template = pick(rng, templates);
+  // Mallar med isValid (t.ex. åldersmallarna) ska bara användas när talen
+  // faktiskt är rimliga för dem — annars faller vi tillbaka på mallarna utan
+  // spärr (t.ex. kulor/äpplen), som alltid finns kvar i poolen.
+  const eligible = templates.filter((t) => !t.isValid || t.isValid(base.a, base.b, base.result));
+  const pool = eligible.length > 0 ? eligible : templates.filter((t) => !t.isValid);
+  const template = pick(rng, pool);
   const question = template.build(name, base.a, base.b, base.result);
   const answerValue = base.unknownSlot === 'a' ? base.a : base.b;
   const answerLine = `Svar: ${countNoun(answerValue, template.unit.singular, template.unit.plural)}`;
@@ -432,13 +492,13 @@ function lcm(a: number, b: number): number {
   return (a / gcd(a, b)) * b;
 }
 
-type HardScenarioKind = 'fractionPlusFixed' | 'twoFractions' | 'cascadingFractions';
+type HardScenarioKind =
+  'fractionPlusFixed' | 'twoFractions' | 'cascadingFractions' | 'ratioAndDifference';
 
 /**
- * De tre sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
- * createHardWordProblem) — alla delar en summa pengar mellan TRE namngivna
- * personer och ber om den tredjes belopp, men skiljer sig i vilka ledtrådar
- * eleven får:
+ * De fyra sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
+ * createHardWordProblem) — alla delar något mellan TRE namngivna personer
+ * och ber om en av dem, men skiljer sig i vilka ledtrådar eleven får:
  *
  * 'fractionPlusFixed' — en bråkdel av totalen + ett FAST kronbelopp (den
  * ursprungliga varianten, närmast ett "verkligt" scenario med t.ex. en
@@ -453,11 +513,19 @@ type HardScenarioKind = 'fractionPlusFixed' | 'twoFractions' | 'cascadingFractio
  * som återkommer i många läromedel för mellanstadiet, och en tydlig nivå
  * svårare än 'twoFractions' eftersom den andra bråkdelen inte räknas på
  * hela summan.
+ *
+ * 'ratioAndDifference' — INGA bråk alls: en person (den obekanta, x) jämförs
+ * med en som har ett helt ANTAL gånger så mycket (k · x) och en som har ett
+ * FAST antal MER eller MINDRE (x + d). Alla tre känns igen i en enda
+ * ekvation x + k·x + (x + d) = totalen. Inspirerad av Np6 2019 Delprov D,
+ * uppgift 33 ("Robin har 3 gånger så många [kort] som Elsa. Samira har 3
+ * färre än Elsa. De har 137 kort tillsammans.").
  */
 const HARD_SCENARIO_KINDS: readonly HardScenarioKind[] = [
   'fractionPlusFixed',
   'twoFractions',
   'cascadingFractions',
+  'ratioAndDifference',
 ];
 
 interface FractionPlusFixedScenario {
@@ -761,5 +829,87 @@ function createHardWordProblem(rng: Rng): BaseProblem {
   const kind = pick(rng, HARD_SCENARIO_KINDS);
   if (kind === 'twoFractions') return buildTwoFractionsHardWord(rng);
   if (kind === 'cascadingFractions') return buildCascadingFractionsHardWord(rng);
+  if (kind === 'ratioAndDifference') return buildRatioAndDifferenceHardWord(rng);
   return buildFractionPlusFixedHardWord(rng);
+}
+
+interface RatioDifferenceScenario {
+  total: number;
+  base: number;
+  ratio: number;
+  ratioPersonAmount: number;
+  difference: number;
+  differencePersonAmount: number;
+}
+
+const RATIO_DIFFERENCE_UNITS: readonly { singular: string; plural: string }[] = [
+  { singular: 'kort', plural: 'kort' },
+  { singular: 'poäng', plural: 'poäng' },
+  { singular: 'klistermärke', plural: 'klistermärken' },
+  { singular: 'kula', plural: 'kulor' },
+];
+
+/**
+ * Räknar fram tre personers antal (i samma enhet) som bygger på EN obekant
+ * bastal x: en person har x, en annan har ratio·x (t.ex. "3 gånger så
+ * många"), och en tredje har x±difference (t.ex. "3 färre"). Allt summerar
+ * till total, dvs. x + ratio·x + (x + difference) = total — se
+ * buildRatioAndDifferenceHardWord för hur den visas. Talen väljs så att alla
+ * tre personers antal garanterat blir positiva heltal.
+ */
+function generateRatioDifferenceScenario(rng: Rng): RatioDifferenceScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const base = randomInt(rng, 10, 60);
+    const ratio = randomInt(rng, 2, 4);
+    const differenceMagnitude = randomInt(rng, 1, 10);
+    const difference = pick(rng, [1, -1] as const) * differenceMagnitude;
+    const differencePersonAmount = base + difference;
+    if (differencePersonAmount <= 0) continue;
+
+    const ratioPersonAmount = base * ratio;
+    const total = base + ratioPersonAmount + differencePersonAmount;
+
+    return { total, base, ratio, ratioPersonAmount, difference, differencePersonAmount };
+  }
+
+  // Reservlösning — de exakta talen från Np6 2019 Delprov D, uppgift 33
+  // (Elsa=28, Robin=3×28=84, Samira=28−3=25, summa 137).
+  return {
+    total: 137,
+    base: 28,
+    ratio: 3,
+    ratioPersonAmount: 84,
+    difference: -3,
+    differencePersonAmount: 25,
+  };
+}
+
+/**
+ * "Elsa, Robin och Samira har 137 kort tillsammans. Robin har 3 gånger så
+ * många kort som Elsa. Samira har 3 färre kort än Elsa. Hur många kort har
+ * Elsa?" — se generateRatioDifferenceScenario för talen.
+ */
+function buildRatioAndDifferenceHardWord(rng: Rng): BaseProblem {
+  const scenario = generateRatioDifferenceScenario(rng);
+  const [nameBase, nameRatio, nameDifference] = pickDistinct(rng, WORD_PROBLEM_NAMES, 3);
+  const unit = pick(rng, RATIO_DIFFERENCE_UNITS);
+
+  const differenceMagnitude = Math.abs(scenario.difference);
+  const differencePhrase =
+    scenario.difference >= 0 ? `${differenceMagnitude} fler` : `${differenceMagnitude} färre`;
+
+  const question =
+    `${nameBase}, ${nameRatio} och ${nameDifference} har ${countNoun(scenario.total, unit.singular, unit.plural)} tillsammans. ` +
+    `${nameRatio} har ${scenario.ratio} gånger så många ${unit.plural} som ${nameBase}. ` +
+    `${nameDifference} har ${differencePhrase} ${unit.plural} än ${nameBase}. Hur många ${unit.plural} har ${nameBase}?`;
+  const answerLine = `Svar: ${countNoun(scenario.base, unit.singular, unit.plural)}`;
+
+  return {
+    op: 'add',
+    a: scenario.base,
+    b: scenario.ratioPersonAmount + scenario.differencePersonAmount,
+    result: scenario.total,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
 }

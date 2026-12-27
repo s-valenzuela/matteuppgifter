@@ -205,6 +205,29 @@ describe('textuppgifter (problem.word)', () => {
     }
   });
 
+  it('åldersmallen (pappa/mamma) ger aldrig ett barn som är äldre än, eller inte tydligt yngre än, sin förälder', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        operations: { add: true, sub: false, mul: false, div: false },
+        operandRange: { min: 1, max: 80 },
+        directions: ['word'],
+        count: 500,
+        avoidDuplicates: false,
+      }),
+    );
+    const ageProblems = problems.filter((p) => /pappa är|mamma är/.test(p.word.question));
+    // Med ett brett talområde (1–80) ska åldersmallen faktiskt förekomma —
+    // annars testar vi inget.
+    expect(ageProblems.length).toBeGreaterThan(0);
+    for (const p of ageProblems) {
+      const child = p.a;
+      const parent = p.b;
+      expect(child).toBeGreaterThanOrEqual(1);
+      expect(child).toBeLessThanOrEqual(20);
+      expect(parent - child).toBeGreaterThanOrEqual(20);
+    }
+  });
+
   it('dubblettkontroll bryr sig bara om op/a/b/unknownSlot, inte textformuleringen', () => {
     const problems = generateEquationProblems(
       baseConfig({
@@ -278,6 +301,15 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
       const [, nameA, nameB, nameC] = names!;
       expect(new Set([nameA, nameB, nameC]).size).toBe(3);
 
+      // 'ratioAndDifference' delar INTE en summa pengar med bråk (se egen
+      // beskrivning nedan) — övriga tre scenarier gör det, kollas här.
+      if (/gånger så många/.test(p.word.question)) {
+        expect(p.op).toBe('add');
+        expect(p.a + p.b).toBe(p.result);
+        expect(p.word.answerLine).toContain(`Svar: ${p.a}`);
+        continue;
+      }
+
       expect(p.word.question).toMatch(/\d+\/\d+ av (pengarna|summan)/);
 
       const fractionMatch = p.word.answerLine.match(/\((\d+)\/(\d+) av pengarna\)/);
@@ -306,22 +338,44 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
     }
   });
 
+  it('inkluderar scenariot "ratioAndDifference" (en obekant, en "x gånger så många" och en "x fler/färre")', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'hard', count: 300, avoidDuplicates: false }),
+    );
+    const ratioProblems = problems.filter((p) => /gånger så många/.test(p.word.question));
+    expect(ratioProblems.length).toBeGreaterThan(0);
+
+    for (const p of ratioProblems) {
+      expect(p.word.question).toMatch(/\d+ gånger så många \S+ som/);
+      expect(p.word.question).toMatch(/\d+ (fler|färre) \S+ än/);
+      expect(p.word.question).not.toMatch(/\d+\/\d+/);
+      expect(p.a).toBeGreaterThan(0);
+      expect(p.a + p.b).toBe(p.result);
+    }
+  });
+
   it('samma seed ger exakt samma svåra uppgifter (deterministiskt)', () => {
     const a = generateEquationProblems(baseConfig({ wordDifficulty: 'hard', seed: 3, count: 10 }));
     const b = generateEquationProblems(baseConfig({ wordDifficulty: 'hard', seed: 3, count: 10 }));
     expect(a).toEqual(b);
   });
 
-  it('väljer mellan alla tre scenarierna (fractionPlusFixed/twoFractions/cascadingFractions)', () => {
+  it('väljer mellan alla fyra scenarierna (fractionPlusFixed/twoFractions/cascadingFractions/ratioAndDifference)', () => {
     const problems = generateEquationProblems(
       baseConfig({ wordDifficulty: 'hard', count: 300, avoidDuplicates: false }),
     );
-    const fractionCounts = problems.map((p) => (p.word.question.match(/\d+\/\d+/g) ?? []).length);
+    const ratioAndDifference = problems.filter((p) => /gånger så många/.test(p.word.question));
+    expect(ratioAndDifference.length).toBeGreaterThan(0);
+
+    const fractionProblems = problems.filter((p) => !/gånger så många/.test(p.word.question));
+    const fractionCounts = fractionProblems.map(
+      (p) => (p.word.question.match(/\d+\/\d+/g) ?? []).length,
+    );
     // fractionPlusFixed nämner bara EN bråkdel (den andra personen får ett
     // fast kronbelopp i stället) — twoFractions/cascadingFractions nämner
     // alltid TVÅ.
-    const fractionPlusFixed = problems.filter((_p, i) => fractionCounts[i] === 1);
-    const twoFractionMentions = problems.filter((_p, i) => fractionCounts[i] === 2);
+    const fractionPlusFixed = fractionProblems.filter((_p, i) => fractionCounts[i] === 1);
+    const twoFractionMentions = fractionProblems.filter((_p, i) => fractionCounts[i] === 2);
     expect(fractionPlusFixed.length).toBeGreaterThan(0);
     expect(twoFractionMentions.length).toBeGreaterThan(0);
 
