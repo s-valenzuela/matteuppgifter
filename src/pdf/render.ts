@@ -176,7 +176,9 @@ function renderSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -546,7 +548,9 @@ function renderClockSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -934,7 +938,9 @@ function renderFractionSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -1758,7 +1764,9 @@ function renderGeometrySection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -1896,7 +1904,9 @@ function renderNumberLineSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -2016,7 +2026,9 @@ function renderCoordinateSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -2233,7 +2245,9 @@ function renderPatternSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -2477,7 +2491,9 @@ function renderEquationSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -2847,7 +2863,9 @@ function renderMeasurementSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -3061,7 +3079,9 @@ function renderDecimalSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -3278,7 +3298,9 @@ function renderStatisticsSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -3437,7 +3459,9 @@ function renderProbabilitySection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
@@ -3579,7 +3603,9 @@ function renderGraphsSection(
       doc.addPage();
     }
     const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
-    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    if (page === 0) {
+      drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    }
     for (const position of layout.positions) {
       if (position.page === page) {
         const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);

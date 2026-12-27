@@ -681,22 +681,43 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
                                   GRAPHS_ROW_EXTRA_GAP_MM
                                 : Math.max(fontSizeMm * LINE_HEIGHT_FACTOR, MIN_ROW_HEIGHT_MM);
   const rowsPerPage = Math.max(1, Math.floor(availableHeightMm / rowHeightMm));
+  // Rubrik (och namn/datum/instruktion) skrivs bara ut på sidans "sida 1"
+  // inom varje sektion (se drawHeader i render.ts) — på senare sidor i
+  // samma sektion får uppgifterna använda hela höjden som annars hade gått
+  // till sidhuvudet.
+  const availableHeightMmContinuation = availableHeightMm + metrics.headerHeightMm;
+  const rowsPerPageContinuation = Math.max(
+    1,
+    Math.floor(availableHeightMmContinuation / rowHeightMm),
+  );
 
   const problemsPerPage = columns * rowsPerPage;
-  const pageCount = input.problemCount > 0 ? Math.ceil(input.problemCount / problemsPerPage) : 0;
+  const problemsPerPageContinuation = columns * rowsPerPageContinuation;
+  const pageCount =
+    input.problemCount > 0
+      ? input.problemCount <= problemsPerPage
+        ? 1
+        : 1 + Math.ceil((input.problemCount - problemsPerPage) / problemsPerPageContinuation)
+      : 0;
 
   const positions: CellPosition[] = [];
   for (let index = 0; index < input.problemCount; index++) {
-    const indexOnPage = index % problemsPerPage;
+    const onFirstPage = index < problemsPerPage;
+    const indexOnPage = onFirstPage
+      ? index
+      : (index - problemsPerPage) % problemsPerPageContinuation;
+    const page = onFirstPage
+      ? 0
+      : 1 + Math.floor((index - problemsPerPage) / problemsPerPageContinuation);
     const row = Math.floor(indexOnPage / columns);
     const column = indexOnPage % columns;
     positions.push({
       index,
-      page: Math.floor(index / problemsPerPage),
+      page,
       row,
       column,
       xMm: metrics.marginMm + column * columnWidthMm,
-      yMm: metrics.marginMm + metrics.headerHeightMm + (row + 1) * rowHeightMm,
+      yMm: metrics.marginMm + (onFirstPage ? metrics.headerHeightMm : 0) + (row + 1) * rowHeightMm,
     });
   }
 
