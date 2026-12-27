@@ -728,9 +728,12 @@ export const PRESETS: Preset[] = [
     description: 'Läs av en rät linje — pris, sträcka, volym eller sparande.',
     sample: ['Vad kostar 3 kg äpplen?', 'Svar: ___ kr'],
     label: 'Grafer — läs av en linje',
-    nationalTest: {
-      note: 'Att tolka en graf (t.ex. en sambandsgraf mellan två storheter) förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Att tolka en graf (t.ex. en sambandsgraf mellan två storheter) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'graphs';
@@ -748,9 +751,12 @@ export const PRESETS: Preset[] = [
     description: 'Jämför två linjer i samma graf, eller läs av en paus i resan.',
     sample: ['Vem har cyklat längst efter 3 timmar?', 'Hur länge stod cykeln still?'],
     label: 'Grafer — jämför och paus',
-    nationalTest: {
-      note: 'Att tolka och jämföra grafer förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Att tolka och jämföra grafer förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'graphs';
