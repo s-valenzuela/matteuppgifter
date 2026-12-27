@@ -569,12 +569,17 @@ function lcm(a: number, b: number): number {
 }
 
 type HardScenarioKind =
-  'fractionPlusFixed' | 'twoFractions' | 'cascadingFractions' | 'ratioAndDifference';
+  | 'fractionPlusFixed'
+  | 'twoFractions'
+  | 'cascadingFractions'
+  | 'ratioAndDifference'
+  | 'iceCreamScoops';
 
 /**
- * De fyra sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
- * createHardWordProblem) — alla delar något mellan TRE namngivna personer
- * och ber om en av dem, men skiljer sig i vilka ledtrådar eleven får:
+ * De fem sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
+ * createHardWordProblem). De tre första delar en summa pengar mellan TRE
+ * namngivna personer och ber om den tredjes belopp, men skiljer sig i vilka
+ * ledtrådar eleven får; de två sista har en helt annan struktur:
  *
  * 'fractionPlusFixed' — en bråkdel av totalen + ett FAST kronbelopp (den
  * ursprungliga varianten, närmast ett "verkligt" scenario med t.ex. en
@@ -596,12 +601,19 @@ type HardScenarioKind =
  * ekvation x + k·x + (x + d) = totalen. Inspirerad av Np6 2019 Delprov D,
  * uppgift 33 ("Robin har 3 gånger så många [kort] som Elsa. Samira har 3
  * färre än Elsa. De har 137 kort tillsammans.").
+ *
+ * 'iceCreamScoops' — inget bråk alls: ett GRUNDPRIS plus ett pris PER
+ * STYCK (glasstrut + kulor), två personer köper var sin, totalsumman och
+ * den enas antal kulor är kända, och eleven räknar ut den andras antal —
+ * mönstret från Äp6 2017 delprov D uppgift 29, se
+ * generateIceCreamScenario.
  */
 const HARD_SCENARIO_KINDS: readonly HardScenarioKind[] = [
   'fractionPlusFixed',
   'twoFractions',
   'cascadingFractions',
   'ratioAndDifference',
+  'iceCreamScoops',
 ];
 
 interface FractionPlusFixedScenario {
@@ -895,17 +907,84 @@ function buildCascadingFractionsHardWord(rng: Rng): BaseProblem {
   };
 }
 
+interface IceCreamScenario {
+  basePrice: number;
+  scoopPrice: number;
+  knownScoops: number;
+  unknownScoops: number;
+  total: number;
+}
+
 /**
- * Svår textuppgift ('hard') — en summa pengar delas mellan TRE namngivna
- * personer, där den tredjes belopp (den obekanta) ska räknas ut och anges
- * BÅDE i kronor och som bråkdel av totalen. Vilket av de tre scenarierna
- * (se HardScenarioKind) som används slumpas fram för variation.
+ * Räknar fram priser/antal för glasskulsscenariot (se HardScenarioKind
+ * 'iceCreamScoops'): ett grundpris för struten (samma för båda), ett pris
+ * per kula, och två OLIKA antal kulor (så svaret inte råkar bli samma tal
+ * som det givna) — totalsumman är då 2×grundpris + pris per kula×(summan av
+ * kulorna), vilket garanterat blir ett positivt heltal eftersom alla tre
+ * ingående tal redan är heltal.
+ */
+function generateIceCreamScenario(rng: Rng): IceCreamScenario {
+  for (let attempt = 0; attempt < HARD_SCENARIO_ATTEMPTS; attempt++) {
+    const basePrice = 5 * randomInt(rng, 2, 6); // 10, 15, ..., 30 kr
+    const scoopPrice = 5 * randomInt(rng, 1, 4); // 5, 10, 15, 20 kr
+    const knownScoops = randomInt(rng, 1, 5);
+    const unknownScoops = randomInt(rng, 1, 5);
+    if (knownScoops === unknownScoops) continue;
+
+    return {
+      basePrice,
+      scoopPrice,
+      knownScoops,
+      unknownScoops,
+      total: 2 * basePrice + scoopPrice * (knownScoops + unknownScoops),
+    };
+  }
+
+  // Reservlösning, samma princip som generateFractionPlusFixedScenario.
+  return { basePrice: 10, scoopPrice: 6, knownScoops: 2, unknownScoops: 3, total: 50 };
+}
+
+/**
+ * "En glasstrut kostar 10 kronor, och varje kula kostar 6 kronor extra.
+ * Alex och Mira köper varsin glasstrut. Tillsammans betalar de 50 kronor.
+ * Alex har 2 kulor. Hur många kulor har Mira?" — mönstret från Äp6 2017
+ * delprov D uppgift 29, se generateIceCreamScenario för talen.
+ */
+function buildIceCreamHardWord(rng: Rng): BaseProblem {
+  const scenario = generateIceCreamScenario(rng);
+  const [nameA, nameB] = pickDistinct(rng, WORD_PROBLEM_NAMES, 2);
+
+  const question =
+    `En glasstrut kostar ${countNoun(scenario.basePrice, 'krona', 'kronor')}, och varje kula kostar ` +
+    `${countNoun(scenario.scoopPrice, 'krona', 'kronor')} extra. ${nameA} och ${nameB} köper varsin glasstrut. ` +
+    `Tillsammans betalar de ${countNoun(scenario.total, 'krona', 'kronor')}. ${nameA} har ` +
+    `${countNoun(scenario.knownScoops, 'kula', 'kulor')}. Hur många kulor har ${nameB}?`;
+
+  const answerLine = `Svar: ${countNoun(scenario.unknownScoops, 'kula', 'kulor')}`;
+
+  return {
+    op: 'div',
+    a: scenario.total - 2 * scenario.basePrice - scenario.scoopPrice * scenario.knownScoops,
+    b: scenario.scoopPrice,
+    result: scenario.unknownScoops,
+    unknownSlot: 'a',
+    word: { question, answerLine },
+  };
+}
+
+/**
+ * Svår textuppgift ('hard') — fem möjliga scenarier (se HardScenarioKind):
+ * tre som delar en summa pengar mellan TRE namngivna personer, där den
+ * tredjes belopp (den obekanta) ska räknas ut och anges BÅDE i kronor och
+ * som bråkdel av totalen, och två (ratioAndDifference/glasskulor) utan
+ * bråk alls. Vilket scenario som används slumpas fram för variation.
  */
 function createHardWordProblem(rng: Rng): BaseProblem {
   const kind = pick(rng, HARD_SCENARIO_KINDS);
   if (kind === 'twoFractions') return buildTwoFractionsHardWord(rng);
   if (kind === 'cascadingFractions') return buildCascadingFractionsHardWord(rng);
   if (kind === 'ratioAndDifference') return buildRatioAndDifferenceHardWord(rng);
+  if (kind === 'iceCreamScoops') return buildIceCreamHardWord(rng);
   return buildFractionPlusFixedHardWord(rng);
 }
 

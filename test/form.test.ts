@@ -167,11 +167,16 @@ describe('ekvationer: nivåerna Lätt, Medel och Svår', () => {
     $<HTMLButtonElement>('#level-hard').click();
     const hard = validateEquationConfig(form.getState().equation).config;
     for (const problem of generateEquationProblems({ ...hard, count: 20, seed: 1 })) {
-      // De flesta svåra scenarierna delar en summa pengar med bråk — ett av
-      // dem ('ratioAndDifference') gör det inte, se equations.test.ts.
-      const isFractionScenario = !/gånger så många/.test(problem.word.question);
+      // De flesta svåra scenarierna delar en summa pengar med bråk — två av
+      // dem ('ratioAndDifference', 'iceCreamScoops') gör det inte, se
+      // equations.test.ts.
+      const isFractionScenario =
+        !/gånger så många/.test(problem.word.question) &&
+        !problem.word.question.includes('glasstrut');
       if (isFractionScenario) {
         expect(problem.word.answerLine).toMatch(/\d+\/\d+ av pengarna/);
+      } else if (problem.word.question.includes('glasstrut')) {
+        expect(problem.word.answerLine).toMatch(/^Svar: \d+ kul(?:a|or)$/);
       }
     }
   });

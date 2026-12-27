@@ -355,9 +355,13 @@ describe('textuppgifter: wordDifficulty "medium" (tvåsteg)', () => {
 
 describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)', () => {
   it('nämner tre olika namn och en bråkdel, och ger en korrekt, förkortad svarsrad', () => {
-    const problems = generateEquationProblems(
+    const allProblems = generateEquationProblems(
       baseConfig({ wordDifficulty: 'hard', count: 100, avoidDuplicates: false }),
     );
+    // Gäller bara de tre bråkbaserade scenarierna — 'iceCreamScoops' delar
+    // inte en summa mellan tre personer och nämner ingen bråkdel, se egen
+    // beskrivning nedan.
+    const problems = allProblems.filter((p) => !p.word.question.includes('glasstrut'));
     for (const p of problems) {
       const names = p.word.question.match(/^(\S+), (\S+) och (\S+) /);
       expect(names).not.toBeNull();
@@ -423,22 +427,27 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
     expect(a).toEqual(b);
   });
 
-  it('väljer mellan alla fyra scenarierna (fractionPlusFixed/twoFractions/cascadingFractions/ratioAndDifference)', () => {
+  it('väljer mellan alla fem scenarierna (fractionPlusFixed/twoFractions/cascadingFractions/ratioAndDifference/iceCreamScoops)', () => {
     const problems = generateEquationProblems(
       baseConfig({ wordDifficulty: 'hard', count: 300, avoidDuplicates: false }),
     );
     const ratioAndDifference = problems.filter((p) => /gånger så många/.test(p.word.question));
     expect(ratioAndDifference.length).toBeGreaterThan(0);
 
-    const fractionProblems = problems.filter((p) => !/gånger så många/.test(p.word.question));
-    const fractionCounts = fractionProblems.map(
+    const iceCream = problems.filter((p) => p.word.question.includes('glasstrut'));
+    expect(iceCream.length).toBeGreaterThan(0);
+
+    const fractionBased = problems.filter(
+      (p) => !/gånger så många/.test(p.word.question) && !p.word.question.includes('glasstrut'),
+    );
+    const fractionCounts = fractionBased.map(
       (p) => (p.word.question.match(/\d+\/\d+/g) ?? []).length,
     );
     // fractionPlusFixed nämner bara EN bråkdel (den andra personen får ett
     // fast kronbelopp i stället) — twoFractions/cascadingFractions nämner
     // alltid TVÅ.
-    const fractionPlusFixed = fractionProblems.filter((_p, i) => fractionCounts[i] === 1);
-    const twoFractionMentions = fractionProblems.filter((_p, i) => fractionCounts[i] === 2);
+    const fractionPlusFixed = fractionBased.filter((_p, i) => fractionCounts[i] === 1);
+    const twoFractionMentions = fractionBased.filter((_p, i) => fractionCounts[i] === 2);
     expect(fractionPlusFixed.length).toBeGreaterThan(0);
     expect(twoFractionMentions.length).toBeGreaterThan(0);
 
@@ -452,6 +461,40 @@ describe('textuppgifter: wordDifficulty "hard" (summa delad mellan tre personer)
     );
     expect(cascading.length).toBeGreaterThan(0);
     expect(twoFractionsOnly.length).toBeGreaterThan(0);
+  });
+
+  it('iceCreamScoops: nämner två olika namn, inget bråk, och svaret stämmer med totalsumman', () => {
+    const problems = generateEquationProblems(
+      baseConfig({ wordDifficulty: 'hard', count: 300, avoidDuplicates: false }),
+    ).filter((p) => p.word.question.includes('glasstrut'));
+    expect(problems.length).toBeGreaterThan(0);
+
+    for (const p of problems) {
+      expect(p.word.question).not.toMatch(/\d+\/\d+/);
+
+      const names = p.word.question.match(/(\S+) och (\S+) köper varsin glasstrut/);
+      expect(names).not.toBeNull();
+      const [, nameA, nameB] = names!;
+      expect(nameA).not.toBe(nameB);
+
+      const amounts = p.word.question.match(
+        /strut kostar (\d+) kronor, och varje kula kostar (\d+) kronor extra.*?betalar de (\d+) kronor.*?har (\d+) kul(?:a|or)/s,
+      );
+      expect(amounts).not.toBeNull();
+      const [, basePriceStr, scoopPriceStr, totalStr, knownScoopsStr] = amounts!;
+      const basePrice = Number(basePriceStr);
+      const scoopPrice = Number(scoopPriceStr);
+      const total = Number(totalStr);
+      const knownScoops = Number(knownScoopsStr);
+
+      const answerMatch = p.word.answerLine.match(/Svar: (\d+)/);
+      expect(answerMatch).not.toBeNull();
+      const unknownScoops = Number(answerMatch![1]);
+
+      expect(unknownScoops).not.toBe(knownScoops);
+      expect(2 * basePrice + scoopPrice * (knownScoops + unknownScoops)).toBe(total);
+      expect(p.result).toBe(unknownScoops);
+    }
   });
 
   it('ignorerar räknesätt/talområde/allowNegative — genererar ändå uppgifter', () => {
