@@ -697,8 +697,7 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
     input.problemCount > 0
       ? input.problemCount <= problemsPerPage
         ? 1
-        : 1 +
-          Math.ceil((input.problemCount - problemsPerPage) / problemsPerPageContinuation)
+        : 1 + Math.ceil((input.problemCount - problemsPerPage) / problemsPerPageContinuation)
       : 0;
 
   const positions: CellPosition[] = [];
@@ -718,10 +717,7 @@ export function computeGridLayout(input: GridLayoutInput): GridLayout {
       row,
       column,
       xMm: metrics.marginMm + column * columnWidthMm,
-      yMm:
-        metrics.marginMm +
-        (onFirstPage ? metrics.headerHeightMm : 0) +
-        (row + 1) * rowHeightMm,
+      yMm: metrics.marginMm + (onFirstPage ? metrics.headerHeightMm : 0) + (row + 1) * rowHeightMm,
     });
   }
 

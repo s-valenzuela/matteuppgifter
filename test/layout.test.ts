@@ -25,8 +25,7 @@ describe('computeGridLayout', () => {
           // Rubriken skrivs bara ut på varje sektions första sida (se
           // drawHeader i render.ts) — senare sidor får uppgifter ända upp
           // till marginalen, utan headerHeightMm-reservationen.
-          const minYMm =
-            A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
+          const minYMm = A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
           expect(p.yMm).toBeGreaterThanOrEqual(minYMm);
           expect(p.yMm).toBeLessThanOrEqual(
             A4_METRICS.pageHeightMm - A4_METRICS.marginMm - A4_METRICS.footerHeightMm + 1e-9,
@@ -120,8 +119,7 @@ describe('computeGridLayout', () => {
             expect(p.xMm + layout.columnWidthMm).toBeLessThanOrEqual(
               A4_METRICS.pageWidthMm - A4_METRICS.marginMm + 1e-9,
             );
-            const minYMm =
-              A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
+            const minYMm = A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
             expect(p.yMm).toBeGreaterThanOrEqual(minYMm);
             expect(p.yMm).toBeLessThanOrEqual(
               A4_METRICS.pageHeightMm - A4_METRICS.marginMm - A4_METRICS.footerHeightMm + 1e-9,
@@ -176,8 +174,7 @@ describe('computeGridLayout', () => {
             expect(p.xMm + layout.columnWidthMm).toBeLessThanOrEqual(
               A4_METRICS.pageWidthMm - A4_METRICS.marginMm + 1e-9,
             );
-            const minYMm =
-              A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
+            const minYMm = A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
             expect(p.yMm).toBeGreaterThanOrEqual(minYMm);
             expect(p.yMm).toBeLessThanOrEqual(
               A4_METRICS.pageHeightMm - A4_METRICS.marginMm - A4_METRICS.footerHeightMm + 1e-9,
@@ -268,8 +265,7 @@ describe('computeGridLayout', () => {
             expect(p.xMm + layout.columnWidthMm).toBeLessThanOrEqual(
               A4_METRICS.pageWidthMm - A4_METRICS.marginMm + 1e-9,
             );
-            const minYMm =
-              A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
+            const minYMm = A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
             expect(p.yMm).toBeGreaterThanOrEqual(minYMm);
             expect(p.yMm).toBeLessThanOrEqual(
               A4_METRICS.pageHeightMm - A4_METRICS.marginMm - A4_METRICS.footerHeightMm + 1e-9,
@@ -324,8 +320,7 @@ describe('computeGridLayout', () => {
             expect(p.xMm + layout.columnWidthMm).toBeLessThanOrEqual(
               A4_METRICS.pageWidthMm - A4_METRICS.marginMm + 1e-9,
             );
-            const minYMm =
-              A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
+            const minYMm = A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
             expect(p.yMm).toBeGreaterThanOrEqual(minYMm);
             expect(p.yMm).toBeLessThanOrEqual(
               A4_METRICS.pageHeightMm - A4_METRICS.marginMm - A4_METRICS.footerHeightMm + 1e-9,
@@ -391,8 +386,7 @@ describe('computeGridLayout', () => {
             expect(p.xMm + layout.columnWidthMm).toBeLessThanOrEqual(
               A4_METRICS.pageWidthMm - A4_METRICS.marginMm + 1e-9,
             );
-            const minYMm =
-              A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
+            const minYMm = A4_METRICS.marginMm + (p.page === 0 ? A4_METRICS.headerHeightMm : 0);
             expect(p.yMm).toBeGreaterThanOrEqual(minYMm);
             expect(p.yMm).toBeLessThanOrEqual(
               A4_METRICS.pageHeightMm - A4_METRICS.marginMm - A4_METRICS.footerHeightMm + 1e-9,
