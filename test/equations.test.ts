@@ -205,6 +205,29 @@ describe('textuppgifter (problem.word)', () => {
     }
   });
 
+  it('åldersmallen (pappa/mamma) ger aldrig ett barn som är äldre än, eller inte tydligt yngre än, sin förälder', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        operations: { add: true, sub: false, mul: false, div: false },
+        operandRange: { min: 1, max: 80 },
+        directions: ['word'],
+        count: 500,
+        avoidDuplicates: false,
+      }),
+    );
+    const ageProblems = problems.filter((p) => /pappa är|mamma är/.test(p.word.question));
+    // Med ett brett talområde (1–80) ska åldersmallen faktiskt förekomma —
+    // annars testar vi inget.
+    expect(ageProblems.length).toBeGreaterThan(0);
+    for (const p of ageProblems) {
+      const child = p.a;
+      const parent = p.b;
+      expect(child).toBeGreaterThanOrEqual(1);
+      expect(child).toBeLessThanOrEqual(20);
+      expect(parent - child).toBeGreaterThanOrEqual(20);
+    }
+  });
+
   it('dubblettkontroll bryr sig bara om op/a/b/unknownSlot, inte textformuleringen', () => {
     const problems = generateEquationProblems(
       baseConfig({

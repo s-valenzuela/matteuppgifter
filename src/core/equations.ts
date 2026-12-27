@@ -239,6 +239,27 @@ interface WordTemplate {
   /** Enhetens böjning, för att kunna bygga en korrekt böjd "Svar: ..."-rad
    * till facit utan att behöva gissa vilket ord frågan råkade använda. */
   unit: { singular: string; plural: string };
+  /** Valfri spärr mot orimliga tal (t.ex. ett barn som är äldre än sin
+   * förälder) — får de FAKTISKA a/b/result (inte bara de som visas i
+   * frågan), se withWord. Mallar utan isValid accepterar alla tal, precis
+   * som innan detta fält fanns. */
+  isValid?: (a: number, b: number, result: number) => boolean;
+}
+
+/** Barnets ålder ska ligga inom ett rimligt barn/tonårsspann, och föräldern
+ * ska vara tillräckligt mycket äldre — annars kan generatorn (som bara ser
+ * generiska tal, inte "ålder") råka göra barnet äldre än föräldern. Används
+ * av åldersmallarna i add:a/add:b nedan, där `child` alltid är den av a/b
+ * som mallen kallar barnet (se respektive mall för vilken det är). */
+const CHILD_AGE_RANGE: Range = { min: 1, max: 20 };
+const MIN_PARENT_CHILD_AGE_GAP = 20;
+
+function isPlausibleChildParentAge(child: number, parent: number): boolean {
+  return (
+    child >= CHILD_AGE_RANGE.min &&
+    child <= CHILD_AGE_RANGE.max &&
+    parent - child >= MIN_PARENT_CHILD_AGE_GAP
+  );
 }
 
 /**
@@ -265,8 +286,10 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
       // Åldersvariant inspirerad av Np3 2023 Delprov C, uppgift 3 ("Edit och
       // hennes mamma är sammanlagt 46 år. Edit är 9 år.") — samma add:a-form
       // (summan och en av personerna kända), bara med ålderstema i stället
-      // för föremål.
+      // för föremål. isValid håller barnet (a) i en rimlig barnålder och
+      // föräldern (b) tillräckligt mycket äldre, se AGE_WORD_PROBLEM.
       unit: { singular: 'år', plural: 'år' },
+      isValid: (a, b) => isPlausibleChildParentAge(a, b),
       build: (name, _a, b, result) =>
         `${name}s pappa är ${countNoun(b, 'år', 'år')}. Tillsammans är ${name} och pappan ${countNoun(result, 'år', 'år')}. Hur gammal är ${name}?`,
     },
@@ -286,6 +309,7 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
       // Åldersvariant, se add:a ovan — samma scenario fast med mamman som
       // den obekanta i stället för barnet.
       unit: { singular: 'år', plural: 'år' },
+      isValid: (a, b) => isPlausibleChildParentAge(a, b),
       build: (name, a, _b, result) =>
         `${name} är ${countNoun(a, 'år', 'år')}. Tillsammans med sin mamma är de ${countNoun(result, 'år', 'år')}. Hur gammal är mamman?`,
     },
@@ -373,7 +397,12 @@ const WORD_TEMPLATES: Record<string, readonly WordTemplate[]> = {
 function withWord(base: Omit<BaseProblem, 'word'>, rng: Rng): BaseProblem {
   const templates = WORD_TEMPLATES[`${base.op}:${base.unknownSlot}`];
   const name = pick(rng, WORD_PROBLEM_NAMES);
-  const template = pick(rng, templates);
+  // Mallar med isValid (t.ex. åldersmallarna) ska bara användas när talen
+  // faktiskt är rimliga för dem — annars faller vi tillbaka på mallarna utan
+  // spärr (t.ex. kulor/äpplen), som alltid finns kvar i poolen.
+  const eligible = templates.filter((t) => !t.isValid || t.isValid(base.a, base.b, base.result));
+  const pool = eligible.length > 0 ? eligible : templates.filter((t) => !t.isValid);
+  const template = pick(rng, pool);
   const question = template.build(name, base.a, base.b, base.result);
   const answerValue = base.unknownSlot === 'a' ? base.a : base.b;
   const answerLine = `Svar: ${countNoun(answerValue, template.unit.singular, template.unit.plural)}`;
@@ -464,10 +493,7 @@ function lcm(a: number, b: number): number {
 }
 
 type HardScenarioKind =
-  | 'fractionPlusFixed'
-  | 'twoFractions'
-  | 'cascadingFractions'
-  | 'ratioAndDifference';
+  'fractionPlusFixed' | 'twoFractions' | 'cascadingFractions' | 'ratioAndDifference';
 
 /**
  * De fyra sätt en svår textuppgift kan byggas upp på (väljs slumpmässigt, se
@@ -869,7 +895,8 @@ function buildRatioAndDifferenceHardWord(rng: Rng): BaseProblem {
   const unit = pick(rng, RATIO_DIFFERENCE_UNITS);
 
   const differenceMagnitude = Math.abs(scenario.difference);
-  const differencePhrase = scenario.difference >= 0 ? `${differenceMagnitude} fler` : `${differenceMagnitude} färre`;
+  const differencePhrase =
+    scenario.difference >= 0 ? `${differenceMagnitude} fler` : `${differenceMagnitude} färre`;
 
   const question =
     `${nameBase}, ${nameRatio} och ${nameDifference} har ${countNoun(scenario.total, unit.singular, unit.plural)} tillsammans. ` +
