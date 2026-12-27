@@ -9,15 +9,15 @@ export interface Preset {
   /** Två exempelrader till bladets miniatyr i galleriet. */
   sample: string[];
   /**
-   * Sant om bladet tränar en färdighet som återkommer i nationella provet i
-   * matematik åk 6 (PRIM-gruppens frisläppta delprov, se
-   * national-test-mapping.md i projektminnet för vilka delprov/år som
-   * faktiskt lästs). Medvetet utan årtal — provet ändras år för år och
-   * markeringen ska visa att färdigheten är relevant för NP generellt, inte
-   * peka ut ett enskilt provtillfälle. note beskriver vilken uppgiftstyp
-   * som matchade.
+   * En post per årskurs (3 och/eller 6) vars nationella prov i matematik
+   * (PRIM-gruppens frisläppta delprov, se national-test-mapping.md i
+   * projektminnet för vilka delprov/år som faktiskt lästs) återkommande
+   * tränar en färdighet som bladet övar. Medvetet utan årtal — provet
+   * ändras år för år och markeringen ska visa att färdigheten är relevant
+   * för NP generellt, inte peka ut ett enskilt provtillfälle. note
+   * beskriver vilken uppgiftstyp som matchade.
    */
-  nationalTest?: { note: string };
+  nationalTest?: { grade: '3' | '6'; note: string }[];
   build: () => AppState;
 }
 
@@ -79,6 +79,12 @@ export const PRESETS: Preset[] = [
     description: 'Hela gångertabellen 1–10.',
     sample: ['6 × 7 = ___', '9 × 4 = ___'],
     label: 'Multiplikationstabeller',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Multiplikationstabellerna (särskilt 2, 3 och 6) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.generator.operations = {
@@ -102,9 +108,12 @@ export const PRESETS: Preset[] = [
     description: 'Alla fyra räknesätten blandade.',
     sample: ['64 + 27 = ___', '56 ÷ 8 = ___'],
     label: 'Blandat 0–100',
-    nationalTest: {
-      note: 'Grundläggande huvudräkning och uppställning med de fyra räknesätten förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Grundläggande huvudräkning och uppställning med de fyra räknesätten förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.generator.operations = {
@@ -139,6 +148,12 @@ export const PRESETS: Preset[] = [
     description: 'Läs av klockan med kvart över och kvart i.',
     sample: ['Kvart över fyra', 'Kvart i nio'],
     label: 'Klockan – kvart',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Klockan (bl.a. att räkna med kvart eller halvtimme, eller räkna ut minuter till ett klockslag) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'clock';
@@ -154,7 +169,7 @@ export const PRESETS: Preset[] = [
     description: 'Läs av klockan på fem minuter när.',
     sample: ['Tjugo över två', 'Fem i halv sex'],
     label: 'Klockan – alla minuter',
-    nationalTest: { note: 'Tidsberäkning förekommer i nationella provet.' },
+    nationalTest: [{ grade: '6', note: 'Tidsberäkning förekommer i nationella provet.' }],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'clock';
@@ -170,6 +185,9 @@ export const PRESETS: Preset[] = [
     description: 'Skriv vilket bråk som är färglagt.',
     sample: ['Hur stor del är färglagd?', 'Svar: ___ / ___'],
     label: 'Bråk – läs av',
+    nationalTest: [
+      { grade: '3', note: 'Att läsa av bråk i en bild förekommer i nationella provet.' },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -188,6 +206,9 @@ export const PRESETS: Preset[] = [
     description: 'Färglägg rätt del av figuren.',
     sample: ['Färglägg 2/3', 'Färglägg 3/4'],
     label: 'Bråk – färglägg',
+    nationalTest: [
+      { grade: '3', note: 'Att läsa av bråk i en bild förekommer i nationella provet.' },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -206,9 +227,16 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut bråkdelen av ett tal.',
     sample: ['2/5 av 240 = ___', '3/4 av 128 = ___'],
     label: 'Bråk – bråkdel av tal',
-    nationalTest: {
-      note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer återkommande i nationella provet — exakt form (bråkdel av mängd/tid, likvärdighet) varierar.',
-    },
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Bråkdel av ett antal (t.ex. en fjärdedel av 20) förekommer i nationella provet — delvis matchning, provets tal är ofta mindre.',
+      },
+      {
+        grade: '6',
+        note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer återkommande i nationella provet — exakt form (bråkdel av mängd/tid, likvärdighet) varierar.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -226,9 +254,12 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut procentandelen av ett tal.',
     sample: ['20 % av 150 = ___', '75 % av 80 = ___'],
     label: 'Bråk – procent av tal',
-    nationalTest: {
-      note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer återkommande i nationella provet — exakt form (bråkdel av mängd/tid, likvärdighet) varierar.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Bråkuppgifter utan figur (bråkdel av ett tal, eller bråk till procent) förekommer återkommande i nationella provet — exakt form (bråkdel av mängd/tid, likvärdighet) varierar.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'fraction';
@@ -263,9 +294,12 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut arean av rektanglar.',
     sample: ['6 cm × 4 cm', 'Area = ___ cm²'],
     label: 'Area – rektangel',
-    nationalTest: {
-      note: 'Areauppgifter (bl.a. där arean är given och en sida ska räknas ut, eller area kopplad till ett mönster/en formel) förekommer i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Areauppgifter (bl.a. där arean är given och en sida ska räknas ut, eller area kopplad till ett mönster/en formel) förekommer i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -283,9 +317,12 @@ export const PRESETS: Preset[] = [
     description: 'Omkrets av rektanglar, trianglar och cirklar.',
     sample: ['Omkrets = ___ cm', 'Omkrets = ___ cm'],
     label: 'Omkrets – blandade figurer',
-    nationalTest: {
-      note: 'Omkretsuppgifter (bl.a. omkretsen av en kvadrat, eller omkrets kopplad till ett mönster/en formel) förekommer i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Omkretsuppgifter (bl.a. omkretsen av en kvadrat, eller omkrets kopplad till ett mönster/en formel) förekommer i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -303,9 +340,12 @@ export const PRESETS: Preset[] = [
     description: 'Mät vinklar med gradskiva.',
     sample: ['Vinkeln = ___ °', 'Vinkeln = ___ °'],
     label: 'Mät vinklar',
-    nationalTest: {
-      note: 'Uppgifter om hörn/vinklar (bl.a. vinkelmätning med gradskiva) förekommer i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Uppgifter om hörn/vinklar (bl.a. vinkelmätning med gradskiva) förekommer i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'geometry';
@@ -340,6 +380,9 @@ export const PRESETS: Preset[] = [
     description: 'Fyll i talen som saknas i följden.',
     sample: ['2, 4, 6, ___, 10', '5, 10, ___, 20'],
     label: 'Talföljder uppåt',
+    nationalTest: [
+      { grade: '3', note: 'Talmönster och talföljder förekommer i nationella provet.' },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'pattern';
@@ -356,7 +399,10 @@ export const PRESETS: Preset[] = [
     description: 'Talföljder uppåt och nedåt.',
     sample: ['30, 27, ___, 21', '3, 8, 13, ___'],
     label: 'Talföljder blandat',
-    nationalTest: { note: 'Talmönster/talföljder förekommer i nationella provet.' },
+    nationalTest: [
+      { grade: '3', note: 'Talmönster och talföljder förekommer i nationella provet.' },
+      { grade: '6', note: 'Talmönster/talföljder förekommer i nationella provet.' },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'pattern';
@@ -373,7 +419,13 @@ export const PRESETS: Preset[] = [
     description: 'Hitta x i enkla ekvationer.',
     sample: ['x + 5 = 12', '18 − x = 11'],
     label: 'Ekvationer – plus och minus',
-    nationalTest: { note: 'Ekvationer ("hitta x") förekommer återkommande i nationella provet.' },
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Ekvationer med lucka ("hitta talet") i addition/subtraktion förekommer återkommande i nationella provet, om än med mindre tal.',
+      },
+      { grade: '6', note: 'Ekvationer ("hitta x") förekommer återkommande i nationella provet.' },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -391,7 +443,9 @@ export const PRESETS: Preset[] = [
     description: 'Ekvationer med alla fyra räknesätten.',
     sample: ['4 · x = 28', 'x ÷ 3 = 6'],
     label: 'Ekvationer – alla räknesätt',
-    nationalTest: { note: 'Ekvationer ("hitta x") förekommer återkommande i nationella provet.' },
+    nationalTest: [
+      { grade: '6', note: 'Ekvationer ("hitta x") förekommer återkommande i nationella provet.' },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -409,9 +463,16 @@ export const PRESETS: Preset[] = [
     description: 'Textuppgifter som löses i två steg.',
     sample: ['Alex hade ett antal kronor…', 'Hur många från början?'],
     label: 'Textuppgifter – medel',
-    nationalTest: {
-      note: 'Flerstegs textuppgifter är vanliga i nationella provet, men bladets exakta upplägg (lös för x) är inte identiskt med provens formulering.',
-    },
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Flerstegs textuppgifter (bl.a. med pengar) förekommer i nationella provet — delvis matchning, bladets upplägg (lös för x) skiljer sig från provets fria räknesätt.',
+      },
+      {
+        grade: '6',
+        note: 'Flerstegs textuppgifter är vanliga i nationella provet, men bladets exakta upplägg (lös för x) är inte identiskt med provens formulering.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
@@ -446,9 +507,16 @@ export const PRESETS: Preset[] = [
     description: 'Byt mellan mm, cm, dm, m och km.',
     sample: ['3,5 m = ___ cm', '40 mm = ___ cm'],
     label: 'Enhetsbyten – längd',
-    nationalTest: {
-      note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Mätning och enhetsbyten (bl.a. cm, dl och liter) förekommer i nationella provet — delvis matchning, bladet har fler enheter än provet.',
+      },
+      {
+        grade: '6',
+        note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -465,9 +533,12 @@ export const PRESETS: Preset[] = [
     description: 'Längd, vikt, volym och tid blandat.',
     sample: ['2 kg = ___ hg', '3 dl = ___ cl'],
     label: 'Enhetsbyten – blandat',
-    nationalTest: {
-      note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Enhetsomvandling (längd, vikt, volym eller tid) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'measurement';
@@ -484,6 +555,12 @@ export const PRESETS: Preset[] = [
     description: 'Räkna med tiotalsövergång med hjälp av en tallinje 0–20.',
     sample: ['8 + 5 = ___', '13 − 6 = ___'],
     label: 'Tallinje – tiotalsövergång',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Addition och subtraktion med tiotalsövergång (skriftlig räknemetod) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'numberline';
@@ -501,6 +578,12 @@ export const PRESETS: Preset[] = [
     description: 'Räkna med tiotalsövergång med hjälp av hundrutan.',
     sample: ['36 + 7 = ___', '52 − 8 = ___'],
     label: 'Hundraruta – tiotalsövergång',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Addition och subtraktion med tiotalsövergång (skriftlig räknemetod) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'numberline';
@@ -517,9 +600,12 @@ export const PRESETS: Preset[] = [
     description: 'Läs av och sätt ut punkter i ett rutnät 0–10.',
     sample: ['A(3, 5)', 'Punkt B: (7, 2)'],
     label: 'Koordinatsystem — positiva tal',
-    nationalTest: {
-      note: 'Koordinatuppgifter förekommer i nationella provet, men ofta kombinerat med att tolka en graf/lutning som appen inte stödjer — delvis matchning.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Koordinatuppgifter förekommer i nationella provet, men ofta kombinerat med att tolka en graf/lutning som appen inte stödjer — delvis matchning.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'coordinate';
@@ -537,9 +623,12 @@ export const PRESETS: Preset[] = [
     description: 'Koordinatsystem med alla fyra kvadranterna och negativa tal.',
     sample: ['A(−4, 6)', 'Punkt B: (3, −2)'],
     label: 'Koordinatsystem — fyra kvadranter',
-    nationalTest: {
-      note: 'Koordinatuppgifter förekommer i nationella provet, men ofta kombinerat med att tolka en graf/lutning som appen inte stödjer — delvis matchning.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Koordinatuppgifter förekommer i nationella provet, men ofta kombinerat med att tolka en graf/lutning som appen inte stödjer — delvis matchning.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'coordinate';
@@ -572,6 +661,12 @@ export const PRESETS: Preset[] = [
     description: 'Läs av tabeller och stapeldiagram och svara på frågor om dem.',
     sample: ['Vilken kategori har flest?', 'Hur många är det totalt?'],
     label: 'Statistik — tabell och diagram',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Att läsa av och fylla i tabeller och diagram (stapel- och cirkeldiagram) förekommer i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'statistics';
@@ -587,9 +682,16 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut sannolikheten vid tärningskast och dragning ur en påse.',
     sample: ['Vad är sannolikheten att få en sexa?', 'Dra en röd kula ur påsen?'],
     label: 'Sannolikhet — tärning och påse',
-    nationalTest: {
-      note: 'Sannolikhet (chansen för en viss händelse, uttryckt som bråk) förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Att jämföra chanser utifrån antal föremål förekommer i nationella provet — delvis matchning, provets tal är ofta enklare.',
+      },
+      {
+        grade: '6',
+        note: 'Sannolikhet (chansen för en viss händelse, uttryckt som bråk) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'probability';
@@ -605,9 +707,12 @@ export const PRESETS: Preset[] = [
     description: 'Räkna ut sannolikheten med lyckohjul och hur många kombinationer det finns.',
     sample: ['Hur många kombinationer av tröja och byxor?', 'Var stannar pilen?'],
     label: 'Sannolikhet — lyckohjul och kombinatorik',
-    nationalTest: {
-      note: 'Sannolikhet och enkel kombinatorik (hur många olika kombinationer två oberoende val ger) förekommer i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Sannolikhet och enkel kombinatorik (hur många olika kombinationer två oberoende val ger) förekommer i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'probability';
@@ -623,9 +728,12 @@ export const PRESETS: Preset[] = [
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',
     sample: ['8 × 0,25 = ___', '3 ÷ 0,5 = ___'],
     label: 'Decimaltal gånger och delat',
-    nationalTest: {
-      note: 'Decimaltal (beräkningar och storleksordning) förekommer återkommande i nationella provet.',
-    },
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Decimaltal (beräkningar och storleksordning) förekommer återkommande i nationella provet.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'decimal';

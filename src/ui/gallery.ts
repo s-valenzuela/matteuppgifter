@@ -5,7 +5,7 @@ import { SHEET_TYPE_LABELS } from './state';
 export interface GalleryFilter {
   grade: Grade | 'all';
   sheetType: SheetType | 'all';
-  nationalTestOnly: boolean;
+  nationalTestGrade: 'all' | '3' | '6';
 }
 
 export interface GalleryEntry {
@@ -25,7 +25,8 @@ export function filterEntries(
     (entry) =>
       (filter.grade === 'all' || entry.preset.grades.includes(filter.grade)) &&
       (filter.sheetType === 'all' || entry.sheetType === filter.sheetType) &&
-      (!filter.nationalTestOnly || entry.preset.nationalTest !== undefined),
+      (filter.nationalTestGrade === 'all' ||
+        entry.preset.nationalTest?.some((t) => t.grade === filter.nationalTestGrade)),
   );
 }
 
@@ -41,7 +42,7 @@ export function mountGallery(
   callbacks: GalleryCallbacks,
 ): void {
   const entries = toGalleryEntries(presets);
-  const filter: GalleryFilter = { grade: 'all', sheetType: 'all', nationalTestOnly: false };
+  const filter: GalleryFilter = { grade: 'all', sheetType: 'all', nationalTestGrade: 'all' };
   const sheetTypesInUse = (Object.keys(SHEET_TYPE_LABELS) as SheetType[]).filter((type) =>
     entries.some((entry) => entry.sheetType === type),
   );
@@ -81,9 +82,10 @@ export function mountGallery(
     ['all', 'Alla'],
     ...sheetTypesInUse.map((type): [SheetType, string] => [type, shortLabel(type)]),
   ];
-  const npOptions: ['all' | 'np', string][] = [
+  const npOptions: ['all' | '3' | '6', string][] = [
     ['all', 'Alla'],
-    ['np', 'Tränar NP åk 6'],
+    ['3', 'Tränar NP åk 3'],
+    ['6', 'Tränar NP åk 6'],
   ];
 
   function renderChips<T extends string>(
@@ -124,8 +126,8 @@ export function mountGallery(
     renderChips(
       npRow,
       npOptions,
-      () => (filter.nationalTestOnly ? 'np' : 'all'),
-      (value) => (filter.nationalTestOnly = value === 'np'),
+      () => filter.nationalTestGrade,
+      (value) => (filter.nationalTestGrade = value),
     );
 
     const customItem = document.createElement('li');
@@ -146,12 +148,17 @@ export function mountGallery(
       button.type = 'button';
       button.className = 'gallery-card';
 
-      if (preset.nationalTest) {
-        const badge = document.createElement('span');
-        badge.className = 'gallery-card-badge';
-        badge.textContent = 'NP åk 6';
-        badge.title = preset.nationalTest.note;
-        button.append(badge);
+      if (preset.nationalTest?.length) {
+        const badges = document.createElement('span');
+        badges.className = 'gallery-card-badges';
+        for (const tag of preset.nationalTest) {
+          const badge = document.createElement('span');
+          badge.className = 'gallery-card-badge';
+          badge.textContent = `NP åk ${tag.grade}`;
+          badge.title = tag.note;
+          badges.append(badge);
+        }
+        button.append(badges);
       }
 
       const thumb = document.createElement('span');
