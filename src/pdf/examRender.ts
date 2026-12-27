@@ -176,7 +176,16 @@ function findPreset(presetId: string): Preset {
  * endasidiga jsPDF-dokument, helt utan att återanvända render.ts:s interna
  * sidhuvud/sidfot (de hör till de vanliga uppgiftsbladen, inte provets
  * ramtext). */
-function buildCoverPage(grade: ExamGrade, sectionTitles: string[], notCovered: string[]): jsPDF {
+interface CoverSectionInfo {
+  shortTitle: string;
+  recommendedMinutes: number;
+}
+
+function buildCoverPage(
+  grade: ExamGrade,
+  sections: CoverSectionInfo[],
+  notCovered: string[],
+): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const marginMm = 20;
   let y = marginMm;
@@ -204,14 +213,16 @@ function buildCoverPage(grade: ExamGrade, sectionTitles: string[], notCovered: s
   doc.text('Datum: ______________________', marginMm, y);
   y += 14;
 
+  const totalMinutes = sections.reduce((sum, s) => sum + s.recommendedMinutes, 0);
+
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.text('Provet omfattar:', marginMm, y);
+  doc.text(`Provet omfattar (rekommenderad tid totalt: ca ${totalMinutes} minuter):`, marginMm, y);
   y += 7;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
-  for (const title of sectionTitles) {
-    doc.text(`•  ${title}`, marginMm + 2, y);
+  for (const section of sections) {
+    doc.text(`•  ${section.shortTitle} (ca ${section.recommendedMinutes} min)`, marginMm + 2, y);
     y += 6;
   }
 
@@ -265,6 +276,10 @@ export async function buildExamPdf(grade: ExamGrade): Promise<Uint8Array> {
     baseState.document.header.title = `${examConfig.title} — ${shortTitle}`;
     baseState.document.header.showName = false;
     baseState.document.header.showDate = false;
+    const timeNote = `Rekommenderad tid: ${section.recommendedMinutes} minuter.`;
+    baseState.document.header.instructions = baseState.document.header.instructions.trim()
+      ? `${baseState.document.header.instructions.trim()} ${timeNote}`
+      : timeNote;
 
     const taskConfig: DocumentConfig = {
       ...toDocumentConfig(baseState),
@@ -277,12 +292,22 @@ export async function buildExamPdf(grade: ExamGrade): Promise<Uint8Array> {
     const fullDoc = renderSectionToPdf(baseState, fullConfig);
     const fullPageCount = pageCount(fullDoc);
 
-    return { shortTitle, taskDoc, taskPageCount, fullDoc, fullPageCount };
+    return {
+      shortTitle,
+      recommendedMinutes: section.recommendedMinutes,
+      taskDoc,
+      taskPageCount,
+      fullDoc,
+      fullPageCount,
+    };
   });
 
   const coverDoc = buildCoverPage(
     grade,
-    sectionDocs.map((s) => s.shortTitle),
+    sectionDocs.map((s) => ({
+      shortTitle: s.shortTitle,
+      recommendedMinutes: s.recommendedMinutes,
+    })),
     examConfig.notCovered,
   );
   const dividerDoc = buildAnswerKeyDivider();
