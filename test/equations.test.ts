@@ -7,6 +7,7 @@ function baseConfig(overrides: Partial<EquationGeneratorConfig> = {}): EquationG
     operations: { add: true, sub: true, mul: true, div: true },
     operandRange: { min: 1, max: 20 },
     allowNegative: false,
+    divisionRemainder: false,
     directions: ['symbolic'],
     wordDifficulty: 'easy',
     count: 12,
@@ -238,6 +239,68 @@ describe('textuppgifter (problem.word)', () => {
     );
     const keys = problems.map((p) => `${p.op}:${p.a}:${p.b}:${p.unknownSlot}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('division med rest (divisionRemainder)', () => {
+  it('a = b * resultat + rest för varje division, och rest < divisor', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        operations: { add: false, sub: false, mul: false, div: true },
+        operandRange: { min: 2, max: 10 },
+        divisionRemainder: true,
+        directions: ['word'],
+        count: 100,
+        avoidDuplicates: false,
+      }),
+    );
+    for (const p of problems) {
+      expect(p.a).toBe(p.b * p.result + (p.remainder ?? 0));
+      if (p.remainder !== undefined) {
+        expect(p.remainder).toBeGreaterThanOrEqual(0);
+        expect(p.remainder).toBeLessThan(p.b);
+      }
+    }
+    // Med ett brett talområde ska både rest > 0 och jämn division (rest 0
+    // eller inget remainder-fält) faktiskt förekomma.
+    expect(problems.some((p) => (p.remainder ?? 0) > 0)).toBe(true);
+    expect(problems.some((p) => (p.remainder ?? 0) === 0)).toBe(true);
+  });
+
+  it('tvingar fram textuppgift när divisionen får en rest, oavsett valda directions', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        operations: { add: false, sub: false, mul: false, div: true },
+        operandRange: { min: 2, max: 10 },
+        divisionRemainder: true,
+        directions: ['symbolic'],
+        count: 100,
+        avoidDuplicates: false,
+      }),
+    );
+    const withRemainder = problems.filter((p) => (p.remainder ?? 0) > 0);
+    expect(withRemainder.length).toBeGreaterThan(0);
+    for (const p of withRemainder) {
+      expect(p.direction).toBe('word');
+      expect(p.word.answerLine).toContain(String(p.result));
+      expect(p.word.answerLine).toContain(String(p.remainder));
+    }
+  });
+
+  it('utan divisionRemainder förekommer aldrig en rest', () => {
+    const problems = generateEquationProblems(
+      baseConfig({
+        operations: { add: false, sub: false, mul: false, div: true },
+        operandRange: { min: 2, max: 10 },
+        divisionRemainder: false,
+        count: 100,
+        avoidDuplicates: false,
+      }),
+    );
+    for (const p of problems) {
+      expect(p.remainder).toBeUndefined();
+      expect(p.a).toBe(p.b * p.result);
+    }
   });
 });
 

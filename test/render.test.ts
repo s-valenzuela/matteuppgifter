@@ -1304,6 +1304,7 @@ describe('renderEquationSheetToPdf', () => {
       operations: { add: true, sub: true, mul: true, div: true },
       operandRange: { min: 1, max: 20 },
       allowNegative: false,
+      divisionRemainder: false,
       directions: ['symbolic'],
       wordDifficulty: 'easy',
       count: 9,

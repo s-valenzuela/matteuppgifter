@@ -350,6 +350,11 @@ export interface EquationProblem {
    * core/equations.ts.
    */
   word: { question: string; answerLine: string };
+  /** Endast satt för division när resultatet inte går jämnt upp, se
+   * EquationGeneratorConfig.divisionRemainder — tvingar fram direction
+   * 'word' för just den uppgiften (se generateEquationProblems), eftersom
+   * en rest inte går att skriva som en entydig "x ÷ b = resultat". */
+  remainder?: number;
 }
 
 /**
@@ -385,6 +390,16 @@ export interface EquationGeneratorConfig {
    * se validateEquationConfig) i 'word'-läge — en textuppgift om ett
    * negativt antal kulor blir obegriplig. */
   allowNegative: boolean;
+  /**
+   * Division: lägg till uppgifter där divisionen inte går jämnt upp (en
+   * rest 0 <= r < divisor, samma idé som OperationConfig.allowRemainder),
+   * formulerade som en textuppgift ("dela X jämnt i påsar med Y i varje,
+   * hur många blir över?") eftersom en rest inte går att visa symboliskt
+   * som "x ÷ b = resultat". Påverkar bara de uppgifter där divisionen
+   * råkar få en rest > 0 — går den jämnt upp blir det en vanlig div:a-
+   * uppgift som innan. Se createProblem i core/equations.ts.
+   */
+  divisionRemainder: boolean;
   /** Symboler och/eller textuppgift, se EquationDirection. */
   directions: EquationDirection[];
   /** Textuppgifternas svårighetsgrad, se EquationWordDifficulty. */

@@ -76,11 +76,11 @@ export const EXAM_CONFIGS: Record<ExamGrade, ExamConfig> = {
       { presetId: 'numberline-ten-crossing', count: 4, recommendedMinutes: 8 },
       { presetId: 'statistics-table-diagram', count: 3, recommendedMinutes: 8 },
       { presetId: 'probability-dice-bag', count: 3, recommendedMinutes: 6 },
+      { presetId: 'equation-division-remainder', count: 3, recommendedMinutes: 8 },
     ],
     notCovered: [
       'Platsvärde — att bygga, tolka och storleksordna tal utifrån dess siffror',
       'Namnge och känna igen 3D-kroppar (t.ex. klot, kon, cylinder, prisma)',
-      'Division med rest i en textuppgift',
       'Läsa av en linjal eller skatta en längd',
     ],
   },

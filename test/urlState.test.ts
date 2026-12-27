@@ -409,6 +409,7 @@ describe('encodeState / decodeState', () => {
         operations: { add: false, sub: true, mul: true, div: false },
         operandRange: { min: 3, max: 15 },
         allowNegative: true,
+        divisionRemainder: true,
         directions: ['word'],
         wordDifficulty: 'hard',
         count: 24,

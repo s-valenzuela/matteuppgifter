@@ -308,6 +308,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const equationMaxEl = q<HTMLInputElement>(container, '#equation-max');
   const equationAllowNegativeField = q<HTMLElement>(container, '#equation-allowNegative-field');
   const equationAllowNegativeEl = q<HTMLInputElement>(container, '#equation-allowNegative');
+  const equationDivisionRemainderEl = q<HTMLInputElement>(container, '#equation-divisionRemainder');
   const equationDirectionField = q<HTMLElement>(container, '#equation-direction-field');
 
   const measurementMinEl = q<HTMLInputElement>(container, '#measurement-min');
@@ -573,6 +574,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     equationMinEl.value = String(state.equation.operandRange.min);
     equationMaxEl.value = String(state.equation.operandRange.max);
     equationAllowNegativeEl.checked = state.equation.allowNegative;
+    equationDivisionRemainderEl.checked = state.equation.divisionRemainder;
     // "Tillåt negativa tal" är meningslöst i textuppgiftsläget (se
     // validateEquationConfig, som ändå stänger av det med en varning) —
     // samma "göm det som ändå ignoreras"-princip som
@@ -1012,6 +1014,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   });
   equationAllowNegativeEl.addEventListener('change', () => {
     state.equation.allowNegative = equationAllowNegativeEl.checked;
+    emitChange();
+  });
+  equationDivisionRemainderEl.addEventListener('change', () => {
+    state.equation.divisionRemainder = equationDivisionRemainderEl.checked;
     emitChange();
   });
   measurementMinEl.addEventListener('input', () => {
@@ -1589,6 +1595,9 @@ function renderTemplate(): string {
             </div>
             <label id="equation-allowNegative-field">
               <input type="checkbox" id="equation-allowNegative" /> Tillåt negativa tal
+            </label>
+            <label>
+              <input type="checkbox" id="equation-divisionRemainder" /> Tillåt rest vid division (visas som textuppgift)
             </label>
           </section>
 

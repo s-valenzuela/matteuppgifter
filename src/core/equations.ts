@@ -46,6 +46,7 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
       range,
       config.allowNegative,
       config.wordDifficulty,
+      config.divisionRemainder,
       rng,
     );
 
@@ -59,6 +60,7 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
           range,
           config.allowNegative,
           config.wordDifficulty,
+          config.divisionRemainder,
           rng,
         );
         attempt++;
@@ -66,7 +68,14 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
       seen.add(equationKey(problem));
     }
 
-    problems.push({ ...problem, direction: pickChoice(rng, directions) });
+    // En rest går inte att skriva som "x ÷ b = resultat" — tvinga fram
+    // textuppgift för just den uppgiften oavsett valda directions, se
+    // EquationGeneratorConfig.divisionRemainder.
+    const direction =
+      problem.remainder !== undefined && problem.remainder > 0
+        ? 'word'
+        : pickChoice(rng, directions);
+    problems.push({ ...problem, direction });
   }
 
   return problems;
@@ -88,6 +97,7 @@ function createProblem(
   range: Range,
   allowNegative: boolean,
   wordDifficulty: EquationWordDifficulty,
+  divisionRemainder: boolean,
   rng: Rng,
 ): BaseProblem {
   if (wordDifficulty === 'medium') {
@@ -107,6 +117,21 @@ function createProblem(
     // core/generate.ts.
     const divisor = randomInt(rng, Math.max(1, range.min), Math.max(1, range.max));
     const quotient = randomInt(rng, range.min, range.max);
+    if (divisionRemainder) {
+      // Samma idé som generateDivision i core/generate.ts: en rest 0 <= r <
+      // divisor, som alltså ibland blir 0 (vanlig jämn division). Bara r > 0
+      // byggs som en textuppgift med rest, se withRemainderWord.
+      const remainder = randomInt(rng, 0, divisor - 1);
+      const dividend = divisor * quotient + remainder;
+      if (remainder > 0) {
+        return withRemainderWord(
+          { op, a: dividend, b: divisor, result: quotient, unknownSlot: 'a' },
+          remainder,
+          rng,
+        );
+      }
+      return withWord({ op, a: dividend, b: divisor, result: quotient, unknownSlot: 'a' }, rng);
+    }
     const a = divisor * quotient;
     return withWord({ op, a, b: divisor, result: quotient, unknownSlot: 'a' }, rng);
   }
@@ -407,6 +432,57 @@ function withWord(base: Omit<BaseProblem, 'word'>, rng: Rng): BaseProblem {
   const answerValue = base.unknownSlot === 'a' ? base.a : base.b;
   const answerLine = `Svar: ${countNoun(answerValue, template.unit.singular, template.unit.plural)}`;
   return { ...base, word: { question, answerLine } };
+}
+
+/** En textuppgiftsmall för division med rest — till skillnad från
+ * WordTemplate ovan visas här BÅDA kända tal (dividend och divisor) i
+ * frågan, och svaret är själva divisionsresultatet (kvot OCH rest) i
+ * stället för en gömd operand, se withRemainderWord. */
+interface RemainderWordTemplate {
+  build: (name: string, dividend: number, divisor: number) => string;
+  answerLine: (quotient: number, remainder: number) => string;
+}
+
+/** Konkreta scenarier för "dela jämnt, vad blir över?" — motsvarar NP åk
+ * 3:s "division med rest i en textuppgift" (se national-test-mapping-3.md
+ * i projektminnet). Ett litet urval räcker för variation, samma princip
+ * som MEDIUM_UNITS. */
+const DIVISION_REMAINDER_TEMPLATES: readonly RemainderWordTemplate[] = [
+  {
+    build: (name, dividend, divisor) =>
+      `${name} har ${countNoun(dividend, 'godis', 'godisar')} och delar dem jämnt i påsar med ${countNoun(divisor, 'godis', 'godisar')} i varje. Hur många hela påsar blir det, och hur många godisar blir över?`,
+    answerLine: (quotient, remainder) =>
+      `Svar: ${countNoun(quotient, 'påse', 'påsar')}, ${countNoun(remainder, 'godis', 'godisar')} blir över`,
+  },
+  {
+    build: (name, dividend, divisor) =>
+      `${name} ska dela in ${countNoun(dividend, 'elev', 'elever')} i lag med ${countNoun(divisor, 'elev', 'elever')} i varje lag. Hur många hela lag blir det, och hur många elever blir över?`,
+    answerLine: (quotient, remainder) =>
+      `Svar: ${countNoun(quotient, 'lag', 'lag')}, ${countNoun(remainder, 'elev', 'elever')} blir över`,
+  },
+  {
+    build: (_name, dividend, divisor) =>
+      `Det finns ${countNoun(dividend, 'bulle', 'bullar')} som ska läggas i påsar med ${countNoun(divisor, 'bulle', 'bullar')} i varje påse. Hur många hela påsar blir det, och hur många bullar blir över?`,
+    answerLine: (quotient, remainder) =>
+      `Svar: ${countNoun(quotient, 'påse', 'påsar')}, ${countNoun(remainder, 'bulle', 'bullar')} blir över`,
+  },
+];
+
+/** Motsvarigheten till withWord, men för division som inte går jämnt upp —
+ * se EquationGeneratorConfig.divisionRemainder. Dividend (a) och divisor
+ * (b) är BÅDA kända och nämns i frågan; svaret är kvoten OCH resten, inte
+ * en gömd operand (unknownSlot/result används bara för dubblettkontrollen,
+ * se equationKey). */
+function withRemainderWord(
+  base: Omit<BaseProblem, 'word' | 'remainder'>,
+  remainder: number,
+  rng: Rng,
+): BaseProblem {
+  const name = pick(rng, WORD_PROBLEM_NAMES);
+  const template = pick(rng, DIVISION_REMAINDER_TEMPLATES);
+  const question = template.build(name, base.a, base.b);
+  const answerLine = template.answerLine(base.result, remainder);
+  return { ...base, remainder, word: { question, answerLine } };
 }
 
 /**

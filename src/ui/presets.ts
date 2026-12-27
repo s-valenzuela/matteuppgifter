@@ -462,6 +462,34 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'equation-division-remainder',
+    grades: ['2-3', '4-6'],
+    description: 'Textuppgifter om division som inte går jämnt upp.',
+    sample: [
+      '17 godisar i påsar med 5 i varje...',
+      'Hur många hela påsar, och hur många blir över?',
+    ],
+    label: 'Division med rest',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Division med rest i en textuppgift förekommer i nationella provet, men saknade tidigare ett eget blad i appen.',
+      },
+    ],
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'equation';
+      state.equation.operations = { add: false, sub: false, mul: false, div: true };
+      state.equation.operandRange = { min: 2, max: 10 };
+      state.equation.divisionRemainder = true;
+      state.equation.directions = ['word'];
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Division med rest';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'equation-all-operations',
     grades: ['4-6'],
     description: 'Ekvationer med alla fyra räknesätten.',
