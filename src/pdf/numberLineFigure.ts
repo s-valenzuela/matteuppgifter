@@ -61,19 +61,22 @@ function drawNumberLine(
   showAnswer: boolean,
 ): void {
   const lineMax = problem.lineMax ?? 20;
+  const lineMin = problem.lineMin ?? 0;
+  const span = lineMax - lineMin;
   const labelFontPt = Math.max(fontSizePt * LINE_LABEL_FONT_FACTOR, MIN_LABEL_FONT_PT);
   const lineY = topY + size * 0.45;
   const left = centerX - size / 2;
   const right = centerX + size / 2;
-  const unitMm = size / lineMax;
+  const unitMm = size / span;
+  const toX = (n: number): number => left + (n - lineMin) * unitMm;
 
   doc.setLineWidth(OUTLINE_LINE_WIDTH_MM);
   doc.line(left, lineY, right, lineY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(labelFontPt);
-  for (let n = 0; n <= lineMax; n++) {
-    const x = left + n * unitMm;
+  for (let n = lineMin; n <= lineMax; n++) {
+    const x = toX(n);
     const isMajor = n % 5 === 0;
     const tickHeight = isMajor ? TICK_MAJOR_HEIGHT_MM : TICK_MINOR_HEIGHT_MM;
     doc.line(x, lineY - tickHeight / 2, x, lineY + tickHeight / 2);
@@ -82,11 +85,11 @@ function drawNumberLine(
     }
   }
 
-  const startX = left + problem.a * unitMm;
+  const startX = toX(problem.a);
   drawDisc(doc, startX, lineY, START_MARK_RADIUS_MM, true);
 
   if (showAnswer) {
-    const answerX = left + problem.answer * unitMm;
+    const answerX = toX(problem.answer);
     drawJumpArc(doc, startX, answerX, lineY, unitMm);
     drawDisc(doc, answerX, lineY, ANSWER_MARK_RADIUS_MM, false);
   }

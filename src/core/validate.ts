@@ -302,9 +302,18 @@ export function validateNumberLineConfig(
     warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
   }
 
-  const figures = input.figures.length > 0 ? input.figures : ['line' as const];
+  let figures = input.figures.length > 0 ? input.figures : ['line' as const];
   if (figures !== input.figures) {
     warnings.push('Minst en figur måste vara ikryssad — tallinje valdes automatiskt.');
+  }
+
+  const allowNegative = input.allowNegative ?? false;
+  if (allowNegative && figures.includes('chart')) {
+    const withoutChart = figures.filter((figure) => figure !== 'chart');
+    figures = withoutChart.length > 0 ? withoutChart : ['line'];
+    warnings.push(
+      'Hundrutan kan inte visa negativa tal — bara tallinjen används när negativa tal är tillåtna.',
+    );
   }
 
   const operations =

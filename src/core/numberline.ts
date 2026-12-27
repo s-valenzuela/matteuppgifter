@@ -27,19 +27,20 @@ export function generateNumberLineProblems(config: NumberLineGeneratorConfig): N
 
   const lineMax = normalizeLineMax(config.lineMax);
   const operandRange = normalizeRange(config.operandRange);
+  const allowNegative = config.allowNegative ?? false;
   const rng = mulberry32(config.seed);
   const seen = config.avoidDuplicates ? new Set<string>() : undefined;
 
   const problems: NumberLineProblem[] = [];
   for (let i = 0; i < config.count; i++) {
-    let problem = createProblem(figures, ops, operandRange, lineMax, rng);
+    let problem = createProblem(figures, ops, operandRange, lineMax, allowNegative, rng);
 
     if (seen) {
       let attempt = 0;
       // Samma "fyll på med upprepningar i stället för att hänga"-princip som
       // core/patterns.ts och core/geometry.ts.
       while (seen.has(problemKey(problem)) && attempt < MAX_ATTEMPTS) {
-        problem = createProblem(figures, ops, operandRange, lineMax, rng);
+        problem = createProblem(figures, ops, operandRange, lineMax, allowNegative, rng);
         attempt++;
       }
       seen.add(problemKey(problem));
@@ -71,15 +72,16 @@ function createProblem(
   ops: Array<'add' | 'sub'>,
   operandRange: Range,
   lineMax: number,
+  allowNegative: boolean,
   rng: Rng,
 ): NumberLineProblem {
-  let candidate = createCandidate(figures, ops, operandRange, lineMax, rng);
+  let candidate = createCandidate(figures, ops, operandRange, lineMax, allowNegative, rng);
   for (
     let attempt = 0;
     attempt < MAX_ATTEMPTS && !crossesTen(candidate.op, candidate.a, candidate.b);
     attempt++
   ) {
-    candidate = createCandidate(figures, ops, operandRange, lineMax, rng);
+    candidate = createCandidate(figures, ops, operandRange, lineMax, allowNegative, rng);
   }
   return candidate;
 }
@@ -89,11 +91,16 @@ function createCandidate(
   ops: Array<'add' | 'sub'>,
   operandRange: Range,
   lineMax: number,
+  allowNegative: boolean,
   rng: Rng,
 ): NumberLineProblem {
   const figure = pick(rng, figures);
   const op = pick(rng, ops);
   const maxValue = figure === 'chart' ? CHART_MAX : lineMax;
+  // Negativa tal är bara meningsfulla på en tallinje som faktiskt ritas
+  // under noll — hundrutan (1–100) kan aldrig visa dem.
+  const useNegative = allowNegative && figure === 'line';
+  const lineMin = useNegative ? -lineMax : 0;
 
   const min = Math.max(1, operandRange.min);
   const max = Math.max(min, Math.min(operandRange.max, maxValue - 1));
@@ -101,7 +108,15 @@ function createCandidate(
   if (op === 'add') {
     const a = randomInt(rng, min, max);
     const b = randomInt(rng, 1, Math.max(1, maxValue - a));
-    return { figure, op, a, b, answer: a + b, lineMax: figure === 'line' ? maxValue : undefined };
+    return {
+      figure,
+      op,
+      a,
+      b,
+      answer: a + b,
+      lineMax: figure === 'line' ? maxValue : undefined,
+      lineMin: figure === 'line' ? lineMin : undefined,
+    };
   }
 
   // Subtraktion med tiotalsövergång kräver en tvåsiffrig minuend (minst en
@@ -113,8 +128,20 @@ function createCandidate(
   const subMax = Math.max(max, maxValue - 1);
   const subMin = Math.min(Math.max(min, 10), subMax);
   const a = randomInt(rng, subMin, subMax);
-  const b = randomInt(rng, 1, Math.max(1, a));
-  return { figure, op, a, b, answer: a - b, lineMax: figure === 'line' ? maxValue : undefined };
+  // Normalt får b aldrig bli större än a (svaret ska stanna på/över noll).
+  // Med allowNegative får b sträcka sig hela vägen till linjens bortre ände
+  // — svaret kan då landa under noll, så länge det ryms inom -lineMax.
+  const bUpper = useNegative ? Math.min(maxValue - 1, a - lineMin) : Math.max(1, a);
+  const b = randomInt(rng, 1, Math.max(1, bUpper));
+  return {
+    figure,
+    op,
+    a,
+    b,
+    answer: a - b,
+    lineMax: figure === 'line' ? maxValue : undefined,
+    lineMin: figure === 'line' ? lineMin : undefined,
+  };
 }
 
 /**

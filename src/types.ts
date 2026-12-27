@@ -533,9 +533,13 @@ export interface NumberLineProblem {
   a: number;
   b: number;
   answer: number;
-  /** Bara satt för figure 'line' — tallinjens längd (0 till lineMax); figure
-   * 'chart' täcker alltid talen 1–100, se CHART_MAX i core/numberline.ts. */
+  /** Bara satt för figure 'line' — tallinjens längd (0 till lineMax, eller
+   * -lineMax till lineMax när allowNegative är satt); figure 'chart' täcker
+   * alltid talen 1–100, se CHART_MAX i core/numberline.ts. */
   lineMax?: number;
+  /** Bara satt för figure 'line'. 0 som vanligt, eller -lineMax när
+   * allowNegative är satt — se NumberLineGeneratorConfig.allowNegative. */
+  lineMin?: number;
 }
 
 export interface NumberLineGeneratorConfig {
@@ -548,6 +552,12 @@ export interface NumberLineGeneratorConfig {
   /** Tallinjens längd (bara figure 'line') — 20 eller 30, se
    * LINE_MAX_OPTIONS i core/numberline.ts. */
   lineMax: number;
+  /** Låt subtraktionen gå under noll (tallinjen sträcker sig då -lineMax
+   * till lineMax i stället för 0 till lineMax) — för äldre elever som övat
+   * på negativa tal. Gäller bara figure 'line'; hundrutan kan inte visa
+   * negativa tal och filtreras bort av validateNumberLineConfig om den är
+   * ikryssad samtidigt, se core/validate.ts. */
+  allowNegative?: boolean;
   /** Talområde för starttalet (operand a). Klampas vid generering så att det
    * alltid finns plats kvar till b inom figurens längd, se core/numberline.ts. */
   operandRange: Range;
