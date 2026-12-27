@@ -220,6 +220,45 @@ describe('renderProblemsToPdf', () => {
     }
   });
 
+  it('skriver bara ut rubrik, namn och datum på sektionens första sida', () => {
+    const problems = generateProblems(
+      baseConfig({
+        operations: {
+          add: opConfig({ enabled: true, operandRange: { min: 0, max: 100 } }),
+          sub: opConfig(),
+          mul: opConfig(),
+          div: opConfig(),
+        },
+        count: 250,
+      }),
+    );
+    const config = baseDocumentConfig({ columns: 3, fontSizePt: 14, includeAnswerKey: true });
+    const layout = computeGridLayout({
+      problemCount: problems.length,
+      fontSizePt: config.fontSizePt,
+      columns: config.columns,
+    });
+
+    const doc = renderProblemsToPdf(problems, config);
+    // Minst 2 uppgiftssidor och minst 2 facitsidor, annars testar vi inte
+    // att rubriken/namnet/datumet faktiskt UTEBLIR på en senare sida.
+    expect(layout.pageCount).toBeGreaterThanOrEqual(2);
+    expect(doc.getNumberOfPages()).toBe(layout.pageCount * 2);
+
+    const dataUri = doc.output('datauristring');
+    const raw = atob(dataUri.split(',')[1]);
+    const countOccurrences = (needle: string) => raw.split(needle).length - 1;
+    // "Namn:"/"Datum:" skrivs ut en gång per sektion (uppgifter + facit),
+    // inte en gång per sida — se drawHeader i render.ts.
+    expect(countOccurrences('Namn: ')).toBe(1);
+    expect(countOccurrences('Datum: ')).toBe(1);
+    // Rubriken skrivs ut en gång för uppgiftssidorna och en gång för
+    // facit (med " — Facit" tillagt), aldrig en gång per sida.
+    expect(countOccurrences(config.header.title)).toBe(2);
+    // jsPDF skriver ut em-dash som WinAnsi-tecken 151, inte UTF-8.
+    expect(countOccurrences(`${config.header.title} \u0097 Facit`)).toBe(1);
+  });
+
   it('matchar sidantalet från layout-beräkningen i uppställningsläge', () => {
     const problems = generateProblems(
       baseConfig({
