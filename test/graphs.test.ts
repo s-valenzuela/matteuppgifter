@@ -142,7 +142,12 @@ describe('generateGraphsProblems', () => {
   describe('bara valda avläsningsriktningar förekommer för kind "single"', () => {
     it('forward', () => {
       const problems = generateGraphsProblems(
-        baseConfig({ kinds: ['single'], directions: ['forward'], count: 30, avoidDuplicates: false }),
+        baseConfig({
+          kinds: ['single'],
+          directions: ['forward'],
+          count: 30,
+          avoidDuplicates: false,
+        }),
       );
       expect(problems).toHaveLength(30);
       // En forward-fråga har exakt en avläst punkt.
@@ -151,7 +156,12 @@ describe('generateGraphsProblems', () => {
 
     it('inverse', () => {
       const problems = generateGraphsProblems(
-        baseConfig({ kinds: ['single'], directions: ['inverse'], count: 30, avoidDuplicates: false }),
+        baseConfig({
+          kinds: ['single'],
+          directions: ['inverse'],
+          count: 30,
+          avoidDuplicates: false,
+        }),
       );
       expect(problems.every((p) => p.highlightPoints.length === 1)).toBe(true);
     });

@@ -208,7 +208,8 @@ const COMPARE_SCENARIOS: readonly CompareScenario[] = [
 
 export function generateGraphsProblems(config: GraphsGeneratorConfig): GraphsProblem[] {
   const kinds: GraphsKind[] = config.kinds.length > 0 ? config.kinds : ['single'];
-  const directions: GraphsDirection[] = config.directions.length > 0 ? config.directions : ['forward'];
+  const directions: GraphsDirection[] =
+    config.directions.length > 0 ? config.directions : ['forward'];
   if (config.count <= 0) {
     return [];
   }
@@ -424,8 +425,20 @@ function buildCompareProblem(rng: Rng): GraphsProblem {
     yMax,
     yStep: scenario.yStep,
     lines: [
-      { label: subjects[0], points: [{ x: 0, y: lineA.startY }, { x: xMax, y: yAtA(xMax) }] },
-      { label: subjects[1], points: [{ x: 0, y: lineB.startY }, { x: xMax, y: yAtB(xMax) }] },
+      {
+        label: subjects[0],
+        points: [
+          { x: 0, y: lineA.startY },
+          { x: xMax, y: yAtA(xMax) },
+        ],
+      },
+      {
+        label: subjects[1],
+        points: [
+          { x: 0, y: lineB.startY },
+          { x: xMax, y: yAtB(xMax) },
+        ],
+      },
     ],
     questionText: scenario.question(x),
     answer: winnerIsA ? subjects[0] : subjects[1],
