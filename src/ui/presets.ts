@@ -438,6 +438,30 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'equation-word-easy',
+    grades: ['4-6'],
+    description: 'Enkla textuppgifter med en obekant, utan "x".',
+    sample: ['Edit och hennes pappa är 46 år...', 'Det finns 13 vita och 29 röda bollar...'],
+    label: 'Textuppgifter – lätt',
+    nationalTest: [
+      {
+        grade: '3',
+        note: 'Enstegs textuppgifter med en obekant summa/del (t.ex. två personers sammanlagda ålder, eller hur mycket fler/färre en grupp är) förekommer i nationella provet.',
+      },
+    ],
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'equation';
+      state.equation.operations = { add: true, sub: true, mul: false, div: false };
+      state.equation.operandRange = { min: 5, max: 50 };
+      state.equation.directions = ['word'];
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Ekvationer — textuppgifter, lätt';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'equation-all-operations',
     grades: ['4-6'],
     description: 'Ekvationer med alla fyra räknesätten.',
@@ -490,6 +514,12 @@ export const PRESETS: Preset[] = [
     description: 'Textuppgifter där en summa delas med bråk.',
     sample: ['Mira, Leo och Sara delar…', 'Hur mycket får Sara?'],
     label: 'Textuppgifter – svår',
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'En av scenarietyperna (tre personer, där en har "x gånger så många" och en annan "x fler/färre" än en tredje) motsvarar Np6 2019 Delprov D, uppgift 33.',
+      },
+    ],
     build: () => {
       const state = createDefaultState();
       state.sheetType = 'equation';
