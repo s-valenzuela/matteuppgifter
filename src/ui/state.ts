@@ -15,6 +15,7 @@ import type {
   GeneratorConfig,
   GeometryGeneratorConfig,
   GeometryMeasure,
+  GraphsGeneratorConfig,
   MeasurementGeneratorConfig,
   NumberLineGeneratorConfig,
   OperationConfig,
@@ -52,6 +53,7 @@ export interface AppState {
   coordinate: CoordinateGeneratorConfig;
   statistics: StatisticsGeneratorConfig;
   probability: ProbabilityGeneratorConfig;
+  graphs: GraphsGeneratorConfig;
   document: Omit<DocumentConfig, 'seed'>;
 }
 
@@ -68,6 +70,7 @@ export const SHEET_TYPE_LABELS: Record<SheetType, string> = {
   coordinate: 'Koordinatsystem',
   statistics: 'Statistik',
   probability: 'Sannolikhet',
+  graphs: 'Grafer',
 };
 
 export function toDocumentConfig(state: AppState): DocumentConfig {
@@ -94,7 +97,9 @@ export function toDocumentConfig(state: AppState): DocumentConfig {
                         ? state.statistics.seed
                         : state.sheetType === 'probability'
                           ? state.probability.seed
-                          : state.generator.seed;
+                          : state.sheetType === 'graphs'
+                            ? state.graphs.seed
+                            : state.generator.seed;
   return { ...state.document, seed };
 }
 
@@ -133,6 +138,7 @@ export function createDefaultState(): AppState {
     coordinate: createDefaultCoordinateConfig(),
     statistics: createDefaultStatisticsConfig(),
     probability: createDefaultProbabilityConfig(),
+    graphs: createDefaultGraphsConfig(),
     document: {
       header: { title: 'Matteuppgifter', showName: true, showDate: true, instructions: '' },
       fontSizePt: 14,
@@ -236,6 +242,11 @@ const PROBABILITY_INSTRUCTIONS: Record<ProbabilityDirection, string> = {
   combinatorics: 'Räkna ut hur många olika kombinationer det finns.',
 };
 
+/** Instruktionstext för grafblad — se DocumentHeader.instructions. En enda
+ * variant (till skillnad från klockan/bråket) eftersom frågan under varje
+ * graf redan är självförklarande oavsett grafform. */
+const GRAPHS_INSTRUCTIONS = 'Läs av grafen och svara på frågan.';
+
 /** Standardrubrik per bladtyp — se DocumentHeader.title. Används av
  * computeDefaultTitle nedan. */
 const DEFAULT_TITLES: Record<SheetType, string> = {
@@ -251,6 +262,7 @@ const DEFAULT_TITLES: Record<SheetType, string> = {
   coordinate: 'Koordinatsystem',
   statistics: 'Statistik',
   probability: 'Sannolikhet',
+  graphs: 'Grafer',
 };
 
 /**
@@ -296,6 +308,8 @@ export function computeDefaultInstructions(state: AppState): string {
       return sharedInstruction(state.statistics.directions, STATISTICS_INSTRUCTIONS);
     case 'probability':
       return sharedInstruction(state.probability.directions, PROBABILITY_INSTRUCTIONS);
+    case 'graphs':
+      return GRAPHS_INSTRUCTIONS;
   }
 }
 
@@ -437,6 +451,16 @@ function createDefaultProbabilityConfig(): ProbabilityGeneratorConfig {
   return {
     directions: ['dice', 'bag', 'spinner', 'combinatorics'],
     valueRange: { min: 2, max: 8 },
+    count: 8,
+    avoidDuplicates: true,
+    seed: randomSeed(),
+  };
+}
+
+function createDefaultGraphsConfig(): GraphsGeneratorConfig {
+  return {
+    kinds: ['single'],
+    directions: ['forward'],
     count: 8,
     avoidDuplicates: true,
     seed: randomSeed(),

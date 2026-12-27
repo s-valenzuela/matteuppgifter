@@ -25,6 +25,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'coordinate',
   'statistics',
   'probability',
+  'graphs',
 ];
 
 /**
@@ -171,6 +172,7 @@ function normalizeState(state: AppState): AppState {
     coordinate: state.coordinate ?? fallback.coordinate,
     statistics: state.statistics ?? fallback.statistics,
     probability: state.probability ?? fallback.probability,
+    graphs: state.graphs ?? fallback.graphs,
     document: {
       ...fallback.document,
       ...state.document,

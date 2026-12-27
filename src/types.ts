@@ -117,7 +117,8 @@ export type SheetType =
   | 'numberline'
   | 'coordinate'
   | 'statistics'
-  | 'probability';
+  | 'probability'
+  | 'graphs';
 
 /**
  * Ett kryssbart minutmärke för klockuppgifter — flera kan vara påslagna
@@ -732,6 +733,86 @@ export interface ProbabilityGeneratorConfig {
   /** Totalt antal uppgifter att generera. */
   count: number;
   /** Undvik dubbletter så länge poolen räcker till. */
+  avoidDuplicates: boolean;
+  /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
+  seed: number;
+}
+
+/**
+ * Vilken form grafuppgiften har, se core/graphs.ts. 'single' — en enda rät
+ * linje (t.ex. pris per kg, eller sträcka vid konstant hastighet), läses av i
+ * en riktning (given x, eller omvänt given y) eller med ett extra uträknat
+ * steg (se GraphsDirection 'rate'). 'compare' — två linjer i samma diagram
+ * (t.ex. två cyklister, eller två taxibolags prismodeller) som jämförs vid
+ * ett givet x-värde. 'pause' — en enda linje med ett plant mittparti (en
+ * paus i resan/fyllningen/sparandet), där frågan är hur länge det planade
+ * partiet varar.
+ */
+export type GraphsKind = 'single' | 'compare' | 'pause';
+
+/**
+ * Hur en 'single'-grafuppgift läses av, se core/graphs.ts. 'forward' — givet
+ * x, läs av y. 'inverse' — givet y, läs av x. 'rate' — läs av ETT
+ * (x, y)-par OCH (0, startvärdet) och räkna ut förändringstakten per
+ * x-enhet (t.ex. kr per kg) — ett extra uträkningssteg utöver den direkta
+ * avläsningen, se GraphsGeneratorConfig.directions.
+ */
+export type GraphsDirection = 'forward' | 'inverse' | 'rate';
+
+export interface GraphsPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * En rät linje (eller, för 'pause', en styckvis rät linje med ett plant
+ * mittparti) ritad som en följd av punkter — se drawGraphsFigure i
+ * pdf/graphsFigure.ts, som bara drar raka streck mellan på varandra följande
+ * punkter. `label` är bara satt för 'compare'-uppgifter (linjens namn, t.ex.
+ * en cyklists namn eller ett taxibolags namn), skrivet ut bredvid linjens
+ * slutpunkt.
+ */
+export interface GraphsLine {
+  label?: string;
+  points: GraphsPoint[];
+}
+
+/**
+ * En grafuppgift: ett rutnät (0 till xMax, 0 till yMax) med en eller två
+ * linjer, se GraphsKind. Alla punkter som eleven behöver läsa av
+ * (highlightPoints) ligger ALLTID exakt på en rutnätslinje — se
+ * core/graphs.ts, som bygger start/lutning som heltalsmultiplar av yStep så
+ * att varje heltal x ger ett y som landar jämnt på rutnätet.
+ */
+export interface GraphsProblem {
+  kind: GraphsKind;
+  xLabel: string;
+  yLabel: string;
+  xMax: number;
+  yMax: number;
+  /** Avståndet mellan y-axelns hjälplinjer — se kommentaren ovan. x-axelns
+   * hjälplinjer ligger alltid var sin heltalsenhet (0, 1, 2, ...). */
+  yStep: number;
+  lines: GraphsLine[];
+  questionText: string;
+  /** Redan formaterad svarstext, inklusive enhet (t.ex. "15 kr" eller "3
+   * timmar"), eller (för 'compare') linjens `label`. */
+  answer: string;
+  /** Punkterna eleven behöver läsa av för att svara — ritas ut (en liten
+   * cirkel) bara i facit, se drawGraphsFigure. `lineIndex` pekar in i
+   * `lines`. */
+  highlightPoints: Array<{ lineIndex: number; x: number; y: number }>;
+}
+
+export interface GraphsGeneratorConfig {
+  /** Vilka grafformer som blandas på bladet — minst en, se validateGraphsConfig. */
+  kinds: GraphsKind[];
+  /** Hur 'single'-uppgifter läses av — minst en, se validateGraphsConfig.
+   * Utan betydelse för 'compare'/'pause', som alltid har sin egen fråga. */
+  directions: GraphsDirection[];
+  /** Totalt antal uppgifter att generera. */
+  count: number;
+  /** Undvik dubbletter (samma fråga och svar) så länge poolen räcker till. */
   avoidDuplicates: boolean;
   /** Visas i sidfoten — separat seed, se motsvarande kommentar på ClockGeneratorConfig. */
   seed: number;

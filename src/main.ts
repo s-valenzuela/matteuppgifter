@@ -7,6 +7,7 @@ import { generateEquationProblems } from './core/equations';
 import { generateFractionProblems } from './core/fractions';
 import { generateProblems } from './core/generate';
 import { generateGeometryProblems } from './core/geometry';
+import { generateGraphsProblems } from './core/graphs';
 import { generateMeasurementProblems } from './core/measurement';
 import { generateNumberLineProblems } from './core/numberline';
 import { generatePatternProblems } from './core/patterns';
@@ -20,6 +21,7 @@ import {
   validateEquationConfig,
   validateFractionConfig,
   validateGeometryConfig,
+  validateGraphsConfig,
   validateMeasurementConfig,
   validateNumberLineConfig,
   validatePatternConfig,
@@ -291,6 +293,15 @@ async function regenerate(state: AppState): Promise<void> {
     return;
   }
 
+  if (state.sheetType === 'graphs') {
+    const { config, warnings } = validateGraphsConfig(state.graphs);
+    renderWarnings(warnings);
+    preview.update(() =>
+      render.renderGraphsSheetToPdf(generateGraphsProblems(config), toDocumentConfig(state)),
+    );
+    return;
+  }
+
   const { config, warnings } = validateConfig(state.generator);
   renderWarnings(warnings);
   preview.update(() =>
@@ -335,6 +346,8 @@ function currentWarnings(state: AppState): string[] {
       return validateStatisticsConfig(state.statistics).warnings;
     case 'probability':
       return validateProbabilityConfig(state.probability).warnings;
+    case 'graphs':
+      return validateGraphsConfig(state.graphs).warnings;
     case 'arithmetic':
       return validateConfig(state.generator).warnings;
   }
@@ -422,6 +435,10 @@ async function buildCurrentPdf(): Promise<jsPDF> {
       generateProbabilityProblems(config),
       toDocumentConfig(state),
     );
+  }
+  if (state.sheetType === 'graphs') {
+    const { config } = validateGraphsConfig(state.graphs);
+    return render.renderGraphsSheetToPdf(generateGraphsProblems(config), toDocumentConfig(state));
   }
   const { config } = validateConfig(state.generator);
   return render.renderProblemsToPdf(generateProblems(config), toDocumentConfig(state));

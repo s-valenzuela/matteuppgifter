@@ -16,6 +16,7 @@ import type {
   FractionProblem,
   GeometryGeneratorConfig,
   GeometryProblem,
+  GraphsProblem,
   MeasurementProblem,
   NumberLineProblem,
   PatternGeneratorConfig,
@@ -35,6 +36,7 @@ import { drawClockFace } from './clockFace';
 import { drawCoordinateFigure } from './coordinateFigure';
 import { drawFractionShape } from './fractionShape';
 import { drawGeometryFigure } from './geometryFigure';
+import { drawGraphsFigure } from './graphsFigure';
 import { drawNumberLineFigure } from './numberLineFigure';
 import { drawStatisticsFigure } from './statisticsFigure';
 import { isStatisticsTableProblem } from '../core/statistics';
@@ -53,6 +55,8 @@ import {
   fractionStackReachAboveMm,
   FRACTION_SHAPE_LABEL_GAP_MM,
   GEOMETRY_FIGURE_LABEL_GAP_MM,
+  GRAPHS_FIGURE_LABEL_GAP_MM,
+  GRAPHS_QUESTION_MAX_LINES,
   HEADER_EXTRA_LINE_MM,
   MM_PER_PT,
   NUMBERLINE_FIGURE_LABEL_GAP_MM,
@@ -3520,5 +3524,143 @@ function probabilityFigureBlockReserveMm(fontSizePt: number): number {
   return (
     PROBABILITY_FIGURE_LABEL_GAP_MM +
     PROBABILITY_QUESTION_MAX_LINES * fontSizeMm * VERTICAL_LINE_STEP_FACTOR
+  );
+}
+
+const GRAPHS_LABEL_MAX_WIDTH_MARGIN_MM = GEOMETRY_LABEL_MAX_WIDTH_MARGIN_MM;
+
+/**
+ * Grafblad delar uppbyggnad med statistik-/sannolikhetsbladet (se
+ * kommentaren vid renderStatisticsSheetToPdf): en figur (grafen) överst, en
+ * frågetext (radbruten) och en svarsrad under. Till skillnad från
+ * statistikens tabell/diagram visar grafen i facit ENDAST de punkter eleven
+ * faktiskt behövde läsa av (problem.highlightPoints, se drawGraphsFigure) —
+ * inte hela lösningen, precis som drawCoordinateFigure bara visar punkten
+ * för 'read'-uppgifter i facit.
+ */
+export function renderGraphsSheetToPdf(problems: GraphsProblem[], config: DocumentConfig): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const layout = computeGridLayout({
+    problemCount: problems.length,
+    fontSizePt: config.fontSizePt,
+    columns: config.columns,
+    layout: 'graphs',
+    metrics: layoutMetricsFor(config, problems.length),
+  });
+
+  if (layout.pageCount === 0) {
+    drawHeader(doc, config, null, false);
+    drawFooter(doc, 0, 1, config);
+    return doc;
+  }
+
+  renderGraphsSection(doc, problems, layout, config, { showAnswers: false, sectionLabel: null });
+
+  if (config.includeAnswerKey) {
+    doc.addPage();
+    renderGraphsSection(doc, problems, layout, config, {
+      showAnswers: true,
+      sectionLabel: 'Facit',
+    });
+  }
+
+  return doc;
+}
+
+function renderGraphsSection(
+  doc: jsPDF,
+  problems: GraphsProblem[],
+  layout: GridLayout,
+  config: DocumentConfig,
+  options: SectionOptions,
+): void {
+  for (let page = 0; page < layout.pageCount; page++) {
+    if (page > 0) {
+      doc.addPage();
+    }
+    const showExampleNote = !options.showAnswers && config.exampleFirst && page === 0;
+    drawHeader(doc, config, options.sectionLabel, showExampleNote);
+    for (const position of layout.positions) {
+      if (position.page === page) {
+        const showAnswers = options.showAnswers || (config.exampleFirst && position.index === 0);
+        drawGraphsProblem(doc, problems[position.index], position, layout, config, showAnswers);
+      }
+    }
+    drawFooter(doc, page, layout.pageCount, config);
+  }
+}
+
+function drawGraphsProblem(
+  doc: jsPDF,
+  problem: GraphsProblem,
+  position: CellPosition,
+  layout: GridLayout,
+  config: DocumentConfig,
+  showAnswers: boolean,
+): void {
+  const centerX = position.xMm + layout.columnWidthMm / 2;
+  const maxWidthMm = layout.columnWidthMm - GRAPHS_LABEL_MAX_WIDTH_MARGIN_MM;
+
+  const figureHeight = layout.graphsFigureHeightMm!;
+  const figureTopY = position.yMm - figureHeight - graphsFigureBlockReserveMm(config.fontSizePt);
+  drawGraphsFigure(
+    doc,
+    problem,
+    position.xMm,
+    figureTopY,
+    layout.columnWidthMm,
+    figureHeight,
+    config.fontSizePt,
+    showAnswers,
+  );
+
+  const { lines, fontSizePt } = fitEquationWordLines(
+    doc,
+    problem.questionText,
+    maxWidthMm,
+    config.fontSizePt,
+    GRAPHS_QUESTION_MAX_LINES,
+  );
+
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  const lineStepMm = fontSizeMm * VERTICAL_LINE_STEP_FACTOR;
+  const svarY = position.yMm;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSizePt);
+  for (let i = 0; i < lines.length; i++) {
+    const y = svarY - (lines.length - i) * lineStepMm;
+    doc.text(lines[i], centerX, y, { align: 'center' });
+  }
+
+  if (showAnswers) {
+    drawFittedCenteredClockLabel(
+      doc,
+      `Svar: ${problem.answer}`,
+      centerX,
+      svarY,
+      maxWidthMm,
+      fontSizePt,
+    );
+    return;
+  }
+
+  drawCenteredPromptWithBlank(doc, {
+    centerX,
+    baselineY: svarY,
+    prompt: 'Svar: ',
+    answerStyle: config.answerStyle,
+    maxWidthMm,
+    basePt: fontSizePt,
+  });
+}
+
+/** Avstånd mellan figurens nederkant och frågans ÖVERSTA rad — samma princip
+ * som figureBlockReserveMm (statistikbladet), fast med
+ * GRAPHS_QUESTION_MAX_LINES. */
+function graphsFigureBlockReserveMm(fontSizePt: number): number {
+  const fontSizeMm = fontSizePt * MM_PER_PT;
+  return (
+    GRAPHS_FIGURE_LABEL_GAP_MM + GRAPHS_QUESTION_MAX_LINES * fontSizeMm * VERTICAL_LINE_STEP_FACTOR
   );
 }

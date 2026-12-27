@@ -5,6 +5,7 @@ import { EQUATION_DIRECTIONS, equationPoolSize } from './equations';
 import { orderedSelection } from './rng';
 import { fractionPoolSize, FRACTION_DENOMINATORS } from './fractions';
 import { geometryPoolSize } from './geometry';
+import { graphsPoolSize } from './graphs';
 import { MEASUREMENT_QUANTITIES, MEASUREMENT_UNITS, measurementPoolSize } from './measurement';
 import { LINE_MAX_OPTIONS, numberLinePoolSize } from './numberline';
 import { patternPoolSize } from './patterns';
@@ -21,6 +22,7 @@ import type {
   FractionGeneratorConfig,
   GeneratorConfig,
   GeometryGeneratorConfig,
+  GraphsGeneratorConfig,
   MeasurementGeneratorConfig,
   MeasurementQuantity,
   NumberLineGeneratorConfig,
@@ -74,6 +76,11 @@ export interface StatisticsValidationResult {
 
 export interface ProbabilityValidationResult {
   config: ProbabilityGeneratorConfig;
+  warnings: string[];
+}
+
+export interface GraphsValidationResult {
+  config: GraphsGeneratorConfig;
   warnings: string[];
 }
 
@@ -437,6 +444,42 @@ export function validateProbabilityConfig(
 
   if (input.avoidDuplicates && count > 0) {
     const poolSize = probabilityPoolSize(config);
+    if (poolSize < count) {
+      warnings.push(
+        `De valda inställningarna rymmer bara ungefär ${poolSize} unika uppgifter, men ${count} ` +
+          'efterfrågas — uppgifter kommer att upprepas.',
+      );
+    }
+  }
+
+  return { config, warnings };
+}
+
+/** Motsvarigheten till validateGeometryConfig för grafblad — se
+ * kommentaren där. kinds faller tillbaka till "Enkel linje" och directions
+ * till "Läs av (given x)", samma princip som för statistik-/
+ * sannolikhetsbladet. */
+export function validateGraphsConfig(input: GraphsGeneratorConfig): GraphsValidationResult {
+  const warnings: string[] = [];
+  const count = normalizeCount(input.count);
+  if (count !== input.count) {
+    warnings.push('Antalet uppgifter justerades till ett positivt heltal.');
+  }
+
+  const kinds = input.kinds.length > 0 ? input.kinds : ['single' as const];
+  if (kinds !== input.kinds) {
+    warnings.push('Minst en grafform måste vara ikryssad — "Enkel linje" valdes automatiskt.');
+  }
+
+  const directions = input.directions.length > 0 ? input.directions : ['forward' as const];
+  if (directions !== input.directions) {
+    warnings.push('Minst en avläsningsriktning måste vara ikryssad — "Läs av" valdes automatiskt.');
+  }
+
+  const config: GraphsGeneratorConfig = { ...input, kinds, directions, count };
+
+  if (input.avoidDuplicates && count > 0) {
+    const poolSize = graphsPoolSize(config);
     if (poolSize < count) {
       warnings.push(
         `De valda inställningarna rymmer bara ungefär ${poolSize} unika uppgifter, men ${count} ` +

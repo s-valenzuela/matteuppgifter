@@ -723,6 +723,51 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'graphs-single-line',
+    grades: ['4-6'],
+    description: 'Läs av en rät linje — pris, sträcka, volym eller sparande.',
+    sample: ['Vad kostar 3 kg äpplen?', 'Svar: ___ kr'],
+    label: 'Grafer — läs av en linje',
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Att tolka en graf (t.ex. en sambandsgraf mellan två storheter) förekommer återkommande i nationella provet.',
+      },
+    ],
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'graphs';
+      state.graphs.kinds = ['single'];
+      state.graphs.directions = ['forward', 'inverse', 'rate'];
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Grafer — läs av en linje';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
+    id: 'graphs-compare-pause',
+    grades: ['4-6'],
+    description: 'Jämför två linjer i samma graf, eller läs av en paus i resan.',
+    sample: ['Vem har cyklat längst efter 3 timmar?', 'Hur länge stod cykeln still?'],
+    label: 'Grafer — jämför och paus',
+    nationalTest: [
+      {
+        grade: '6',
+        note: 'Att tolka och jämföra grafer förekommer återkommande i nationella provet.',
+      },
+    ],
+    build: () => {
+      const state = createDefaultState();
+      state.sheetType = 'graphs';
+      state.graphs.kinds = ['compare', 'pause'];
+      state.document.answerStyle = 'line';
+      state.document.header.title = 'Grafer — jämför och paus';
+      state.document.header.instructions = computeDefaultInstructions(state);
+      return state;
+    },
+  },
+  {
     id: 'decimal-mul-div',
     grades: ['4-6'],
     description: 'Gånger och delat med decimaltal som 0,5 och 0,25.',

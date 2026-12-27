@@ -22,6 +22,7 @@ import type {
   Range,
   SheetType,
 } from '../types';
+import { GRAPHS_DIRECTIONS, GRAPHS_KINDS } from '../core/graphs';
 import { createDefaultState, type AppState } from '../ui/state';
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -40,6 +41,7 @@ const SHEET_TYPES: readonly SheetType[] = [
   'coordinate',
   'statistics',
   'probability',
+  'graphs',
 ];
 const CLOCK_STEPS: readonly ClockStep[] = ['hour', 'half', 'quarter', 'five'];
 const NUMBERLINE_FIGURES: readonly NumberLineFigure[] = ['line', 'chart'];
@@ -195,6 +197,12 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('pbn', String(state.probability.count));
   params.set('pbdup', boolStr(state.probability.avoidDuplicates));
   params.set('pbseed', String(state.probability.seed));
+
+  params.set('grkind', state.graphs.kinds.join(','));
+  params.set('grdir', state.graphs.directions.join(','));
+  params.set('grn', String(state.graphs.count));
+  params.set('grdup', boolStr(state.graphs.avoidDuplicates));
+  params.set('grseed', String(state.graphs.seed));
 
   return params;
 }
@@ -453,6 +461,16 @@ export function decodeState(search: string): AppState | null {
     fallback.probability.avoidDuplicates,
   );
   state.probability.seed = intOr(params.get('pbseed'), fallback.probability.seed);
+
+  state.graphs.kinds = decodeChoices(params.get('grkind'), GRAPHS_KINDS, fallback.graphs.kinds);
+  state.graphs.directions = decodeChoices(
+    params.get('grdir'),
+    GRAPHS_DIRECTIONS,
+    fallback.graphs.directions,
+  );
+  state.graphs.count = intOr(params.get('grn'), fallback.graphs.count);
+  state.graphs.avoidDuplicates = boolOr(params.get('grdup'), fallback.graphs.avoidDuplicates);
+  state.graphs.seed = intOr(params.get('grseed'), fallback.graphs.seed);
 
   return state;
 }
