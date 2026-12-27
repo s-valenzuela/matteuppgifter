@@ -71,6 +71,7 @@ const MORE_TYPE_LABELS: Record<SheetType, string> = {
   coordinate: 'Fler val för koordinatsystem',
   statistics: 'Fler val för statistik',
   probability: 'Fler val för sannolikhet',
+  graphs: 'Fler val för grafer',
 };
 
 const OPERATION_KEYS: readonly Operation[] = ['add', 'sub', 'mul', 'div'];
@@ -440,6 +441,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     return state.sheetType === 'probability';
   }
 
+  function isGraphs(): boolean {
+    return state.sheetType === 'graphs';
+  }
+
   function isArithmetic(): boolean {
     return state.sheetType === 'arithmetic';
   }
@@ -461,6 +466,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     if (isCoordinate()) return state.coordinate;
     if (isStatistics()) return state.statistics;
     if (isProbability()) return state.probability;
+    if (isGraphs()) return state.graphs;
     return state.generator;
   }
 
@@ -1264,6 +1270,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       state.decimal.seed = seed;
       state.numberline.seed = seed;
       state.coordinate.seed = seed;
+      state.graphs.seed = seed;
       refreshFromState();
       emitChange();
     },
@@ -1475,6 +1482,7 @@ function renderTemplate(): string {
       <div class="basic-type" id="basic-probability">
         ${choiceGroupHtml('probability-dir', 'Uppgifter', PROBABILITY_DIRECTIONS, PROBABILITY_DIRECTION_LABELS)}
       </div>
+      <div class="basic-type" id="basic-graphs"></div>
 
       <div class="count-row">
         <label for="count" class="toggle-title">Antal uppgifter</label>

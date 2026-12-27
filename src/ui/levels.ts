@@ -1,6 +1,8 @@
 import type {
   ClockStep,
   CoordinateQuadrants,
+  GraphsDirection,
+  GraphsKind,
   NumberLineFigure,
   Operation,
   ProbabilityDirection,
@@ -139,6 +141,17 @@ const PROBABILITY_LEVELS: Record<Level, { directions: ProbabilityDirection[]; va
       valueRange: { min: 2, max: 10 },
     },
   };
+
+/** Lätt håller sig till en enda linje som bara läses i en riktning (given x);
+ * Medel lägger till avläsning i motsatt riktning samt frågor med ett extra
+ * uträkningssteg (se GraphsDirection 'inverse'/'rate'); Svår byter helt till
+ * de mer komplexa grafformerna (två linjer att jämföra, eller en linje med
+ * ett pausat mittparti) — se GraphsKind i core/graphs.ts. */
+const GRAPHS_LEVELS: Record<Level, { kinds: GraphsKind[]; directions: GraphsDirection[] }> = {
+  easy: { kinds: ['single'], directions: ['forward'] },
+  medium: { kinds: ['single'], directions: ['forward', 'inverse', 'rate'] },
+  hard: { kinds: ['compare', 'pause'], directions: ['forward'] },
+};
 
 function sameRange(a: Range, b: Range): boolean {
   return a.min === b.min && a.max === b.max;
@@ -356,6 +369,24 @@ const DEFINITIONS: Record<SheetType, LevelDefinition> = {
         (level) =>
           sameSet(state.probability.directions, PROBABILITY_LEVELS[level].directions) &&
           sameRange(state.probability.valueRange, PROBABILITY_LEVELS[level].valueRange),
+      );
+    },
+  },
+  graphs: {
+    hint: {
+      easy: 'En rät linje, läs av i en riktning',
+      medium: 'Läs av i båda riktningarna, även uträknade frågor',
+      hard: 'Jämför två linjer, eller en linje med paus',
+    },
+    apply(state, level) {
+      state.graphs.kinds = [...GRAPHS_LEVELS[level].kinds];
+      state.graphs.directions = [...GRAPHS_LEVELS[level].directions];
+    },
+    detect(state) {
+      return detectBy(
+        (level) =>
+          sameSet(state.graphs.kinds, GRAPHS_LEVELS[level].kinds) &&
+          sameSet(state.graphs.directions, GRAPHS_LEVELS[level].directions),
       );
     },
   },
