@@ -684,6 +684,30 @@ describe('validateNumberLineConfig', () => {
     const { warnings } = validateNumberLineConfig(baseNumberLineConfig());
     expect(warnings).toEqual([]);
   });
+
+  it('filtrerar bort hundrutan och varnar när negativa tal är tillåtna', () => {
+    const { config, warnings } = validateNumberLineConfig(
+      baseNumberLineConfig({ figures: ['line', 'chart'], allowNegative: true }),
+    );
+    expect(config.figures).toEqual(['line']);
+    expect(warnings.some((w) => w.includes('Hundrutan'))).toBe(true);
+  });
+
+  it('negativa tal med bara hundrutan vald faller tillbaka till tallinje', () => {
+    const { config, warnings } = validateNumberLineConfig(
+      baseNumberLineConfig({ figures: ['chart'], allowNegative: true }),
+    );
+    expect(config.figures).toEqual(['line']);
+    expect(warnings.some((w) => w.includes('Hundrutan'))).toBe(true);
+  });
+
+  it('negativa tal med bara tallinjen vald varnar inte', () => {
+    const { config, warnings } = validateNumberLineConfig(
+      baseNumberLineConfig({ figures: ['line'], allowNegative: true }),
+    );
+    expect(config.figures).toEqual(['line']);
+    expect(warnings).toEqual([]);
+  });
 });
 
 describe('validateCoordinateConfig', () => {

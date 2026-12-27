@@ -357,6 +357,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const numberLineLineMaxEl = q<HTMLSelectElement>(container, '#numberline-lineMax');
   const numberLineMinEl = q<HTMLInputElement>(container, '#numberline-min');
   const numberLineMaxEl = q<HTMLInputElement>(container, '#numberline-max');
+  const numberLineAllowNegativeEl = q<HTMLInputElement>(container, '#numberline-allowNegative');
 
   const coordinateQuadrantsEl = q<HTMLSelectElement>(container, '#coordinate-quadrants');
   const coordinateGridMaxEl = q<HTMLSelectElement>(container, '#coordinate-gridMax');
@@ -606,6 +607,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
     numberLineLineMaxEl.value = String(state.numberline.lineMax);
     numberLineMinEl.value = String(state.numberline.operandRange.min);
     numberLineMaxEl.value = String(state.numberline.operandRange.max);
+    numberLineAllowNegativeEl.checked = state.numberline.allowNegative ?? false;
 
     coordinateQuadrantsEl.value = state.coordinate.quadrants;
     coordinateGridMaxEl.value = String(state.coordinate.gridMax);
@@ -1087,6 +1089,10 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
       state.numberline.operandRange.max = value;
       emitChange();
     }
+  });
+  numberLineAllowNegativeEl.addEventListener('change', () => {
+    state.numberline.allowNegative = numberLineAllowNegativeEl.checked;
+    emitChange();
   });
 
   coordinateQuadrantsEl.addEventListener('change', () => {
@@ -1606,6 +1612,10 @@ function renderTemplate(): string {
               <label>Starttal från <input type="number" id="numberline-min" min="0" step="1" /></label>
               <label>Till <input type="number" id="numberline-max" min="0" step="1" /></label>
             </div>
+            <label>
+              <input type="checkbox" id="numberline-allowNegative" />
+              Tillåt negativa tal (tallinjen sträcker sig under noll, för äldre elever) — fungerar bara med Tallinje, inte Hundrutan
+            </label>
           </section>
 
           <section id="coordinate-section">

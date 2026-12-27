@@ -406,6 +406,7 @@ function createDefaultNumberLineConfig(): NumberLineGeneratorConfig {
     operations: { add: true, sub: true },
     lineMax: 20,
     operandRange: { min: 1, max: 9 },
+    allowNegative: false,
     count: 10,
     avoidDuplicates: true,
     seed: randomSeed(),

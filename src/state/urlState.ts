@@ -171,6 +171,7 @@ export function encodeState(state: AppState): URLSearchParams {
   params.set('nlmax', String(state.numberline.lineMax));
   params.set('nlmin', String(state.numberline.operandRange.min));
   params.set('nlrmax', String(state.numberline.operandRange.max));
+  params.set('nlneg', boolStr(state.numberline.allowNegative ?? false));
   params.set('nln', String(state.numberline.count));
   params.set('nldup', boolStr(state.numberline.avoidDuplicates));
   params.set('nlseed', String(state.numberline.seed));
@@ -398,6 +399,10 @@ export function decodeState(search: string): AppState | null {
     min: intOr(params.get('nlmin'), fallback.numberline.operandRange.min),
     max: intOr(params.get('nlrmax'), fallback.numberline.operandRange.max),
   };
+  state.numberline.allowNegative = boolOr(
+    params.get('nlneg'),
+    fallback.numberline.allowNegative ?? false,
+  );
   state.numberline.count = intOr(params.get('nln'), fallback.numberline.count);
   state.numberline.avoidDuplicates = boolOr(
     params.get('nldup'),

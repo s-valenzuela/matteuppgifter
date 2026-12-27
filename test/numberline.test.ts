@@ -138,6 +138,56 @@ describe('generateNumberLineProblems', () => {
     );
     expect(problems).toHaveLength(30);
   });
+
+  it('allowNegative: lineMin blir -lineMax och svaret kan bli negativt', () => {
+    const problems = generateNumberLineProblems(
+      baseConfig({
+        figures: ['line'],
+        operations: { add: false, sub: true },
+        lineMax: 20,
+        allowNegative: true,
+        count: 60,
+        avoidDuplicates: false,
+      }),
+    );
+    expect(problems.length).toBeGreaterThan(0);
+    for (const p of problems) {
+      expect(p.lineMin).toBe(-20);
+      expect(p.answer).toBeGreaterThanOrEqual(-20);
+      expect(p.answer).toBeLessThanOrEqual(20);
+    }
+    expect(problems.some((p) => p.answer < 0)).toBe(true);
+  });
+
+  it('allowNegative satt men utan "line" bland figurerna ger lineMin 0 (hundrutan påverkas inte)', () => {
+    const problems = generateNumberLineProblems(
+      baseConfig({
+        figures: ['chart'],
+        allowNegative: true,
+        count: 20,
+        avoidDuplicates: false,
+      }),
+    );
+    for (const p of problems) {
+      expect(p.lineMin).toBeUndefined();
+      expect(p.answer).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('allowNegative av (standard) håller svaret icke-negativt som förut', () => {
+    const problems = generateNumberLineProblems(
+      baseConfig({
+        figures: ['line'],
+        operations: { add: false, sub: true },
+        count: 40,
+        avoidDuplicates: false,
+      }),
+    );
+    for (const p of problems) {
+      expect(p.lineMin).toBe(0);
+      expect(p.answer).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 describe('numberLinePoolSize', () => {
