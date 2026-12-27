@@ -261,8 +261,8 @@ export async function buildExamPdf(grade: ExamGrade): Promise<Uint8Array> {
   const sectionDocs = examConfig.sections.map((section, index) => {
     const preset = findPreset(section.presetId);
     const baseState = withSectionCount(preset.build(), section.count);
-    const sectionTitle = `${examConfig.title} — Del ${index + 1}: ${preset.label}`;
-    baseState.document.header.title = sectionTitle;
+    const shortTitle = `Del ${index + 1}: ${preset.label}`;
+    baseState.document.header.title = `${examConfig.title} — ${shortTitle}`;
     baseState.document.header.showName = false;
     baseState.document.header.showDate = false;
 
@@ -277,12 +277,12 @@ export async function buildExamPdf(grade: ExamGrade): Promise<Uint8Array> {
     const fullDoc = renderSectionToPdf(baseState, fullConfig);
     const fullPageCount = pageCount(fullDoc);
 
-    return { sectionTitle, taskDoc, taskPageCount, fullDoc, fullPageCount };
+    return { shortTitle, taskDoc, taskPageCount, fullDoc, fullPageCount };
   });
 
   const coverDoc = buildCoverPage(
     grade,
-    sectionDocs.map((s) => s.sectionTitle),
+    sectionDocs.map((s) => s.shortTitle),
     examConfig.notCovered,
   );
   const dividerDoc = buildAnswerKeyDivider();
