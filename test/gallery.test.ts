@@ -83,9 +83,10 @@ describe('mountGallery', () => {
     const container = document.createElement('div');
     const onSelect = vi.fn();
     const onCustom = vi.fn();
-    mountGallery(container, PRESETS, { onSelect, onCustom });
+    const onExam = vi.fn();
+    mountGallery(container, PRESETS, { onSelect, onCustom, onExam });
     const cards = () => Array.from(container.querySelectorAll<HTMLButtonElement>('.gallery-card'));
-    return { container, onSelect, onCustom, cards };
+    return { container, onSelect, onCustom, onExam, cards };
   }
 
   it('visar "Bygg ett eget blad" först och sedan ett kort per blad', () => {
@@ -104,6 +105,16 @@ describe('mountGallery', () => {
     const { cards, onCustom } = setup();
     cards()[0].click();
     expect(onCustom).toHaveBeenCalled();
+  });
+
+  it('anropar onExam med rätt årskurs för övningsprovsknapparna', () => {
+    const { container, onExam } = setup();
+    const grade3 = container.querySelector<HTMLButtonElement>('[data-exam-grade="3"]')!;
+    const grade6 = container.querySelector<HTMLButtonElement>('[data-exam-grade="6"]')!;
+    grade3.click();
+    grade6.click();
+    expect(onExam).toHaveBeenCalledWith('3');
+    expect(onExam).toHaveBeenCalledWith('6');
   });
 
   it('visar en NP-badge på blad som är taggade som nationella provet', () => {
