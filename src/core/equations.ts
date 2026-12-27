@@ -71,9 +71,10 @@ export function generateEquationProblems(config: EquationGeneratorConfig): Equat
     // En rest går inte att skriva som "x ÷ b = resultat" — tvinga fram
     // textuppgift för just den uppgiften oavsett valda directions, se
     // EquationGeneratorConfig.divisionRemainder.
-    const direction = problem.remainder !== undefined && problem.remainder > 0
-      ? 'word'
-      : pickChoice(rng, directions);
+    const direction =
+      problem.remainder !== undefined && problem.remainder > 0
+        ? 'word'
+        : pickChoice(rng, directions);
     problems.push({ ...problem, direction });
   }
 

@@ -465,7 +465,10 @@ export const PRESETS: Preset[] = [
     id: 'equation-division-remainder',
     grades: ['2-3', '4-6'],
     description: 'Textuppgifter om division som inte går jämnt upp.',
-    sample: ['17 godisar i påsar med 5 i varje...', 'Hur många hela påsar, och hur många blir över?'],
+    sample: [
+      '17 godisar i påsar med 5 i varje...',
+      'Hur många hela påsar, och hur många blir över?',
+    ],
     label: 'Division med rest',
     nationalTest: [
       {

@@ -308,10 +308,7 @@ export function mountForm(container: HTMLElement, initialState: AppState): FormC
   const equationMaxEl = q<HTMLInputElement>(container, '#equation-max');
   const equationAllowNegativeField = q<HTMLElement>(container, '#equation-allowNegative-field');
   const equationAllowNegativeEl = q<HTMLInputElement>(container, '#equation-allowNegative');
-  const equationDivisionRemainderEl = q<HTMLInputElement>(
-    container,
-    '#equation-divisionRemainder',
-  );
+  const equationDivisionRemainderEl = q<HTMLInputElement>(container, '#equation-divisionRemainder');
   const equationDirectionField = q<HTMLElement>(container, '#equation-direction-field');
 
   const measurementMinEl = q<HTMLInputElement>(container, '#measurement-min');
