@@ -1,4 +1,5 @@
 import type { SheetType } from '../types';
+import type { ExamGrade } from '../core/examConfig';
 import { GRADE_LABELS, type Grade, type Preset } from './presets';
 import { SHEET_TYPE_LABELS } from './state';
 
@@ -33,6 +34,7 @@ export function filterEntries(
 export interface GalleryCallbacks {
   onSelect(preset: Preset): void;
   onCustom(): void;
+  onExam(grade: ExamGrade): void | Promise<void>;
 }
 
 /** Startsidan: färdiga blad att välja bland, filtrerade på årskurs och område. */
@@ -52,6 +54,18 @@ export function mountGallery(
       <h1 id="gallery-heading">Välj ett färdigt övningsblad</h1>
       <p>Klicka på ett blad för att se det, ändra nivån och skriva ut. Talen blir nya varje gång.</p>
     </div>
+    <div class="exam-cta">
+      <h2 class="exam-cta-heading">Övningsprov — som nationella provet</h2>
+      <p class="exam-cta-text">
+        Ett blandat prov med uppgifter från flera områden, i en upplägg som liknar det riktiga
+        nationella provet. Uppgifterna är appens egna och nya varje gång — det här är ett
+        <strong>övningsprov, inte ett officiellt nationellt prov</strong>.
+      </p>
+      <div class="exam-cta-buttons">
+        <button type="button" class="exam-cta-button" data-exam-grade="3">Övningsprov åk 3</button>
+        <button type="button" class="exam-cta-button" data-exam-grade="6">Övningsprov åk 6</button>
+      </div>
+    </div>
     <div class="gallery-filters">
       <div class="chip-group" role="group" aria-labelledby="grade-filter-label">
         <span class="chip-group-label" id="grade-filter-label">Årskurs</span>
@@ -68,6 +82,18 @@ export function mountGallery(
     </div>
     <ul class="gallery-grid" id="gallery-grid" aria-labelledby="gallery-heading"></ul>
   `;
+
+  for (const button of container.querySelectorAll<HTMLButtonElement>('[data-exam-grade]')) {
+    const originalLabel = button.textContent ?? '';
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      button.textContent = 'Skapar provet …';
+      void Promise.resolve(callbacks.onExam(button.dataset.examGrade as ExamGrade)).finally(() => {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      });
+    });
+  }
 
   const gradeRow = container.querySelector<HTMLDivElement>('#grade-filter')!;
   const areaRow = container.querySelector<HTMLDivElement>('#area-filter')!;

@@ -29,6 +29,8 @@ import {
   validateStatisticsConfig,
 } from './core/validate';
 import type * as RenderModule from './pdf/render';
+import type * as ExamRenderModule from './pdf/examRender';
+import type { ExamGrade } from './core/examConfig';
 import { decodeState, encodeState } from './state/urlState';
 import { loadState, saveState } from './state/storage';
 import { mountForm } from './ui/form';
@@ -103,6 +105,7 @@ function openGallery(): void {
 mountGallery(galleryView, PRESETS, {
   onSelect: (preset) => openEditor(preset.build()),
   onCustom: () => openEditor(loadState() ?? createDefaultState()),
+  onExam: (grade) => handleExamDownload(grade),
 });
 
 for (const link of [brandLink, backToGalleryLink]) {
@@ -138,6 +141,39 @@ let renderModulePromise: Promise<typeof RenderModule> | undefined;
 function loadRenderModule(): Promise<typeof RenderModule> {
   renderModulePromise ??= import('./pdf/render');
   return renderModulePromise;
+}
+
+/** Övningsprovet drar med sig både pdf/render.ts och pdf-lib (för att slå
+ * ihop flera bladtypers PDF-dokument till ett enda prov, se
+ * pdf/examRender.ts) — precis lika sällan behövt som render.ts självt, så det
+ * laddas på samma sätt: bara när någon faktiskt klickar på en
+ * övningsprovsknapp. */
+let examRenderModulePromise: Promise<typeof ExamRenderModule> | undefined;
+
+function loadExamRenderModule(): Promise<typeof ExamRenderModule> {
+  examRenderModulePromise ??= import('./pdf/examRender');
+  return examRenderModulePromise;
+}
+
+function downloadBytesAsPdf(bytes: Uint8Array, filename: string): void {
+  const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function handleExamDownload(grade: ExamGrade): Promise<void> {
+  try {
+    const { buildExamPdf } = await loadExamRenderModule();
+    const bytes = await buildExamPdf(grade);
+    downloadBytesAsPdf(bytes, `ovningsprov-ak${grade}.pdf`);
+  } catch (error) {
+    console.error('Kunde inte skapa övningsprovet', error);
+    window.alert('Något gick fel när övningsprovet skulle skapas. Försök gärna igen.');
+  }
 }
 
 function renderWarnings(warnings: string[]): void {
