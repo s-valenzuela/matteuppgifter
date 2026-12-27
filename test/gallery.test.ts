@@ -7,7 +7,7 @@ describe('galleriets filter', () => {
 
   it('visar alla blad utan filter', () => {
     expect(
-      filterEntries(entries, { grade: 'all', sheetType: 'all', nationalTestOnly: false }),
+      filterEntries(entries, { grade: 'all', sheetType: 'all', nationalTestGrade: 'all' }),
     ).toHaveLength(PRESETS.length);
   });
 
@@ -15,7 +15,7 @@ describe('galleriets filter', () => {
     const result = filterEntries(entries, {
       grade: 'F-1',
       sheetType: 'all',
-      nationalTestOnly: false,
+      nationalTestGrade: 'all',
     });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
@@ -27,7 +27,7 @@ describe('galleriets filter', () => {
     const result = filterEntries(entries, {
       grade: 'all',
       sheetType: 'clock',
-      nationalTestOnly: false,
+      nationalTestGrade: 'all',
     });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
@@ -39,21 +39,33 @@ describe('galleriets filter', () => {
     const result = filterEntries(entries, {
       grade: '4-6',
       sheetType: 'equation',
-      nationalTestOnly: false,
+      nationalTestGrade: 'all',
     });
     expect(result.map((e) => e.preset.id)).toContain('equation-word-hard');
     expect(result.map((e) => e.preset.id)).not.toContain('clock-hour-half');
   });
 
-  it('filtrerar på bara blad som tränar nationella provet', () => {
+  it('filtrerar på bara blad som tränar nationella provet åk 6', () => {
     const result = filterEntries(entries, {
       grade: 'all',
       sheetType: 'all',
-      nationalTestOnly: true,
+      nationalTestGrade: '6',
     });
     expect(result.length).toBeGreaterThan(0);
     for (const entry of result) {
-      expect(entry.preset.nationalTest).toBeDefined();
+      expect(entry.preset.nationalTest?.some((t) => t.grade === '6')).toBe(true);
+    }
+  });
+
+  it('filtrerar på bara blad som tränar nationella provet åk 3', () => {
+    const result = filterEntries(entries, {
+      grade: 'all',
+      sheetType: 'all',
+      nationalTestGrade: '3',
+    });
+    expect(result.length).toBeGreaterThan(0);
+    for (const entry of result) {
+      expect(entry.preset.nationalTest?.some((t) => t.grade === '3')).toBe(true);
     }
   });
 
@@ -119,7 +131,18 @@ describe('mountGallery', () => {
     ).find((b) => b.textContent === 'Tränar NP åk 6')!;
     chip.click();
 
-    const expected = PRESETS.filter((p) => p.nationalTest).length;
+    const expected = PRESETS.filter((p) => p.nationalTest?.some((t) => t.grade === '6')).length;
+    expect(cards()).toHaveLength(expected + 1);
+  });
+
+  it('filtrerar korten när man trycker på "Tränar NP åk 3"', () => {
+    const { container, cards } = setup();
+    const chip = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('#np-filter button'),
+    ).find((b) => b.textContent === 'Tränar NP åk 3')!;
+    chip.click();
+
+    const expected = PRESETS.filter((p) => p.nationalTest?.some((t) => t.grade === '3')).length;
     expect(cards()).toHaveLength(expected + 1);
   });
 
