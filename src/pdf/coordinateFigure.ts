@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { CoordinateProblem, CoordinateQuadrants } from '../types';
 import { pointRange } from '../core/coordinates';
+import { MM_PER_PT } from './layout';
 
 const AXIS_LINE_WIDTH_MM = 0.4;
 const GRID_LINE_WIDTH_MM = 0.2;
@@ -36,9 +37,19 @@ export function drawCoordinateFigure(
 ): void {
   const range = pointRange(quadrants, gridMax);
   const span = range.max - range.min;
-  const unitMm = size / span;
-  const left = centerX - size / 2;
-  const bottom = topY + size;
+
+  // x-axelns sifferrad ritas UNDER rutnätet (på raden topY+gridSize till
+  // topY+size), till skillnad från t.ex. drawNumberLine som ritar sina
+  // siffror inom själva figurrutan — utan det här avdraget skulle siffrorna
+  // sticka ut under `size`-rutan och tränga ihop sig med svarsraden
+  // (COORDINATE_FIGURE_LABEL_GAP_MM i layout.ts räknar med att figuren tar
+  // exakt `size` på höjden, inte mer).
+  const labelFontPt = Math.max(fontSizePt * LABEL_FONT_FACTOR, MIN_LABEL_FONT_PT);
+  const axisLabelReserveMm = TICK_LABEL_GAP_MM + labelFontPt * MM_PER_PT;
+  const gridSize = size - axisLabelReserveMm;
+  const unitMm = gridSize / span;
+  const left = centerX - gridSize / 2;
+  const bottom = topY + gridSize;
 
   const toX = (v: number): number => left + (v - range.min) * unitMm;
   const toY = (v: number): number => bottom - (v - range.min) * unitMm;
@@ -50,17 +61,16 @@ export function drawCoordinateFigure(
   doc.setLineWidth(GRID_LINE_WIDTH_MM);
   for (let v = range.min; v <= range.max; v++) {
     doc.line(toX(v), topY, toX(v), bottom);
-    doc.line(left, toY(v), left + size, toY(v));
+    doc.line(left, toY(v), left + gridSize, toY(v));
   }
 
   // ... axlarna (x=0/y=0) ritas tjockare än de övriga rutlinjerna, och ramen
   // runt hela rutnätet ritas tjockast så att figurens utsträckning syns tydligt.
   doc.setLineWidth(AXIS_LINE_WIDTH_MM);
   doc.line(toX(0), topY, toX(0), bottom);
-  doc.line(left, toY(0), left + size, toY(0));
-  doc.rect(left, topY, size, size);
+  doc.line(left, toY(0), left + gridSize, toY(0));
+  doc.rect(left, topY, gridSize, gridSize);
 
-  const labelFontPt = Math.max(fontSizePt * LABEL_FONT_FACTOR, MIN_LABEL_FONT_PT);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(labelFontPt);
   // Tätare sifferutsättning hade blivit svårläst vid gridMax=10 — samma

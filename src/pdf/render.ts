@@ -834,6 +834,88 @@ function drawCenteredPromptWithBlank(doc: jsPDF, options: CenteredPromptOptions)
   }
 }
 
+/** Hur brett ett ensamt koordinattal (t.ex. "-10") får vara på linje-/
+ * rutsvarsläget — kortare än den vanliga LINE_LENGTH_MM eftersom det bara är
+ * EN koordinat, inte ett helt svar, se drawCoordinateReadAnswer. */
+const COORDINATE_COMPONENT_LINE_LENGTH_MM = 10;
+
+/**
+ * "A(__, __)" — svarsraden för ett 'read'-koordinatuppgift (se
+ * drawCoordinateProblem): TVÅ separata tomrum, ett per koordinat, i stället
+ * för ett enda långt tomrum för hela paret. Det gör tydligt att eleven ska
+ * skriva två tal (x och y) i stället för en enda sträng, och ger varje tal
+ * sin egen, rimligt tilltagna plats oavsett hur brett svarsstilen gör det
+ * sammanlagda tomrummet. Samma centrerings-/krympteknik som
+ * drawCenteredPromptWithBlank, fast med två tomrum i stället för ett.
+ */
+function drawCoordinateReadAnswer(
+  doc: jsPDF,
+  label: string,
+  centerX: number,
+  baselineY: number,
+  answerStyle: DocumentConfig['answerStyle'],
+  maxWidthMm: number,
+  basePt: number,
+): void {
+  const prompt = `${label}(`;
+  const separator = ', ';
+  const suffix = ')';
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(basePt);
+
+  const measure = (): {
+    promptWidth: number;
+    blankWidth: number;
+    separatorWidth: number;
+    suffixWidth: number;
+  } => ({
+    promptWidth: doc.getTextWidth(prompt),
+    blankWidth:
+      answerStyle === 'blank'
+        ? doc.getTextWidth(FRACTION_BLANK_PLACEHOLDER)
+        : answerStyle === 'line'
+          ? COORDINATE_COMPONENT_LINE_LENGTH_MM
+          : BOX_SIZE_MM,
+    separatorWidth: doc.getTextWidth(separator),
+    suffixWidth: doc.getTextWidth(suffix),
+  });
+
+  let { promptWidth, blankWidth, separatorWidth, suffixWidth } = measure();
+  let totalWidth = promptWidth + blankWidth * 2 + separatorWidth + suffixWidth;
+  if (totalWidth > maxWidthMm) {
+    const fontSizePt = Math.max(basePt * (maxWidthMm / totalWidth), MIN_CLOCK_LABEL_FONT_PT);
+    doc.setFontSize(fontSizePt);
+    ({ promptWidth, blankWidth, separatorWidth, suffixWidth } = measure());
+    totalWidth = promptWidth + blankWidth * 2 + separatorWidth + suffixWidth;
+  }
+
+  const drawBlank = (startX: number): void => {
+    switch (answerStyle) {
+      case 'blank':
+        doc.text(FRACTION_BLANK_PLACEHOLDER, startX, baselineY);
+        break;
+      case 'line':
+        doc.line(startX, baselineY + 1, startX + blankWidth, baselineY + 1);
+        break;
+      case 'box':
+        doc.rect(startX, baselineY - BOX_SIZE_MM + 2, BOX_SIZE_MM, BOX_SIZE_MM);
+        break;
+    }
+  };
+
+  let x = centerX - totalWidth / 2;
+  doc.text(prompt, x, baselineY);
+  x += promptWidth;
+  drawBlank(x);
+  x += blankWidth;
+  doc.text(separator, x, baselineY);
+  x += separatorWidth;
+  drawBlank(x);
+  x += blankWidth;
+  doc.text(suffix, x, baselineY);
+}
+
 /** "__:__" — inget prefix behövs (till skillnad från "Klockan är"-prompten)
  * eftersom en digital tomruta läses av sig själv, precis som på en riktig
  * digitalklocka. Bredden är i praktiken alltid liten nog att den aldrig
@@ -2099,15 +2181,15 @@ function drawCoordinateProblem(
     return;
   }
 
-  drawCenteredPromptWithBlank(doc, {
+  drawCoordinateReadAnswer(
+    doc,
+    problem.label,
     centerX,
-    baselineY: position.yMm,
-    prompt: `${problem.label}(`,
-    suffix: ')',
-    answerStyle: config.answerStyle,
+    position.yMm,
+    config.answerStyle,
     maxWidthMm,
-    basePt: config.fontSizePt,
-  });
+    config.fontSizePt,
+  );
 }
 
 /**
